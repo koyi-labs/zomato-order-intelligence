@@ -1,4 +1,4 @@
-# Zomato Order Intelligence Platform — Capstone Project
+# Zomato Order Intelligence Platform Capstone Project
 
 A food-delivery platform handles thousands of orders every hour, and each
 order triggers decisions in well under a second: how long the food will take
