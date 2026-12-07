@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 
 RESTAURANTS_PATH = Path(__file__).resolve().parent.parent / "data" / "restaurants.csv"
 
@@ -131,3 +132,83 @@ def build_features(df, freq_counts):
 
     df = df.drop(columns=[c for c in DROP_COLUMNS if c in df.columns])
     return df[NUMERIC_FEATURES + CATEGORICAL_FEATURES]
+
+
+# Extended numeric lists for the Stage 1 improvement attempt
+# (scripts/partB_eta_improve.py). These do NOT change build_features
+# itself, so Stage 1's pipeline and numbers are unaffected.
+NUMERIC_FEATURES_IND = NUMERIC_FEATURES + ["is_distance_missing"]
+NUMERIC_FEATURES_EXTRA = NUMERIC_FEATURES + [
+    "distance_sq",
+    "distance_x_prep",
+    "distance_x_load",
+]
+
+
+def build_features_with_missing_indicator(df, freq_counts):
+    """build_features plus an explicit is_distance_missing flag (1 when
+    distance_km is missing). Used by the ETA improvement attempt to test
+    whether telling the model that the distance is missing helps the
+    missing-distance segment."""
+    X = build_features(df, freq_counts)
+    X = X.copy()
+    X["is_distance_missing"] = df["distance_km"].isna().astype(float)
+    return X
+
+
+def build_features_with_interactions(df, freq_counts):
+    """build_features plus extra interaction terms: distance_km squared,
+    distance_km x prep_time_min and distance_km x rider_load. Used by
+    the ETA improvement attempt."""
+    X = build_features(df, freq_counts)
+    X = X.copy()
+    X["distance_sq"] = X["distance_km"] ** 2
+    X["distance_x_prep"] = X["distance_km"] * X["prep_time_min"]
+    X["distance_x_load"] = X["distance_km"] * X["rider_load"]
+    return X
+
+
+class DistanceModelImputer(BaseEstimator, TransformerMixin):
+    """Fill missing distance_km with predictions from a Ridge trained on
+    the other numeric features, using only rows whose distance is known.
+    Used by the ETA improvement attempt (challenger C2). It also rebuilds
+    distance_x_rain and distance_band from the filled distance so the
+    downstream features stay consistent.
+
+    NOTE: in this data the distance is generated independently of every
+    other column, so a model cannot predict it better than the mean —
+    this transformer is expected to show no gain, and the attempt
+    documents that rather than assuming it.
+    """
+
+    # Columns that depend on distance_km and must not be used to predict it.
+    _EXCLUDE = ("distance_km", "distance_x_rain", "distance_band")
+
+    def fit(self, X, y=None):
+        from sklearn.impute import SimpleImputer as _SI
+        from sklearn.linear_model import Ridge as _Ridge
+
+        self.num_cols_ = [
+            c for c in NUMERIC_FEATURES if c not in self._EXCLUDE
+        ]
+        known = X["distance_km"].notna().to_numpy()
+        self.imputer_ = _SI(strategy="median")
+        X_num = self.imputer_.fit_transform(X.loc[known, self.num_cols_])
+        self.model_ = _Ridge(alpha=1.0, random_state=42)
+        self.model_.fit(X_num, X.loc[known, "distance_km"].to_numpy())
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        missing = X["distance_km"].isna()
+        if missing.any():
+            X_num = self.imputer_.transform(X.loc[missing, self.num_cols_])
+            X.loc[missing, "distance_km"] = self.model_.predict(X_num)
+        is_rain = X["weather"].isin(["rain", "heavy_rain"]).astype(float)
+        X["distance_x_rain"] = X["distance_km"] * is_rain
+        X["distance_band"] = pd.cut(
+            X["distance_km"],
+            bins=DISTANCE_BAND_EDGES,
+            labels=DISTANCE_BAND_LABELS,
+        ).astype(object)
+        return X

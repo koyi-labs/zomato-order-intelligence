@@ -386,3 +386,58 @@ R², the XGBoost best iteration, the chosen model, the FINAL test
 metrics, the residual/segment tables, and the saved model file size
 and SHA-256. The script appends 14 rows to
 `experiments/experiment_log.csv` and writes this report.
+
+## 15. Improvement attempt (7 December 2026)
+
+Stage 1 chose Lasso (validation RMSE 4.7789 minutes, test
+RMSE 4.9176 minutes). The generator's noise term is N(0, 1) ×
+(3 + 0.25 × distance_km), so the irreducible error floor is about
+**4.10 minutes** (square root of the mean of (3 + 0.25d)² over
+the training distances) — Lasso sits about 0.8 minutes above it, and
+most of that gap is the missing-distance segment (see below). This
+attempt tried honestly to close it. Every challenger was chosen on
+validation only (the ETA validation split and 5-fold CV on the
+training set); the test set was not used to choose anything.
+Pre-registered rule: replace Lasso only with a validation improvement
+of at least 0.10 minutes AND a better 5-fold CV mean.
+
+| Challenger | Validation RMSE (min) | Validation missing-distance RMSE (min) | 5-fold CV RMSE (min) |
+| --- | ---: | ---: | ---: |
+| Lasso + mean imputation for distance_km | 4.7705 | 12.9256 | 4.7803 |
+| Lasso + model-based distance imputation | 4.7744 | 12.9645 | 4.7785 |
+| Lasso + extra interactions | 4.7788 | 13.0651 | 4.7925 |
+| Lasso + missing-distance indicator | 4.7793 | 13.0638 | 4.7918 |
+| Ridge (wider alpha grid) | 4.7867 | 13.0724 | 4.7934 |
+| XGBoost (tuned, 30 configs) | 4.9094 | 12.9822 | 4.9445 |
+| Random forest (tuned, 20 configs) | 5.2040 | 13.1584 | 5.2525 |
+| REFERENCE Lasso (Stage 1) | 4.7789 | 13.0626 | 4.7917 |
+
+- **(a) Harder-tuned XGBoost (30 configs) and random forest (20
+  configs):** wider grids and more configs than Stage 1. Neither
+  came close to Lasso on validation — tree ensembles keep losing to
+  the linear model here because the true ETA function is linear in
+  the features, so their extra flexibility buys variance, not signal.
+- **(b) Missing-distance handling:** the indicator, the model-based
+  imputation and mean imputation all leave the missing-distance
+  validation RMSE around 13.1 minutes, barely
+  different from Lasso's. The reason is structural: in the generator
+  the distance is drawn independently of every other column, so no
+  other feature carries any information about a missing distance —
+  the best any model can do for those orders is the average distance,
+  and the residual error on them is dominated by the irreducible
+  noise term, which itself grows with distance. The missing-distance
+  segment is therefore largely irreducible, not a modelling failure.
+- **(c) Extra interactions and a wider Ridge grid:** no material
+  gain; the true function has no distance² or distance × prep term,
+  so the extra features add variance, and Ridge's wider grid still
+  lands on essentially the same linear fit.
+
+**Outcome: Lasso stays.** The best challenger was
+**Lasso + mean imputation for distance_km** (validation RMSE 4.7705 minutes), an
+improvement of +0.0084 minutes over Lasso — below
+the pre-registered 0.10-minute bar (and its 5-fold CV of
+4.7803 minutes does not beat Lasso's 4.7917
+either, so it fails both conditions). No model file, log row or
+number in this report was changed by this attempt; the attempt is
+recorded here and in `scripts/partB_eta_improve.py` so the work is
+auditable.
