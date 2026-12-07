@@ -1,0 +1,10 @@
+{
+  "threshold": 0.1,
+  "chosen_on": "training out-of-fold predicted probabilities (stratified 5-fold, seed 42)",
+  "false_negative_cost_inr": 120,
+  "false_positive_cost_inr": 15,
+  "cost_inr_per_1000_train_oof": 5676.73,
+  "cost_inr_per_1000_test_at_threshold": 5280.1,
+  "cost_inr_per_1000_test_at_0.5": 7267.98,
+  "model": "Logistic regression (default)"
+}

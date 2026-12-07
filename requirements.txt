@@ -1,10 +1,19 @@
-# Pinned versions verified for Parts A and B Stage 1 (Python 3.12, Linux CPU).
-# Later Parts will add imbalanced-learn, shap, torch,
-# fastapi, uvicorn, pydantic, httpx, chromadb, rank-bm25, transformers,
-# sentence-transformers and langchain-text-splitters as they are used.
+# Pinned versions verified for Parts A and B Stages 1-2 (Python 3.12, Linux CPU).
+# Later Parts will add torch, fastapi, uvicorn, pydantic, httpx, chromadb,
+# rank-bm25, transformers, sentence-transformers and langchain-text-splitters
+# as they are used.
+# Note on shap: shap 0.54.1's package metadata declares numpy>=2, but it
+# runs correctly with the pinned numpy 1.26.4 in this stack (verified:
+# TreeExplainer additivity against the XGBoost log-odds margin holds to
+# ~1e-6). A fresh `pip install -r requirements.txt` prints a dependency
+# conflict warning for shap but installs the pinned versions as listed.
+# shap 0.49.1 cannot be used here: its TreeExplainer fails on XGBoost 3.x
+# model dumps ("could not convert string to float: '[5E-1]'").
 numpy==1.26.4
 pandas==2.1.4
 scipy==1.11.4
 scikit-learn==1.3.2
 xgboost==3.4.1
 joblib==1.6.0
+imbalanced-learn==0.13.0
+shap==0.54.1

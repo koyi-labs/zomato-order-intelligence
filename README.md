@@ -22,7 +22,11 @@ The scenario is a fictional exercise. All data is synthetic, produced by
 - **Part B Stage 1 — ETA (delivery-time) regression: DONE** (see
   `reports/partB_eta_model.md`; final model Lasso, test RMSE 4.92 min,
   66.7% below baseline).
-- Parts B Stage 2–E: not yet built.
+- **Part B Stage 2 — Cancellation-risk classifier: DONE** (see
+  `reports/partB_cancel_risk.md`; final model logistic regression,
+  threshold 0.10 by business cost, test cost INR 5,280 per 1,000
+  orders vs INR 7,268 at 0.5).
+- Parts B Stage 3–E: not yet built.
 
 ## Repository layout
 
@@ -88,6 +92,7 @@ python3 -m venv .venv
 python data/generate_data.py
 PYTHONPATH=. python scripts/partA_clean_and_audit.py
 PYTHONPATH=. python scripts/partB_eta.py
+PYTHONPATH=. python scripts/partB_cancel.py
 ```
 
 Expected output, one line per command:
@@ -121,6 +126,21 @@ Expected output, one line per command:
   587c9e11fe522d71ff79a51902271ddac3d8efc2930442f3a54476eeb6eff6f7`),
   and `Report written: reports/partB_eta_model.md`. It appends 14 rows
   to `experiments/experiment_log.csv`.
+- `PYTHONPATH=. python scripts/partB_cancel.py` prints the class counts
+  (`Train positives (cancelled=1): 626 (0.0654) | Test positives: 157
+  (0.0656)`), the dummy accuracy (`0.9344`) and no-skill PR-AUC
+  (`0.0656`), the leakage-demo ROC-AUC (`0.9979`), both
+  logistic-regression metric sets with the hand-computed check, the
+  five-approach CV table (`Best by mean CV PR-AUC: Logistic regression
+  (default) (0.2626)`; near-tie YES), the pruned and unpruned tree
+  PR-AUCs with the root Gini check (`Root Gini by hand: 0.122292 |
+  library: 0.122292`), the threshold sweep (`best threshold 0.10 cost
+  INR 5676.73 per 1,000 orders`), the test cost at that threshold
+  (`INR 5280.10 / 1,000`) and at 0.5 (`INR 7267.98 / 1,000`), the SHAP
+  top five with the three explained orders, and the saved model
+  (`Model saved: models/cancel_pipeline.joblib (3,574 bytes, 0.00 MB)
+  SHA-256 4c01d8dbd123017e7ae65b16928506c603c51282ba4bf27a1b16ddd27fe39386`),
+  then `Report written: reports/partB_cancel_risk.md`.
 
 Every script reads and writes paths relative to the repository root, fixes
 every random seed it uses to 42 (the data generator keeps its own seed
@@ -131,6 +151,11 @@ every random seed it uses to 42 (the data generator keeps its own seed
 - Part A needs only NumPy, pandas, SciPy and scikit-learn — all free and
   open source, no account needed. Python 3.12, CPU only.
 - Part B Stage 1 adds XGBoost and joblib, both free and open source.
+- Part B Stage 2 adds imbalanced-learn (SMOTE) and SHAP, both free and
+  open source. SHAP 0.54.1 is pinned: its package metadata declares
+  numpy>=2, but it runs correctly with the pinned numpy 1.26.4
+  (verified in this stack); shap 0.49.1 cannot read XGBoost 3.x model
+  dumps, which is why the newer pin is required.
 - Later Parts will use the free local paths from the brief: a small
   open-source instruction-tuned model (or the deterministic stub if the
   machine cannot run it), a free sentence-embedding model (or TF-IDF if the
@@ -141,4 +166,5 @@ every random seed it uses to 42 (the data generator keeps its own seed
 ## How a new engineer runs the API
 
 Part E. Until then, the only runnable pieces are the data generator, the
-Part A audit script and the Part B Stage 1 ETA script above.
+Part A audit script and the Part B Stage 1 ETA and Stage 2 cancellation
+scripts above.
