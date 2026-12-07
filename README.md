@@ -19,7 +19,10 @@ The scenario is a fictional exercise. All data is synthetic, produced by
 
 - **Part A — Data foundation and statistical audit: DONE** (see
   `reports/partA_data_audit.md`).
-- Parts B–E: not yet built.
+- **Part B Stage 1 — ETA (delivery-time) regression: DONE** (see
+  `reports/partB_eta_model.md`; final model Lasso, test RMSE 4.92 min,
+  66.7% below baseline).
+- Parts B Stage 2–E: not yet built.
 
 ## Repository layout
 
@@ -84,6 +87,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 python data/generate_data.py
 PYTHONPATH=. python scripts/partA_clean_and_audit.py
+PYTHONPATH=. python scripts/partB_eta.py
 ```
 
 Expected output, one line per command:
@@ -99,6 +103,24 @@ Expected output, one line per command:
   customer: 0`), the NumPy/pandas agreement
   (`max abs difference: 1.07e-13`) and the four hypothesis-test results,
   then `Report written: reports/partA_data_audit.md`.
+- `PYTHONPATH=. python scripts/partB_eta.py` prints the data version
+  (`data_version (SHA-256 of data/train.csv):
+  00e17bb4d25310fac693d2bebc54a64cba72cacb88742595b17b18d3ea43919d`),
+  the full-rank check (`Full-rank check: rank=32, columns+1=32`), the
+  baseline (`Baseline (train mean 53.92 min): test RMSE 14.7496 |
+  success threshold (30% cut) 10.3247`), the linear coefficients, the
+  kNN best k (`kNN best k=15 (CV RMSE 6.9267)`), the chosen
+  regularisation strengths, the random-forest OOB vs validation R²
+  (`RF OOB R2 0.8680 | val R2 0.8647 | test R2 0.8654`), the XGBoost
+  best iteration (`XGBoost best iteration 159 (160 trees) | val RMSE
+  4.9706`), the chosen model (`Chosen model by validation RMSE: lasso
+  (val RMSE 4.7789)`), the FINAL test metrics (`FINAL lasso: test RMSE
+  4.9176 | MAE 3.5317 | R2 0.8888`), the residual/segment tables, the
+  saved model (`Model saved: models/eta_pipeline.joblib (3,468 bytes,
+  0.00 MB) SHA-256
+  587c9e11fe522d71ff79a51902271ddac3d8efc2930442f3a54476eeb6eff6f7`),
+  and `Report written: reports/partB_eta_model.md`. It appends 14 rows
+  to `experiments/experiment_log.csv`.
 
 Every script reads and writes paths relative to the repository root, fixes
 every random seed it uses to 42 (the data generator keeps its own seed
@@ -108,6 +130,7 @@ every random seed it uses to 42 (the data generator keeps its own seed
 
 - Part A needs only NumPy, pandas, SciPy and scikit-learn — all free and
   open source, no account needed. Python 3.12, CPU only.
+- Part B Stage 1 adds XGBoost and joblib, both free and open source.
 - Later Parts will use the free local paths from the brief: a small
   open-source instruction-tuned model (or the deterministic stub if the
   machine cannot run it), a free sentence-embedding model (or TF-IDF if the
@@ -117,5 +140,5 @@ every random seed it uses to 42 (the data generator keeps its own seed
 
 ## How a new engineer runs the API
 
-Part E. Until then, the only runnable pieces are the data generator and the
-Part A audit script above.
+Part E. Until then, the only runnable pieces are the data generator, the
+Part A audit script and the Part B Stage 1 ETA script above.

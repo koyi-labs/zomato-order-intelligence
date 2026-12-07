@@ -1,12 +1,133 @@
 """Feature engineering for the Zomato Order Intelligence capstone.
 
-Part B (Stage 1) implements build_features(df, freq_counts) here.
-Part A does not use this module; it is kept as a minimal placeholder so
-the repository layout is complete and later Parts have a home for it.
+Part B Stage 1 — ETA (delivery-time) regression.
+
+build_features(df, freq_counts) is the first step of every saved ETA
+pipeline, wrapped as
+    FunctionTransformer(build_features, kw_args={"freq_counts": freq_counts},
+                        validate=False)
+where freq_counts = train["restaurant_id"].value_counts().to_dict()
+computed once from the training set. It:
+
+  (a) left-joins restaurants.csv on restaurant_id (cuisine, rating,
+      avg_prep_min, price_tier);
+  (b) extracts hour from order_ts and a peak-hour flag (19-21 inclusive);
+  (c) encodes hour cyclically with sin/cos;
+  (d) frequency-encodes restaurant_id from freq_counts (training-order
+      counts); a restaurant id absent from freq_counts maps to 0;
+  (e) adds one interaction feature (distance_km x rain indicator) and one
+      binned feature (distance_band: short / medium / long).
+
+Columns that must never reach a model are dropped here: the identifiers
+(order_id, customer_id, raw restaurant_id), the raw timestamp (order_ts),
+the target (delivery_time_min), the post-outcome columns (cancelled,
+refund_issued) and the Part A outlier flag (is_value_outlier, which adds
+nothing beyond order_value_inr). See the leakage register in
+reports/partB_eta_model.md for the reason for each exclusion, including
+the availability decisions for prep_time_min and rider_load.
 """
 
-# Placeholder for Part B. build_features(df, freq_counts) will be added in
-# Part B Stage 1: it joins restaurants.csv, extracts hour and a peak-hour
-# flag (19-21) from order_ts, encodes cyclical hour with sine/cosine,
-# frequency-encodes restaurant_id from freq_counts (training counts),
-# and creates at least one interaction and one binned feature.
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+RESTAURANTS_PATH = Path(__file__).resolve().parent.parent / "data" / "restaurants.csv"
+
+# Columns dropped inside build_features (never model inputs).
+DROP_COLUMNS = [
+    "order_id",
+    "customer_id",
+    "restaurant_id",
+    "order_ts",
+    "delivery_time_min",
+    "cancelled",
+    "refund_issued",
+    "is_value_outlier",
+]
+
+# Distance-band cut points (km), shared with the residual analysis so the
+# bands in the report match the feature exactly.
+DISTANCE_BAND_EDGES = [-np.inf, 3.0, 7.0, np.inf]
+DISTANCE_BAND_LABELS = ["short", "medium", "long"]
+
+# Numeric / categorical split of the frame build_features returns. The
+# ColumnTransformer in scripts/partB_eta.py uses these lists.
+NUMERIC_FEATURES = [
+    "items",
+    "order_value_inr",
+    "distance_km",
+    "prep_time_min",
+    "rider_load",
+    "promo_used",
+    "rating",
+    "avg_prep_min",
+    "price_tier",
+    "hour",
+    "hour_sin",
+    "hour_cos",
+    "is_peak",
+    "restaurant_freq",
+    "distance_x_rain",
+]
+
+CATEGORICAL_FEATURES = [
+    "city",
+    "weather",
+    "payment_mode",
+    "cuisine",
+    "distance_band",
+]
+
+
+def build_features(df, freq_counts):
+    """Engineer ETA features from a raw orders frame.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Raw orders rows (data/train.csv or data/test.csv shape): order_ts
+        may be text or datetime; weather may contain missing values.
+    freq_counts : dict
+        {restaurant_id: number of training orders for that restaurant}.
+
+    Returns
+    -------
+    pandas.DataFrame with only model-ready feature columns.
+    """
+    df = df.copy()
+    restaurants = pd.read_csv(RESTAURANTS_PATH)
+    df = df.merge(restaurants, on="restaurant_id", how="left")
+
+    # (b) hour and peak-hour flag from order_ts.
+    order_ts = pd.to_datetime(df["order_ts"])
+    df["hour"] = order_ts.dt.hour.astype(float)
+    df["is_peak"] = ((df["hour"] >= 19) & (df["hour"] <= 21)).astype(float)
+
+    # (c) cyclical hour.
+    df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24.0)
+    df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24.0)
+
+    # (d) frequency encoding of restaurant_id (absent id -> 0).
+    df["restaurant_freq"] = (
+        df["restaurant_id"].map(freq_counts).fillna(0).astype(float)
+    )
+
+    # (e) interaction: distance_km x rain indicator (rain or heavy_rain).
+    # is_rain is an intermediate only: it equals the sum of the rain and
+    # heavy_rain weather dummies, so exposing it as its own column would
+    # make the linear-family design matrix rank-deficient. It is used here
+    # solely to build distance_x_rain and is not returned.
+    is_rain = df["weather"].isin(["rain", "heavy_rain"]).astype(float)
+    df["distance_x_rain"] = df["distance_km"] * is_rain
+
+    # (e) binned feature: distance band (missing distance -> missing band,
+    # handled downstream by the categorical imputer).
+    df["distance_band"] = pd.cut(
+        df["distance_km"],
+        bins=DISTANCE_BAND_EDGES,
+        labels=DISTANCE_BAND_LABELS,
+    ).astype(object)
+
+    df = df.drop(columns=[c for c in DROP_COLUMNS if c in df.columns])
+    return df[NUMERIC_FEATURES + CATEGORICAL_FEATURES]
