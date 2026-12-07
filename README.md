@@ -17,12 +17,12 @@ The scenario is a fictional exercise. All data is synthetic, produced by
 
 ## Status
 
-- **Part A — Data foundation and statistical audit: DONE** (see
+- **Part A Data foundation and statistical audit: DONE** (see
   `reports/partA_data_audit.md`).
-- **Part B Stage 1 — ETA (delivery-time) regression: DONE** (see
+- **Part B Stage 1 ETA (delivery-time) regression: DONE** (see
   `reports/partB_eta_model.md`; final model Lasso, test RMSE 4.92 min,
   66.7% below baseline).
-- **Part B Stage 2 — Cancellation-risk classifier: DONE** (see
+- **Part B Stage 2 Cancellation-risk classifier: DONE** (see
   `reports/partB_cancel_risk.md`; final model logistic regression,
   threshold 0.10 by business cost, test cost INR 5,280 per 1,000
   orders vs INR 7,268 at 0.5).
