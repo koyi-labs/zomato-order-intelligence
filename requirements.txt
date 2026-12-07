@@ -1,0 +1,8 @@
+# Pinned versions verified for Part A (Python 3.12, Linux CPU).
+# Later Parts will add imbalanced-learn, xgboost, shap, torch, joblib,
+# fastapi, uvicorn, pydantic, httpx, chromadb, rank-bm25, transformers,
+# sentence-transformers and langchain-text-splitters as they are used.
+numpy==1.26.4
+pandas==2.1.4
+scipy==1.11.4
+scikit-learn==1.3.2

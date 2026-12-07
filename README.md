@@ -1,0 +1,121 @@
+# Zomato Order Intelligence Platform — Capstone Project
+
+A food-delivery platform handles thousands of orders every hour, and each
+order triggers decisions in well under a second: how long the food will take
+to reach the customer, whether the order is likely to fall apart before it
+is delivered, which restaurants to show, and how a worried customer gets an
+answer when something goes wrong. This repository builds one reproducible,
+production-minded system for those decisions: a cleaned and audited order
+dataset; a delivery-time (ETA) regression model; a cancellation-risk
+classifier for a rare positive class, plus a neural-network challenger; a
+customer segmentation, anomaly detection and restaurant recommender; an
+LLM-powered support assistant with retrieval and guardrails; and a served,
+containerised, monitored, fairness-checked API around all of it.
+
+The scenario is a fictional exercise. All data is synthetic, produced by
+`data/generate_data.py`; no real Zomato data, policy or system is involved.
+
+## Status
+
+- **Part A — Data foundation and statistical audit: DONE** (see
+  `reports/partA_data_audit.md`).
+- Parts B–E: not yet built.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `README.md` | This file |
+| `requirements.txt` | Pinned dependencies |
+| `Dockerfile`, `.dockerignore`, `.gitignore` | Packaging (Dockerfile in Part E) |
+| `data/` | `generate_data.py` and every generated file; `train.csv`, `test.csv`, `train_imputed.csv`, `test_imputed.csv` (Part A) |
+| `src/` | `cleaning.py`, `features.py` and other importable modules |
+| `scripts/` | One runnable script per Part (`partA_*.py`, `partB_*.py`, …) |
+| `reports/` | One Markdown report per Part/stage |
+| `experiments/` | `experiment_log.csv` |
+| `models/` | Saved models and thresholds (each under 25 MB) |
+| `prompts/` | Triage, RAG answer and judge prompt templates |
+| `app/` | FastAPI application (`main.py`) |
+| `guardrails/` | `input_guard.py`, `output_guard.py` |
+| `mlops/` | `pipeline_gates.py`, `monitoring.py`, `drift.py` |
+| `tests/` | `api_checks.py` |
+| `docs/` | `verification_log.md`, model cards, `decisions.md` |
+| `logs/` | `predictions.jsonl` (written when the API runs; gitignored) |
+| `chroma_store/` | Persisted Chroma collection (gitignored; rebuilt by `scripts/partD_build_index.py`) |
+
+## Data dictionary
+
+### orders.csv (raw, deliberately dirty)
+
+| Column | Meaning |
+| --- | --- |
+| order_id | Order identifier |
+| customer_id | Joins to customers.csv |
+| restaurant_id | Joins to restaurants.csv |
+| order_ts | Order time, stored as text in two formats (YYYY-MM-DD HH:MM and DD/MM/YYYY HH:MM) |
+| city | City, with inconsistent case, stray spaces and the spelling "Bangalore" |
+| items | Number of items |
+| order_value_inr | Basket value in Indian Rupees; some rows stored as text such as "INR 1,240" |
+| distance_km | Restaurant-to-customer distance in km |
+| prep_time_min | Kitchen preparation time in minutes |
+| rider_load | Orders already assigned to the rider |
+| weather | clear, rain, heavy_rain, or the text "NA" (missing) |
+| payment_mode | upi, card, cod, wallet |
+| promo_used | 0/1 |
+| delivery_time_min | Target of Part B Stage 1 (ETA) |
+| cancelled | 0/1, target of Part B Stage 2 (cancellation risk) |
+| refund_issued | 0/1, recorded after the order outcome (leaky — never a feature) |
+
+### Other files
+
+- `restaurants.csv`: restaurant_id, cuisine, rating, avg_prep_min, price_tier (1–3).
+- `customers.csv`: customer_id, city, monthly_orders, avg_order_value_inr, promo_share, late_night_share (three hidden behavioural segments; used in Part C).
+- `interactions.csv`: user_id, restaurant_id, rating (1–5). A separate rating panel — user_id is NOT the customer_id of customers.csv.
+- `tickets.csv`: ticket_id, text, category (delivery_delay, refund, wrong_item, payment_failure, food_quality, account).
+- `help_center.json` / `golden_set.json`: 18 policy documents (doc_id, text) and 16 questions with the expected_doc_id that answers each.
+- `anomaly_truth.csv`: order_id of the 120 orders into which an abnormal basket (25–39 items, INR 14,000–40,000) was injected. Used only to score anomaly detectors in Part C.
+- `train.csv` / `test.csv`: Part A 80/20 split (seed 42, stratified on cancelled), including the `is_value_outlier` flag; missing values kept.
+- `train_imputed.csv` / `test_imputed.csv`: same split with training-only median/mode imputation applied; zero missing values.
+
+## Reproduction (run from the repository root)
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+python data/generate_data.py
+PYTHONPATH=. python scripts/partA_clean_and_audit.py
+```
+
+Expected output, one line per command:
+
+- `python data/generate_data.py` prints:
+  `orders.csv rows: 12400 | unique order_id: 12000 | duplicates: 400`
+  `cancel rate (clean): 0.0653 | restaurants 240 | customers 1800`
+  `interactions: 19694 sparsity: 0.9179 | tickets 600 | docs 18 | golden 16`
+- `PYTHONPATH=. python scripts/partA_clean_and_audit.py` prints the cleaning
+  log (`Raw: rows=12400, missing_cells=1245` … `Cleaned rows: 11960`),
+  split sizes (`Train rows: 9568 | Test rows: 2392`), outlier flags
+  (`train: 124, test: 30`), merge checks (`left_only — restaurant: 0,
+  customer: 0`), the NumPy/pandas agreement
+  (`max abs difference: 1.07e-13`) and the four hypothesis-test results,
+  then `Report written: reports/partA_data_audit.md`.
+
+Every script reads and writes paths relative to the repository root, fixes
+every random seed it uses to 42 (the data generator keeps its own seed
+2026), and prints the key numbers that the matching report quotes.
+
+## Free-path choices
+
+- Part A needs only NumPy, pandas, SciPy and scikit-learn — all free and
+  open source, no account needed. Python 3.12, CPU only.
+- Later Parts will use the free local paths from the brief: a small
+  open-source instruction-tuned model (or the deterministic stub if the
+  machine cannot run it), a free sentence-embedding model (or TF-IDF if the
+  download is blocked), ChromaDB in-process, and Docker Engine / Docker
+  Desktop (free for personal use and education). No paid API is required
+  anywhere in this project.
+
+## How a new engineer runs the API
+
+Part E. Until then, the only runnable pieces are the data generator and the
+Part A audit script above.
