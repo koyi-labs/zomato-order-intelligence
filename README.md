@@ -26,7 +26,12 @@ The scenario is a fictional exercise. All data is synthetic, produced by
   `reports/partB_cancel_risk.md`; final model logistic regression,
   threshold 0.10 by business cost, test cost INR 5,280 per 1,000
   orders vs INR 7,268 at 0.5).
-- Parts B Stage 3–E: not yet built.
+- **Part B Stage 3 — Neural challenger: DONE** (see
+  `reports/partB_neural_challenger.md`; PyTorch MLP 36→64→32→1, best
+  epoch 13, validation PR-AUC 0.3071; on test at threshold 0.10 it
+  loses to logistic regression on PR-AUC and cost, so Stage 2 stays
+  the production model).
+- Parts C–E: not yet built.
 
 ## Repository layout
 
@@ -93,6 +98,7 @@ python data/generate_data.py
 PYTHONPATH=. python scripts/partA_clean_and_audit.py
 PYTHONPATH=. python scripts/partB_eta.py
 PYTHONPATH=. python scripts/partB_cancel.py
+PYTHONPATH=. python scripts/partB_neural.py
 ```
 
 Expected output, one line per command:
@@ -141,6 +147,21 @@ Expected output, one line per command:
   (`Model saved: models/cancel_pipeline.joblib (3,574 bytes, 0.00 MB)
   SHA-256 4c01d8dbd123017e7ae65b16928506c603c51282ba4bf27a1b16ddd27fe39386`),
   then `Report written: reports/partB_cancel_risk.md`.
+- `PYTHONPATH=. python scripts/partB_neural.py` prints the split sizes
+  (`Subtrain: 7654 rows, 501 cancelled (0.0655)`, `Validation: 1914
+  rows, 125 cancelled (0.0653)`), the input dimension
+  (`Preprocessed input dimension: 36 (15 numeric + 21 one-hot)`), the
+  parameter count check (`Parameters by formula: 4673; by
+  sum(p.numel()): 4673`), `pos_weight = 7153/501 = 14.2774`, one line
+  per epoch (train loss, validation PR-AUC, learning rate) ending with
+  early stopping (`Best epoch 13: val PR-AUC 0.3071 (epochs run:
+  21)`), the saved model (`Saved models/cancel_mlp.pt (24.6 KB)`), the
+  reload check (`max |logit difference| on validation = 0.000e+00`),
+  the test comparison at threshold 0.10 (`MLP: PR-AUC 0.2677,
+  precision 0.0725, recall 0.9745, cost INR 12466.56/1000` vs `LR:
+  PR-AUC 0.3387, precision 0.2176, recall 0.5987, cost INR
+  5280.10/1000`), then `Report written:
+  reports/partB_neural_challenger.md`.
 
 Every script reads and writes paths relative to the repository root, fixes
 every random seed it uses to 42 (the data generator keeps its own seed
@@ -156,6 +177,11 @@ every random seed it uses to 42 (the data generator keeps its own seed
   numpy>=2, but it runs correctly with the pinned numpy 1.26.4
   (verified in this stack); shap 0.49.1 cannot read XGBoost 3.x model
   dumps, which is why the newer pin is required.
+- Part B Stage 3 adds PyTorch, free and open source, CPU only. The
+  pinned `torch==2.15.0` installs from PyPI; the much smaller CPU wheel
+  installs with
+  `pip install --index-url https://download.pytorch.org/whl/cpu torch`
+  (that is how this project's environment was built: torch 2.15.0+cpu).
 - Later Parts will use the free local paths from the brief: a small
   open-source instruction-tuned model (or the deterministic stub if the
   machine cannot run it), a free sentence-embedding model (or TF-IDF if the
@@ -166,5 +192,5 @@ every random seed it uses to 42 (the data generator keeps its own seed
 ## How a new engineer runs the API
 
 Part E. Until then, the only runnable pieces are the data generator, the
-Part A audit script and the Part B Stage 1 ETA and Stage 2 cancellation
-scripts above.
+Part A audit script and the Part B Stage 1 ETA, Stage 2 cancellation and
+Stage 3 neural-challenger scripts above.
