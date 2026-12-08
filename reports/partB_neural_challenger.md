@@ -1,11 +1,10 @@
-# Part B Stage 3 — Neural Challenger for Cancellation Risk
+# Part B Stage 3: Neural Challenger for Cancellation Risk
 
 ## 1. Purpose
 
 Stage 2 chose a default logistic regression for cancellation risk and a
 business-cost threshold of 0.10 (false negative INR 120,
-false positive INR 15). This stage asks whether a small neural network
-— an MLP with two hidden layers — can beat it on the same features and
+false positive INR 15). This stage asks whether a small neural network an MLP with two hidden layers, can beat it on the same features and
 the same threshold rule. It is a challenger, not a replacement: the
 Stage 2 pipeline stays the production model unless the evidence here is
 clearly better.
@@ -18,8 +17,8 @@ StandardScaler on numerics, full one-hot on categoricals, dense
 matrix). A stratified 20% validation holdout is carved from the
 training set (seed 42): subtrain 7654 rows
 (501 cancelled), validation 1914 rows
-(125 cancelled). All preprocessing — restaurant frequency
-counts, imputers, scaler, one-hot categories — is fit on the subtrain
+(125 cancelled). All preprocessing, restaurant frequency
+counts, imputers, scaler, one-hot categories, is fit on the subtrain
 only, so validation rows are genuinely unseen during training and
 early stopping. The preprocessed input dimension is 36
 (15 numeric + 21
@@ -36,7 +35,7 @@ internally. Weights use He (Kaiming) initialisation, which scales by
 sqrt(2 / fan_in) to keep activation variance stable through ReLU
 layers; biases start at zero.
 
-Trainable parameters by formula — each Linear contributes
+Trainable parameters by formula, each Linear contributes
 in*out + out, each BatchNorm 2*features (scale and shift; running
 statistics are buffers, not parameters):
 (36*64 + 64) + 2*64 + (64*32 + 32) + 2*32 + (32*1 + 1)
@@ -48,7 +47,7 @@ statistics are buffers, not parameters):
 Loss is `BCEWithLogitsLoss` with positive-class weighting
 pos_weight = negatives/positives = 14.2774 in the
 subtrain, so each cancelled order counts about
-14x a completed one — the neural equivalent of
+14x a completed one, the neural equivalent of
 Stage 2's class weighting. Optimiser Adam, learning rate
 1e-03. DataLoader batch size 256, shuffled with
 a seed-42 generator. The training loop is the explicit five steps:
@@ -109,7 +108,7 @@ Both models are scored on the test set at threshold
 | MLP (Stage 3) | 0.2677 | 0.0725 | 0.9745 | 12466.56 |
 | Logistic regression (Stage 2) | 0.3387 | 0.2176 | 0.5987 | 5280.10 |
 
-Confusion counts at the threshold — MLP: TP 153, FP 1956,
+Confusion counts at the threshold, MLP: TP 153, FP 1956,
 FN 4, TN 279. Logistic regression: TP 94,
 FP 338, FN 63, TN 1897. One honest caveat: the
 MLP's positive-class weighting shifts its probability scale upward, so
@@ -127,8 +126,8 @@ The MLP trained on 80% of the training data while the Stage 2 pipeline
 used all of it, so the challenger starts with a data handicap. A
 single validation holdout makes the early-stopping point seed-sensitive;
 cross-validated neural training would be steadier but slower. The
-features are the same tabular set the linear model already uses — no
-embeddings, sequences, or text — so there is little extra structure
+features are the same tabular set the linear model already uses, no
+embeddings, sequences, or text, so there is little extra structure
 for a network to exploit. Probabilities from a pos_weight-trained
 network are not calibrated; using them for anything beyond ranking and
 the fixed-threshold comparison would need recalibration first.

@@ -1,6 +1,6 @@
 """Feature engineering for the Zomato Order Intelligence capstone.
 
-Part B Stage 1 — ETA (delivery-time) regression.
+Part B Stage 1: ETA (delivery-time) regression.
 
 build_features(df, freq_counts) is the first step of every saved ETA
 pipeline, wrapped as
@@ -176,7 +176,7 @@ class DistanceModelImputer(BaseEstimator, TransformerMixin):
     downstream features stay consistent.
 
     NOTE: in this data the distance is generated independently of every
-    other column, so a model cannot predict it better than the mean —
+    other column, so a model cannot predict it better than the mean,
     this transformer is expected to show no gain, and the attempt
     documents that rather than assuming it.
     """

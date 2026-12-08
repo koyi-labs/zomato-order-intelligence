@@ -1,4 +1,4 @@
-"""Part A — data cleaning for the Zomato Order Intelligence capstone.
+"""Part A: data cleaning for the Zomato Order Intelligence capstone.
 
 clean_orders(df) applies the four cleaning steps in order:
   1. remove exact duplicate rows (keep first)
@@ -51,7 +51,7 @@ def clean_orders(df):
     """Apply cleaning steps 1-4 in order.
 
     Returns (cleaned_df, log) where log is a list of dicts with keys
-    step, rows, missing_cells — one entry per step plus the raw starting
+    step, rows, missing_cells, one entry per step plus the raw starting
     point, for the audit table in reports/partA_data_audit.md.
     """
     log = []

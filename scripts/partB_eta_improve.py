@@ -1,11 +1,11 @@
-"""Part B Stage 1 — ETA improvement attempt (7 December 2026).
+"""Part B Stage 1: ETA improvement attempt (7 December 2026).
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partB_eta_improve.py
 
 Stage 1 chose Lasso (test RMSE 4.9176 min). The data's built-in noise
 floor is roughly ~4.1 min, so this script tries honestly to close the
-gap. Every challenger is chosen on VALIDATION ONLY — the ETA
+gap. Every challenger is chosen on VALIDATION ONLY, the ETA
 validation split (the same 80/20 split of the training set, seed 42)
 and 5-fold CV on the training set. The test set is never used to
 choose anything; it is evaluated exactly once, and only if a
@@ -461,7 +461,7 @@ Stage 1 chose Lasso (validation RMSE {lasso_val:.4f} minutes, test
 RMSE 4.9176 minutes). The generator's noise term is N(0, 1) ×
 (3 + 0.25 × distance_km), so the irreducible error floor is about
 **{floor:.2f} minutes** (square root of the mean of (3 + 0.25d)² over
-the training distances) — Lasso sits about 0.8 minutes above it, and
+the training distances), Lasso sits about 0.8 minutes above it, and
 most of that gap is the missing-distance segment (see below). This
 attempt tried honestly to close it. Every challenger was chosen on
 validation only (the ETA validation split and 5-fold CV on the
@@ -476,7 +476,7 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 
 - **(a) Harder-tuned XGBoost (30 configs) and random forest (20
   configs):** wider grids and more configs than Stage 1. Neither
-  came close to Lasso on validation — tree ensembles keep losing to
+  came close to Lasso on validation, tree ensembles keep losing to
   the linear model here because the true ETA function is linear in
   the features, so their extra flexibility buys variance, not signal.
 - **(b) Missing-distance handling:** the indicator, the model-based
@@ -484,7 +484,7 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
   validation RMSE around {lasso_val_missing:.1f} minutes, barely
   different from Lasso's. The reason is structural: in the generator
   the distance is drawn independently of every other column, so no
-  other feature carries any information about a missing distance —
+  other feature carries any information about a missing distance,
   the best any model can do for those orders is the average distance,
   and the residual error on them is dominated by the irreducible
   noise term, which itself grows with distance. The missing-distance
@@ -499,7 +499,7 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
     if not win:
         section += f"""**Outcome: Lasso stays.** The best challenger was
 **{best_name}** (validation RMSE {best_val:.4f} minutes), an
-improvement of {lasso_val - best_val:+.4f} minutes over Lasso — below
+improvement of {lasso_val - best_val:+.4f} minutes over Lasso, below
 the pre-registered {WIN_MARGIN:.2f}-minute bar (and its 5-fold CV of
 {best_cv:.4f} minutes does not beat Lasso's {LASSO_CV_RMSE:.4f}
 either, so it fails both conditions). No model file, log row or
@@ -510,7 +510,7 @@ auditable.
         report_text = REPORT_PATH.read_text()
         report_text = report_text.rstrip() + "\n\n" + section
         REPORT_PATH.write_text(report_text)
-        print("Outcome: STAY — Lasso kept. Section 15 appended to "
+        print("Outcome: STAY, Lasso kept. Section 15 appended to "
               f"{REPORT_PATH}. No model, log or test numbers changed.")
         return
 
@@ -603,9 +603,9 @@ auditable.
                                "FINAL log row")
     report_text = replace_once(
         report_text,
-        "The chosen model — lowest validation RMSE among the candidates — is\n"
+        "The chosen model, lowest validation RMSE among the candidates, is\n"
         "**lasso** (validation RMSE 4.7789 minutes).",
-        f"The chosen model — lowest validation RMSE among the candidates — is\n"
+        f"The chosen model, lowest validation RMSE among the candidates, is\n"
         f"**{best_name}** (validation RMSE {best_val:.4f} minutes), chosen "
         f"by the 7 December 2026 improvement attempt (see §15), which "
         f"replaced the Stage 1 Lasso.",
@@ -628,20 +628,20 @@ auditable.
     report_text = replace_once(
         report_text,
         "Versus the baseline test RMSE of 14.7496 minutes,\n"
-        "that is a **66.7% reduction** — the 30% target\n"
+        "that is a **66.7% reduction**, the 30% target\n"
         "(≤ 10.3247 minutes) is **MET**.",
         f"Versus the baseline test RMSE of 14.7496 minutes,\n"
-        f"that is a **{improvement:.1f}% reduction** — the 30% target\n"
+        f"that is a **{improvement:.1f}% reduction**, the 30% target\n"
         f"(≤ 10.3247 minutes) is **MET**.",
         "improvement sentence")
     report_text = replace_once(
         report_text,
         "- **File:** `models/eta_pipeline.joblib`\n"
-        "  (3,468 bytes, 0.00 MB — under the 25 MB limit)\n"
+        "  (3,468 bytes, 0.00 MB, under the 25 MB limit)\n"
         "- **SHA-256:** "
         "`587c9e11fe522d71ff79a51902271ddac3d8efc2930442f3a54476eeb6eff6f7`",
         f"- **File:** `models/eta_pipeline.joblib`\n"
-        f"  ({model_size:,} bytes, {model_size / 1e6:.2f} MB — under the "
+        f"  ({model_size:,} bytes, {model_size / 1e6:.2f} MB, under the "
         f"25 MB limit)\n- **SHA-256:** `{model_sha}`",
         "artefact block")
     section += f"""**Outcome: {best_name} wins and replaces Lasso.** It beat
@@ -651,7 +651,7 @@ Lasso's {LASSO_CV_RMSE:.4f}. Refitted on the full training set and
 evaluated once on the test set: RMSE {final_test_rmse:.4f} minutes,
 MAE {final_test_mae:.4f} minutes, R² {final_test_r2:.4f}
 ({improvement:.1f}% below the baseline). The FINAL row of the
-experiment log, the saved model and the numbers in §10–§13 of this
+experiment log, the saved model and the numbers in §10-§13 of this
 report were updated to the new model.
 """
     report_text = report_text.rstrip() + "\n\n" + section
@@ -682,7 +682,7 @@ report were updated to the new model.
         "README status line")
     README_PATH.write_text(readme_text)
     print(f"README updated: {README_PATH}")
-    print(f"Outcome: WIN — {best_name} replaces Lasso.")
+    print(f"Outcome: WIN, {best_name} replaces Lasso.")
 
 
 if __name__ == "__main__":

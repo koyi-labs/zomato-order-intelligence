@@ -1,4 +1,4 @@
-"""Part C — Customer intelligence: segmentation, anomaly detection,
+"""Part C: Customer intelligence: segmentation, anomaly detection,
 and a restaurant recommender.
 
 Run from the repository root:
@@ -387,13 +387,13 @@ def write_report(seg, ano, rec):
     ):
         p = seg["profiles"].loc[c]
         profile_rows.append(
-            f"| {c} — {name} | {int(p['n_customers'])} | "
+            f"| {c}, {name} | {int(p['n_customers'])} | "
             f"{p['monthly_orders']:.2f} | {p['avg_order_value_inr']:.0f} | "
             f"{p['promo_share']:.3f} | {p['late_night_share']:.3f} | {action} |"
         )
     profile_table = "\n".join(profile_rows)
     centroid_rows = "\n".join(
-        f"| {c} — {name} | {seg['centroids_pc'][i][0]:.3f} | "
+        f"| {c}, {name} | {seg['centroids_pc'][i][0]:.3f} | "
         f"{seg['centroids_pc'][i][1]:.3f} |"
         for i, (c, (name, _)) in enumerate(
             zip(seg["profiles"].index, seg["names_actions"])
@@ -428,7 +428,7 @@ def write_report(seg, ano, rec):
     )
     assert len(deployment.split()) <= 120
 
-    report = f"""# Part C — Customer Intelligence
+    report = f"""# Part C: Customer Intelligence
 
 ## 1. Customer segmentation
 
@@ -437,8 +437,8 @@ promo_share, late_night_share) for {int(seg['profiles']['n_customers'].sum())}
 customers are standardised (zero mean, unit variance) so no column
 dominates distance by its units, then clustered with K-Means
 (10 inits, seed 42) for K = 2..7. The Dunn index is computed from its
-definition — smallest between-cluster point distance divided by the
-largest within-cluster diameter — on the scaled features.
+definition, smallest between-cluster point distance divided by the
+largest within-cluster diameter, on the scaled features.
 
 | K | WCSS | Dunn index | Cluster sizes |
 |---|---|---|---|
@@ -475,7 +475,7 @@ variance needs {seg['n_for_95']} components; the first two alone keep
 {centroid_rows}
 
 The centroids sit far apart in the plane, consistent with the Dunn
-result. Limitation: PCA is a linear, variance-maximising projection —
+result. Limitation: PCA is a linear, variance-maximising projection,
 its axes are statistical directions, not business levers, the 2D view
 discards the remaining {1 - seg['cumulative'][1]:.1%} of variance and
 distorts true distances, and the components themselves depend on the
@@ -501,7 +501,7 @@ rider load at contamination 0.01, seed 42.
 | IQR rule (order value) | {iqr['flagged']} | {iqr['tp']} | {iqr['precision']:.4f} | {iqr['recall']:.4f} | {iqr['f1']:.4f} |
 | Isolation forest (contamination 0.01) | {ano['sensitivity'][0.01]['flagged']} | {ano['sensitivity'][0.01]['tp']} | {ano['sensitivity'][0.01]['precision']:.4f} | {ano['sensitivity'][0.01]['recall']:.4f} | {ano['sensitivity'][0.01]['f1']:.4f} |
 
-Isolation-forest sensitivity — contamination is effectively a flag
+Isolation-forest sensitivity, contamination is effectively a flag
 budget: at 0.005 it may only flag about 60 orders, so recall is capped
 near 0.5 however good the ranking; at 0.02 it must flag about 240, so
 precision is capped near 0.5. The 0.01 setting matches the true
@@ -542,7 +542,7 @@ predicted rating in brackets):
 
 User 3's list is the fallback made visible: every candidate predicts
 at the same value, so the tie-break by smaller restaurant ID decides
-the order — an honest sign that this user has too little usable
+the order, an honest sign that this user has too little usable
 neighbour signal, not a personalised ranking.
 
 ## 5. Limitations
@@ -553,7 +553,7 @@ snapshot, not a lifecycle state. Anomaly ground truth is injected and
 extreme, so detector scores here are an upper bound on production
 performance against subtler abuse; contamination must be set from an
 expected flag budget, not tuned to the truth. The recommender is
-memory-based collaborative filtering on ratings alone — no restaurant
+memory-based collaborative filtering on ratings alone, no restaurant
 content, no cold-start handling beyond fallbacks, and popularity bias
 is unmeasured. All three analyses inherit the synthetic generator's
 simplifications.

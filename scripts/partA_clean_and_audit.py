@@ -1,4 +1,4 @@
-"""Part A — Data foundation and statistical audit.
+"""Part A: Data foundation and statistical audit.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partA_clean_and_audit.py
@@ -72,14 +72,14 @@ def main():
 
     # ---------- outliers (train-only fences) ----------
     train, test, n_out_train, n_out_test = flag_outliers(train, test)
-    print(f"Outliers flagged — train: {n_out_train}, test: {n_out_test}")
+    print(f"Outliers flagged, train: {n_out_train}, test: {n_out_test}")
     train.to_csv("data/train.csv", index=False)
     test.to_csv("data/test.csv", index=False)
 
     # ---------- imputation (train-only medians / mode) ----------
     train_imp, test_imp = impute_train_test(train, test)
     print(
-        f"Missing cells after imputation — train: {missing_cell_count(train_imp)}, "
+        f"Missing cells after imputation, train: {missing_cell_count(train_imp)}, "
         f"test: {missing_cell_count(test_imp)}"
     )
     train_imp.to_csv("data/train_imputed.csv", index=False)
@@ -97,7 +97,7 @@ def main():
     n_left_rest = int((merged["_merge_restaurant"] == "left_only").sum())
     n_left_cust = int((merged["_merge_customer"] == "left_only").sum())
     assert n_left_rest == 0 and n_left_cust == 0, "unmatched rows in merge"
-    print(f"Merge left_only — restaurant: {n_left_rest}, customer: {n_left_cust}")
+    print(f"Merge left_only, restaurant: {n_left_rest}, customer: {n_left_cust}")
 
     # (a) mean delivery time, count, cancellation rate by city and weather
     city_weather = (
@@ -273,7 +273,7 @@ def main():
         else "Fail to reject H0: no evidence of an association between payment mode and cancellation."
     )
 
-    report = f"""# Part A — Data Foundation and Statistical Audit
+    report = f"""# Part A: Data Foundation and Statistical Audit
 
 ## 1. Cleaning log
 
@@ -343,7 +343,7 @@ The imputed training set was left-joined to `restaurants.csv`
 (`indicator="_merge_restaurant"`) and to `customers.csv`
 (`indicator="_merge_customer"`, after dropping `customers.city` to avoid a
 duplicate city column). Left-only rows: restaurant merge {n_left_rest},
-customer merge {n_left_cust} — no unmatched rows.
+customer merge {n_left_cust}, no unmatched rows.
 
 ### Mean delivery time, order count and cancellation rate by city and weather
 
@@ -395,7 +395,7 @@ rather than trimmed here.
 {corr_rows}
 
 Distance is by far the strongest driver of delivery time, followed by
-preparation time and rider load — all three enter the ETA formula the
+preparation time and rider load, all three enter the ETA formula the
 generator used, so this is the expected pattern and a sanity check on the
 data rather than a discovery.
 
@@ -406,11 +406,11 @@ data rather than a discovery.
 | Accuracy | Impossible values: `items == 0` ({n_items_zero} rows) and negative `distance_km` ({n_dist_neg} rows) | {n_items_zero + n_dist_neg} | Step 4 (remove impossible values) |
 | Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` ({n_missing_raw:,} cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` ({n_weather_na_text} rows) | {n_missing_raw:,} missing cells + {n_weather_na_text} text-NA rows | Step 2 (text `NA` → missing); the remaining missing cells are left in place and imputed from training statistics after the split |
 | Consistency | Two `order_ts` formats ({n_date_dayfirst:,} rows in dd/mm/YYYY), city case/spacing/spelling variants ({n_city_dirty:,} rows), `order_value_inr` stored as text such as "INR 1,240" ({n_value_text:,} rows) | {n_date_dayfirst + n_city_dirty + n_value_text:,} | Step 2 (city standardisation) and step 3 (value conversion, per-format date parsing) |
-| Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | {n_outside_window} | None needed — none found, 0 rows |
+| Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | {n_outside_window} | None needed, none found, 0 rows |
 
 ## 7. Hypothesis tests (imputed training set, alpha = 0.05)
 
-### Test 1 — Normality and mean delivery time, clear vs rain
+### Test 1: Normality and mean delivery time, clear vs rain
 
 - H0: delivery_time_min is normally distributed within each weather group,
   and the two groups have equal mean delivery time.
@@ -429,7 +429,7 @@ A Type I error here would mean concluding that rain changes delivery time
 when in fact it does not. A Type II error would mean missing a real
 rain effect and showing customers the same ETA on rainy days as on clear days.
 
-### Test 2 — Mean delivery time across the five cities
+### Test 2: Mean delivery time across the five cities
 
 - H0: mean delivery time is the same in all five cities.
 - H1: at least one city's mean delivery time differs.
@@ -438,13 +438,13 @@ rain effect and showing customers the same ETA on rainy days as on clear days.
 - {test2_name}: statistic = {test2_stat:.4f}, p-value = {test2_p:.4g}.
 - Decision: {test2_decision} In business language: {"city-level ETA differences are real, so the platform should calibrate delivery estimates per city rather than using one national figure." if test2_p < alpha else "there is no evidence of city-level differences, so one ETA model can be shared across cities without a per-city correction."}
 
-### Test 3 — Independence of payment_mode and cancelled
+### Test 3: Independence of payment_mode and cancelled
 
 - H0: payment_mode and cancelled are independent.
 - H1: payment_mode and cancelled are associated.
 - Chi-square test of independence: statistic = {chi2:.4f}, degrees of
   freedom = {dof3}, p-value = {p3:.4g}.
-- Decision: {test3_decision} In business language: {"the payment method an order uses is related to whether it gets cancelled, so the operations team can reasonably prioritise confirmation calls by payment mode — but only as a risk signal, not as a cause." if p3 < alpha else "payment mode shows no link to cancellation, so it should not be used to prioritise confirmation calls."}
+- Decision: {test3_decision} In business language: {"the payment method an order uses is related to whether it gets cancelled, so the operations team can reasonably prioritise confirmation calls by payment mode, but only as a risk signal, not as a cause." if p3 < alpha else "payment mode shows no link to cancellation, so it should not be used to prioritise confirmation calls."}
 
 Observed frequencies (payment_mode × cancelled):
 
@@ -464,7 +464,7 @@ value, distance, customer segment) that drive both the payment choice and
 the cancellation, so the association is a correlation that could be
 confounded.
 
-### Test 4 — 95% confidence interval of mean delivery_time_min
+### Test 4: 95% confidence interval of mean delivery_time_min
 
 - Mean delivery_time_min = {eta_mean:.4f} minutes, standard deviation =
   {eta_std:.4f}, n = {n_eta:,}.

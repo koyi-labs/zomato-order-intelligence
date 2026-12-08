@@ -1,4 +1,4 @@
-"""Part B Stage 3 — Neural challenger for cancellation risk.
+"""Part B Stage 3: Neural challenger for cancellation risk.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partB_neural.py
@@ -70,7 +70,7 @@ REPORT_PATH = Path("reports/partB_neural_challenger.md")
 class CancelMLP(nn.Module):
     """Input -> 64 -> 32 -> 1. BatchNorm before ReLU on both hidden
     layers; the single output unit emits a raw logit (no BatchNorm,
-    no ReLU, no sigmoid — BCEWithLogitsLoss applies the sigmoid
+    no ReLU, no sigmoid, BCEWithLogitsLoss applies the sigmoid
     internally in a numerically stable way)."""
 
     def __init__(self, input_dim):
@@ -374,14 +374,13 @@ def write_report(**r):
         )
     assert len(verdict.split()) <= 150
 
-    report = f"""# Part B Stage 3 — Neural Challenger for Cancellation Risk
+    report = f"""# Part B Stage 3: Neural Challenger for Cancellation Risk
 
 ## 1. Purpose
 
 Stage 2 chose a default logistic regression for cancellation risk and a
 business-cost threshold of {r['threshold']:.2f} (false negative INR 120,
-false positive INR 15). This stage asks whether a small neural network
-— an MLP with two hidden layers — can beat it on the same features and
+false positive INR 15). This stage asks whether a small neural network an MLP with two hidden layers, can beat it on the same features and
 the same threshold rule. It is a challenger, not a replacement: the
 Stage 2 pipeline stays the production model unless the evidence here is
 clearly better.
@@ -394,8 +393,8 @@ StandardScaler on numerics, full one-hot on categoricals, dense
 matrix). A stratified 20% validation holdout is carved from the
 training set (seed 42): subtrain {r['n_sub']} rows
 ({r['n_sub_pos']} cancelled), validation {r['n_val']} rows
-({r['n_val_pos']} cancelled). All preprocessing — restaurant frequency
-counts, imputers, scaler, one-hot categories — is fit on the subtrain
+({r['n_val_pos']} cancelled). All preprocessing, restaurant frequency
+counts, imputers, scaler, one-hot categories, is fit on the subtrain
 only, so validation rows are genuinely unseen during training and
 early stopping. The preprocessed input dimension is {r['input_dim']}
 ({len(NUMERIC_FEATURES)} numeric + {r['input_dim'] - len(NUMERIC_FEATURES)}
@@ -412,7 +411,7 @@ internally. Weights use He (Kaiming) initialisation, which scales by
 sqrt(2 / fan_in) to keep activation variance stable through ReLU
 layers; biases start at zero.
 
-Trainable parameters by formula — each Linear contributes
+Trainable parameters by formula, each Linear contributes
 in*out + out, each BatchNorm 2*features (scale and shift; running
 statistics are buffers, not parameters):
 ({r['input_dim']}*64 + 64) + 2*64 + (64*32 + 32) + 2*32 + (32*1 + 1)
@@ -424,7 +423,7 @@ statistics are buffers, not parameters):
 Loss is `BCEWithLogitsLoss` with positive-class weighting
 pos_weight = negatives/positives = {r['pos_weight']:.4f} in the
 subtrain, so each cancelled order counts about
-{r['pos_weight']:.0f}x a completed one — the neural equivalent of
+{r['pos_weight']:.0f}x a completed one, the neural equivalent of
 Stage 2's class weighting. Optimiser Adam, learning rate
 {LEARNING_RATE:.0e}. DataLoader batch size {BATCH_SIZE}, shuffled with
 a seed-42 generator. The training loop is the explicit five steps:
@@ -465,7 +464,7 @@ Both models are scored on the test set at threshold
 | MLP (Stage 3) | {r['mlp_pr_auc']:.4f} | {mlp['precision']:.4f} | {mlp['recall']:.4f} | {mlp['cost_per_1000']:.2f} |
 | Logistic regression (Stage 2) | {r['lr_pr_auc']:.4f} | {lr['precision']:.4f} | {lr['recall']:.4f} | {lr['cost_per_1000']:.2f} |
 
-Confusion counts at the threshold — MLP: TP {mlp['tp']}, FP {mlp['fp']},
+Confusion counts at the threshold, MLP: TP {mlp['tp']}, FP {mlp['fp']},
 FN {mlp['fn']}, TN {mlp['tn']}. Logistic regression: TP {lr['tp']},
 FP {lr['fp']}, FN {lr['fn']}, TN {lr['tn']}. One honest caveat: the
 MLP's positive-class weighting shifts its probability scale upward, so
@@ -483,8 +482,8 @@ The MLP trained on 80% of the training data while the Stage 2 pipeline
 used all of it, so the challenger starts with a data handicap. A
 single validation holdout makes the early-stopping point seed-sensitive;
 cross-validated neural training would be steadier but slower. The
-features are the same tabular set the linear model already uses — no
-embeddings, sequences, or text — so there is little extra structure
+features are the same tabular set the linear model already uses, no
+embeddings, sequences, or text, so there is little extra structure
 for a network to exploit. Probabilities from a pos_weight-trained
 network are not calibrated; using them for anything beyond ranking and
 the fixed-threshold comparison would need recalibration first.

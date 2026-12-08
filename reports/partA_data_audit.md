@@ -1,4 +1,4 @@
-# Part A — Data Foundation and Statistical Audit
+# Part A: Data Foundation and Statistical Audit
 
 ## 1. Cleaning log
 
@@ -72,7 +72,7 @@ The imputed training set was left-joined to `restaurants.csv`
 (`indicator="_merge_restaurant"`) and to `customers.csv`
 (`indicator="_merge_customer"`, after dropping `customers.city` to avoid a
 duplicate city column). Left-only rows: restaurant merge 0,
-customer merge 0 — no unmatched rows.
+customer merge 0, no unmatched rows.
 
 ### Mean delivery time, order count and cancellation rate by city and weather
 
@@ -148,7 +148,7 @@ rather than trimmed here.
 | rider_load | 0.1915 |
 
 Distance is by far the strongest driver of delivery time, followed by
-preparation time and rider load — all three enter the ETA formula the
+preparation time and rider load, all three enter the ETA formula the
 generator used, so this is the expected pattern and a sanity check on the
 data rather than a discovery.
 
@@ -159,11 +159,11 @@ data rather than a discovery.
 | Accuracy | Impossible values: `items == 0` (25 rows) and negative `distance_km` (15 rows) | 40 | Step 4 (remove impossible values) |
 | Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` (1,245 cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` (246 rows) | 1,245 missing cells + 246 text-NA rows | Step 2 (text `NA` → missing); the remaining missing cells are left in place and imputed from training statistics after the split |
 | Consistency | Two `order_ts` formats (2,484 rows in dd/mm/YYYY), city case/spacing/spelling variants (1,481 rows), `order_value_inr` stored as text such as "INR 1,240" (1,254 rows) | 5,219 | Step 2 (city standardisation) and step 3 (value conversion, per-format date parsing) |
-| Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | 0 | None needed — none found, 0 rows |
+| Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | 0 | None needed, none found, 0 rows |
 
 ## 7. Hypothesis tests (imputed training set, alpha = 0.05)
 
-### Test 1 — Normality and mean delivery time, clear vs rain
+### Test 1: Normality and mean delivery time, clear vs rain
 
 - H0: delivery_time_min is normally distributed within each weather group,
   and the two groups have equal mean delivery time.
@@ -182,7 +182,7 @@ A Type I error here would mean concluding that rain changes delivery time
 when in fact it does not. A Type II error would mean missing a real
 rain effect and showing customers the same ETA on rainy days as on clear days.
 
-### Test 2 — Mean delivery time across the five cities
+### Test 2: Mean delivery time across the five cities
 
 - H0: mean delivery time is the same in all five cities.
 - H1: at least one city's mean delivery time differs.
@@ -191,13 +191,13 @@ rain effect and showing customers the same ETA on rainy days as on clear days.
 - Kruskal-Wallis test: statistic = 2.9936, p-value = 0.5589.
 - Decision: Fail to reject H0: no evidence that mean delivery time differs across cities. In business language: there is no evidence of city-level differences, so one ETA model can be shared across cities without a per-city correction.
 
-### Test 3 — Independence of payment_mode and cancelled
+### Test 3: Independence of payment_mode and cancelled
 
 - H0: payment_mode and cancelled are independent.
 - H1: payment_mode and cancelled are associated.
 - Chi-square test of independence: statistic = 182.2249, degrees of
   freedom = 3, p-value = 2.917e-39.
-- Decision: Reject H0: payment mode and cancellation are not independent. In business language: the payment method an order uses is related to whether it gets cancelled, so the operations team can reasonably prioritise confirmation calls by payment mode — but only as a risk signal, not as a cause.
+- Decision: Reject H0: payment mode and cancellation are not independent. In business language: the payment method an order uses is related to whether it gets cancelled, so the operations team can reasonably prioritise confirmation calls by payment mode, but only as a risk signal, not as a cause.
 
 Observed frequencies (payment_mode × cancelled):
 
@@ -223,7 +223,7 @@ value, distance, customer segment) that drive both the payment choice and
 the cancellation, so the association is a correlation that could be
 confounded.
 
-### Test 4 — 95% confidence interval of mean delivery_time_min
+### Test 4: 95% confidence interval of mean delivery_time_min
 
 - Mean delivery_time_min = 53.9166 minutes, standard deviation =
   14.5575, n = 9,568.

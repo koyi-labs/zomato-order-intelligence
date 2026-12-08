@@ -4,7 +4,7 @@
 # as they are used.
 # Note on torch: pinned as torch==2.15.0 so plain PyPI installs work.
 # This project's environment uses the smaller CPU wheel (2.15.0+cpu)
-# from https://download.pytorch.org/whl/cpu — see README free-path
+# from https://download.pytorch.org/whl/cpu: see README free-path
 # choices. CPU only; no GPU is required anywhere in this project.
 # Note on shap: shap 0.54.1's package metadata declares numpy>=2, but it
 # runs correctly with the pinned numpy 1.26.4 in this stack (verified:
