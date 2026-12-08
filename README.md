@@ -31,7 +31,11 @@ The scenario is a fictional exercise. All data is synthetic, produced by
   epoch 13, validation PR-AUC 0.3071; on test at threshold 0.10 it
   loses to logistic regression on PR-AUC and cost, so Stage 2 stays
   the production model).
-- Parts C–E: not yet built.
+- **Part C — Customer intelligence: DONE** (see
+  `reports/partC_customer_intelligence.md`; K-Means K=3 by WCSS elbow
+  and Dunn peak, isolation forest F1 0.975 at contamination 0.01,
+  item-based recommender test RMSE 1.0055 vs global-mean 1.1751).
+- Parts D–E: not yet built.
 
 ## Repository layout
 
@@ -99,6 +103,7 @@ PYTHONPATH=. python scripts/partA_clean_and_audit.py
 PYTHONPATH=. python scripts/partB_eta.py
 PYTHONPATH=. python scripts/partB_cancel.py
 PYTHONPATH=. python scripts/partB_neural.py
+PYTHONPATH=. python scripts/partC_customer_intelligence.py
 ```
 
 Expected output, one line per command:
@@ -162,6 +167,16 @@ Expected output, one line per command:
   PR-AUC 0.3387, precision 0.2176, recall 0.5987, cost INR
   5280.10/1000`), then `Report written:
   reports/partB_neural_challenger.md`.
+- `PYTHONPATH=. python scripts/partC_customer_intelligence.py` prints
+  the K table (`K=3: WCSS 900.6, Dunn 0.3342, sizes [338, 842, 620]`),
+  the K choice (`WCSS elbow at K=3 (74.9% drop from K=2); Dunn peak at
+  K=3`), the three segment profiles, PCA variance (`components for
+  95%: 3`), the anomaly scores (z-score flagged 120, precision/recall
+  1.0; IQR flagged 156, F1 0.8696; isolation forest at contamination
+  0.01 flagged 120, F1 0.975, with 0.005/0.02 sensitivity), the
+  recommender results (`sparsity 0.9178`, `global-mean RMSE 1.1751,
+  item-based RMSE 1.0055`, top-5 lists for users 1-3), then `Report
+  written: reports/partC_customer_intelligence.md`.
 
 Every script reads and writes paths relative to the repository root, fixes
 every random seed it uses to 42 (the data generator keeps its own seed
@@ -192,5 +207,6 @@ every random seed it uses to 42 (the data generator keeps its own seed
 ## How a new engineer runs the API
 
 Part E. Until then, the only runnable pieces are the data generator, the
-Part A audit script and the Part B Stage 1 ETA, Stage 2 cancellation and
-Stage 3 neural-challenger scripts above.
+Part A audit script, the Part B Stage 1 ETA, Stage 2 cancellation and
+Stage 3 neural-challenger scripts, and the Part C customer-intelligence
+script above.
