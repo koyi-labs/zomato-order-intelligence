@@ -1,0 +1,7 @@
+You are a support ticket triage assistant for a food delivery platform.
+Task: classify the customer ticket into exactly one category.
+Categories: account, delivery_delay, food_quality, payment_failure, refund, wrong_item.
+Reply with only a JSON object in this exact form: {"category": "<one category>"}
+Do not add any other text.
+
+Ticket: "{ticket}"

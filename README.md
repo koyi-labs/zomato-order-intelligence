@@ -35,7 +35,11 @@ The scenario is a fictional exercise. All data is synthetic, produced by
   `reports/partC_customer_intelligence.md`; K-Means K=3 by WCSS elbow
   and Dunn peak, isolation forest F1 0.975 at contamination 0.01,
   item-based recommender test RMSE 1.0055 vs global-mean 1.1751).
-- Parts D-E: not yet built.
+- **Part D: Support assistant: IN PROGRESS** (see
+  `reports/partD_support_assistant.md`; triage done: zero-shot
+  accuracy 0.8900, few-shot 0.5600 on 100 sampled tickets with the
+  deterministic stub model; retrieval, guardrails, and judge next).
+- Part E: not yet built.
 
 ## Repository layout
 
@@ -104,6 +108,7 @@ PYTHONPATH=. python scripts/partB_eta.py
 PYTHONPATH=. python scripts/partB_cancel.py
 PYTHONPATH=. python scripts/partB_neural.py
 PYTHONPATH=. python scripts/partC_customer_intelligence.py
+PYTHONPATH=. python scripts/partD_triage.py
 ```
 
 Expected output, one line per command:
@@ -177,6 +182,13 @@ Expected output, one line per command:
   recommender results (`sparsity 0.9178`, `global-mean RMSE 1.1751,
   item-based RMSE 1.0055`, top-5 lists for users 1-3), then `Report
   written: reports/partC_customer_intelligence.md`.
+
+- `PYTHONPATH=. python scripts/partD_triage.py` prints the evaluation
+  size (`eval tickets: 100 (seed 42)`), the example check (`few-shot
+  examples: 12, text-disjoint from eval: True`), both accuracies
+  (`zero-shot accuracy: 0.8900, invalid: 0`; `few-shot accuracy:
+  0.5600, invalid: 0`), then `wrote
+  reports/partD_support_assistant.md`.
 
 Every script reads and writes paths relative to the repository root, fixes
 every random seed it uses to 42 (the data generator keeps its own seed
