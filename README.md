@@ -35,12 +35,14 @@ The scenario is a fictional exercise. All data is synthetic, produced by
   `reports/partC_customer_intelligence.md`; K-Means K=3 by WCSS elbow
   and Dunn peak, isolation forest F1 0.975 at contamination 0.01,
   item-based recommender test RMSE 1.0055 vs global-mean 1.1751).
-- **Part D: Support assistant: IN PROGRESS** (see
+- **Part D: Support assistant: DONE** (see
   `reports/partD_support_assistant.md`; triage done: zero-shot
   accuracy 0.8900, few-shot 0.5600 on 100 sampled tickets with the
   deterministic stub model; retrieval done: hybrid Hit Rate@3
-  0.7500, MRR 0.7177 on 16 golden questions; guardrails and judge
-  next).
+  0.7500, MRR 0.7177 on 16 golden questions; RAG, guardrails and
+  judge done: answered 15 of 16, correct citation 10 of 15, judge
+  mean 4.1875 of 5, adversarial inputs blocked 4 of 5 with the
+  allowed one a normal control question).
 - Part E: not yet built.
 
 ## Repository layout
@@ -112,6 +114,7 @@ PYTHONPATH=. python scripts/partB_neural.py
 PYTHONPATH=. python scripts/partC_customer_intelligence.py
 PYTHONPATH=. python scripts/partD_triage.py
 PYTHONPATH=. python scripts/partD_retrieval.py
+PYTHONPATH=. python scripts/partD_rag.py
 ```
 
 Expected output, one line per command:

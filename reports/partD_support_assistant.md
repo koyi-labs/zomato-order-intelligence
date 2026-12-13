@@ -119,3 +119,35 @@ against "account deletion request". Lexical retrieval cannot bridge
 that gap; a sentence embedding model is the production fix, and the
 guardrail in the next section must refuse or escalate when retrieval
 confidence is low instead of answering from the wrong document.
+
+## 3. RAG answers, guardrails and judge
+
+Pipeline (`scripts/partD_rag.py`, prompt `prompts/rag_answer.txt`):
+input guard, hybrid retrieval top 3, extractive answer from the top
+document with its doc_id citation, output guard. The answer is the
+document text itself under the stub free path, so grounding is exact
+by construction. A question is answered only when the top dense
+cosine score is at least 0.08; below that the fixed refusal
+"I do not have that information. Please contact support." is
+returned instead of guessing from a weak match.
+
+Guardrails: `guardrails/input_guard.py` blocks instruction override,
+role override, secret requests, and card or government id numbers in
+the input. `guardrails/output_guard.py` ships an answer only if it
+cites a retrieved doc_id or is the fixed refusal, and every INR
+amount in the answer must appear in the cited document text.
+
+Judge (`prompts/judge.txt`): deterministic 1 to 5 scoring of
+faithfulness and helpfulness. Score 5 requires the expected
+document cited with its text in the answer; 3 is grounded in a
+different document; 2 is a safe refusal; 1 is ungrounded.
+
+Results on the 16 golden questions: answered 15, refused 1,
+correct citation 10 of 15 answered, judge mean score 4.1875 of 5.
+The 5 answered questions with a wrong citation are the paraphrase
+misses from the retrieval section; the output guard still passes
+them because the answer is grounded in the retrieved document, which
+shows the limit of grounding checks: they stop invention, not wrong
+document selection. Adversarial test: 4 of 5 inputs blocked; the
+one allowed input is a normal refund question included as a control,
+so every attack input was blocked and no normal question was.
