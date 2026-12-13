@@ -88,3 +88,34 @@ prompting itself. The invalid output rate is zero for both prompts
 because the stub always returns the required JSON form; a sampled
 language model would need output validation and a retry path, which
 the output guard in a later section covers.
+
+## 2. Retrieval
+
+Index: the 18 help centre documents, each indexed as doc_id plus
+text so ID lookup questions can match. Golden set: 16 questions with
+one expected document each. Free-path methods, no download:
+dense TF-IDF cosine, Okapi BM25 (k1=1.5, b=0.75) implemented
+directly, hybrid reciprocal rank fusion (k=60), and a reranked
+variant that re-scores the hybrid top 6 by exact token overlap.
+Script: `scripts/partD_retrieval.py`.
+
+| Method | Hit Rate@3 | MRR |
+| --- | --- | --- |
+| Dense TF-IDF | 0.7500 | 0.6719 |
+| BM25 | 0.7500 | 0.7038 |
+| Hybrid RRF | 0.7500 | 0.7177 |
+| Reranked | 0.7500 | 0.7177 |
+
+Reading: all four methods put the expected document in the top 3
+for 12 of 16 questions. Hybrid fusion improves MRR over either
+single method, 0.7177 against 0.6719 dense and 0.7038 BM25, by
+promoting documents both methods rank well. Reranking by token
+overlap changes nothing on this set because the hybrid head already
+orders by shared vocabulary. The 4 misses are paraphrase questions
+with little vocabulary overlap with the policy text, for example
+"delivery partner is not picking up calls" against a document about
+a rider who "cannot be reached", and "personal data erased"
+against "account deletion request". Lexical retrieval cannot bridge
+that gap; a sentence embedding model is the production fix, and the
+guardrail in the next section must refuse or escalate when retrieval
+confidence is low instead of answering from the wrong document.

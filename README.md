@@ -38,7 +38,9 @@ The scenario is a fictional exercise. All data is synthetic, produced by
 - **Part D: Support assistant: IN PROGRESS** (see
   `reports/partD_support_assistant.md`; triage done: zero-shot
   accuracy 0.8900, few-shot 0.5600 on 100 sampled tickets with the
-  deterministic stub model; retrieval, guardrails, and judge next).
+  deterministic stub model; retrieval done: hybrid Hit Rate@3
+  0.7500, MRR 0.7177 on 16 golden questions; guardrails and judge
+  next).
 - Part E: not yet built.
 
 ## Repository layout
@@ -109,6 +111,7 @@ PYTHONPATH=. python scripts/partB_cancel.py
 PYTHONPATH=. python scripts/partB_neural.py
 PYTHONPATH=. python scripts/partC_customer_intelligence.py
 PYTHONPATH=. python scripts/partD_triage.py
+PYTHONPATH=. python scripts/partD_retrieval.py
 ```
 
 Expected output, one line per command:
@@ -189,6 +192,11 @@ Expected output, one line per command:
   (`zero-shot accuracy: 0.8900, invalid: 0`; `few-shot accuracy:
   0.5600, invalid: 0`), then `wrote
   reports/partD_support_assistant.md`.
+
+- `PYTHONPATH=. python scripts/partD_retrieval.py` prints
+  `docs 18 | golden questions 16`, then Hit Rate@3 and MRR for
+  dense, BM25, hybrid and reranked retrieval (hybrid and reranked
+  Hit Rate@3 0.7500, MRR 0.7177), then the rank 1 misses.
 
 Every script reads and writes paths relative to the repository root, fixes
 every random seed it uses to 42 (the data generator keeps its own seed
