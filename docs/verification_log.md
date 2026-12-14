@@ -645,3 +645,77 @@ Two genuine, instructive failures:
 **BLOCKED pending the brief:** whether a cross-encoder reranker is required
 rather than the deterministic token-overlap fallback, and whether the required
 retrieval metrics are Hit Rate@3 and MRR as implemented.
+
+## Stage 2 - sklearn and ChromaDB in one process (13 December 2026)
+
+Part E must serve the scikit-learn pipelines and the ChromaDB support assistant
+from the same process, so the Part D segmentation fault had to be understood
+before any API code was written.
+
+### Narrowing the cause
+
+The first hypothesis, "importing scikit-learn before ChromaDB crashes the
+query", was too broad: an eight-step smoke test importing `joblib` and `pandas`
+first passed. That was a flaw in the test, not evidence - neither joblib nor
+pandas imports scikit-learn, so sklearn was actually loaded last in both runs,
+via `joblib.load`. Testing the real variable gives an unambiguous answer:
+
+```
+sklearn BEFORE chromadb                             exit 139  CRASH
+sklearn AFTER chromadb                              exit 0    PASS
+chroma query, then sklearn load, then query again   exit 0    PASS
+```
+
+Every sklearn entry point crashes when it loads first - `sklearn.pipeline`,
+`sklearn.cluster`, `sklearn.feature_extraction.text`,
+`sklearn.metrics.pairwise` - so it is the library's native runtime, not any
+particular estimator. ChromaDB's vector search runs through onnxruntime, and
+scikit-learn ships its own OpenMP runtime; on Windows the later HNSW query
+faults when scikit-learn's runtime initialised first. Loading ChromaDB first
+leaves both usable, including repeated mixed calls.
+
+### Architectural decision
+
+`src/runtime.py` provides `preload()`, which imports ChromaDB (and optionally
+the embedding model) before anything pulls in scikit-learn, and
+`sklearn_already_imported()` so a caller can assert the ordering was respected
+rather than hope. Every process serving both subsystems calls it first.
+
+This is a load-order fix, not a suppression. `KMP_DUPLICATE_LIB_OK=TRUE` would
+also stop the crash, by disabling the duplicate-runtime check - which can yield
+silently wrong numerical results instead of an honest crash. That trade is not
+acceptable in a project whose metrics have to be defensible, so it was not used.
+A subprocess retrieval worker was considered and rejected as unnecessary
+complexity once ordering was shown to be sufficient and testable.
+
+### Verification, both modes, actual exit codes
+
+`tests/integration_smoke.py safe` is the configuration the API uses:
+
+```
+mode: safe
+  [setup] src.runtime.preload() done: ChromaDB loaded before sklearn
+  [1] ETA pipeline loaded: ['features', 'pre', 'model']
+  [2] cancellation pipeline loaded: ['features', 'pre', 'model']
+  [3] MiniLM loaded, dim 384
+  [4] Chroma collection opened, count 18
+  [5] ETA prediction: 49.6980 min
+  [6] cancellation probability: 0.019009 (threshold 0.1)
+  [7] retrieval returned ['ZPOL-RF-02', 'ZPOL-RF-03', 'ZPOL-RF-01']
+  [8] mixed ML + RAG operations, 10 rounds ... completed
+SMOKE TEST PASSED
+EXIT: 0
+```
+
+`tests/integration_smoke.py unsafe` deliberately reproduces the crash so the
+regression stays documented and detectable rather than becoming folklore:
+
+```
+mode: unsafe
+  [setup] importing sklearn FIRST (expected to crash on query)
+  [3] MiniLM loaded, dim 384
+EXIT: 139
+```
+
+All eight required steps pass in safe mode, and ten rounds of interleaved
+prediction and retrieval complete with every output asserted in range.
