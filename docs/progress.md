@@ -19,7 +19,7 @@ resume correctly in a new session without restarting anything.
 | 2 | Part A verification | DONE - reproduces bit-for-bit; 2 defects fixed |
 | 3 | Part B verification | DONE - serving contract, neural challenger, narrative defect fixed |
 | 4 | Part C verification | DONE - report reproduces byte-identical |
-| 5 | Part D completion (D1-D9) | not started (D1-D3 partially exist) |
+| 5 | Part D completion (D1-D9) | IN PROGRESS - D2/D3/D4/D5/D6/D7 done; D1 few-shot, D8 judge, D9 report remain |
 | 6 | Part E FastAPI | not started |
 | 7 | Docker | not started |
 | 8 | MLOps gates and monitoring | not started |
@@ -123,3 +123,25 @@ overwritten.
    `main` remains untouched at `7505851`.
 3. **Commit-day requirement** unchanged: 3 distinct days so far, 14-20 December
    remain, so work must be committed across at least 5 of the 7 remaining days.
+
+## Stage 2, 5, 7 record (13 December 2026)
+
+- sklearn/ChromaDB native conflict resolved by load order (),
+  verified safe exit 0 and unsafe exit 139. Not suppressed.
+- OOS detection:  (6 near, 6 far),
+  threshold 0.25 selected by stated rule; distributions overlap and that is
+  reported, not smoothed over.
+- Reusable pipeline  used by evaluation and (next) the
+  API. Golden citation accuracy 0.7500, up from the 0.6667 TF-IDF baseline.
+- Production retrieval is dense on measured evidence; hybrid is worst end to end.
+-  holds the 8 answers awaiting genuine human ratings.
+
+## Next (in order)
+
+1. Stage 8 judge: five-dimension deterministic rubric over all 16 golden
+   questions, clearly labelled as a stub not a language model.
+2. Stage 3: few-shot prompt (12 vs 6 examples) - BLOCKED on the brief.
+3. Stage 9-10: FastAPI app, schemas, tests/api_checks.py, offline parity 1e-9.
+4. Stage 11: Dockerfile and a real container run.
+5. Stages 12-15: gates, monitoring, drift, fairness, privacy, model cards.
+6. Stage 16: README and the Part D/E reports.

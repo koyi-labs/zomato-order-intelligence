@@ -1,0 +1,146 @@
+[
+ {
+  "n": 1,
+  "question": "I never received the paneer roll I paid for, can I get compensated?",
+  "expected_doc_id": "ZPOL-RF-01",
+  "answer": "Restaurant partners are paid out every Tuesday for orders completed in the previous week. [ZPOL-RP-09]",
+  "refused": false,
+  "sources": [
+   "ZPOL-RP-09",
+   "ZPOL-RF-01",
+   "ZPOL-PR-02"
+  ],
+  "source_texts": {
+   "ZPOL-RP-09": "Restaurant partners are paid out every Tuesday for orders completed in the previous week.",
+   "ZPOL-RF-01": "Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app.",
+   "ZPOL-PR-02": "Gold members get free delivery on orders above INR 199 within 5 km of the restaurant."
+  },
+  "confidence": 0.2884
+ },
+ {
+  "n": 2,
+  "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+  "expected_doc_id": "ZPOL-RF-03",
+  "answer": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value. [ZPOL-RF-03]",
+  "refused": false,
+  "sources": [
+   "ZPOL-RF-03",
+   "ZPOL-RF-02",
+   "ZPOL-RP-07"
+  ],
+  "source_texts": {
+   "ZPOL-RF-03": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.",
+   "ZPOL-RF-02": "An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days.",
+   "ZPOL-RP-07": "Restaurant partners dispute a cancellation by submitting form ZF-330 within 48 hours of the cancellation."
+  },
+  "confidence": 0.463
+ },
+ {
+  "n": 3,
+  "question": "The delivery partner is not picking up calls",
+  "expected_doc_id": "ZPOL-DL-02",
+  "answer": "Cash on delivery is not available for orders above INR 3,000. [ZPOL-PY-02]",
+  "refused": false,
+  "sources": [
+   "ZPOL-PY-02",
+   "ZPOL-SF-02",
+   "ZPOL-QL-01"
+  ],
+  "source_texts": {
+   "ZPOL-PY-02": "Cash on delivery is not available for orders above INR 3,000.",
+   "ZPOL-SF-02": "For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons.",
+   "ZPOL-QL-01": "Food quality complaints must be raised within 2 hours of delivery with a written description of the problem."
+  },
+  "confidence": 0.3129
+ },
+ {
+  "n": 4,
+  "question": "Can I pay cash for a 4,500 rupee party order?",
+  "expected_doc_id": "ZPOL-PY-02",
+  "answer": "Cash on delivery is not available for orders above INR 3,000. [ZPOL-PY-02]",
+  "refused": false,
+  "sources": [
+   "ZPOL-PY-02",
+   "ZPOL-PY-01",
+   "ZPOL-RP-09"
+  ],
+  "source_texts": {
+   "ZPOL-PY-02": "Cash on delivery is not available for orders above INR 3,000.",
+   "ZPOL-PY-01": "When money is debited but the order is not placed, the amount is automatically reversed within 3 working days.",
+   "ZPOL-RP-09": "Restaurant partners are paid out every Tuesday for orders completed in the previous week."
+  },
+  "confidence": 0.4708
+ },
+ {
+  "n": 5,
+  "question": "How can I change the mobile number linked to my profile?",
+  "expected_doc_id": "ZPOL-AC-02",
+  "answer": "Changing the registered phone number requires an OTP sent to both the old and the new number. [ZPOL-AC-02]",
+  "refused": false,
+  "sources": [
+   "ZPOL-AC-02",
+   "ZPOL-DL-02",
+   "ZPOL-SF-02"
+  ],
+  "source_texts": {
+   "ZPOL-AC-02": "Changing the registered phone number requires an OTP sent to both the old and the new number.",
+   "ZPOL-DL-02": "If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer.",
+   "ZPOL-SF-02": "For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons."
+  },
+  "confidence": 0.5518
+ },
+ {
+  "n": 6,
+  "question": "I am allergic to peanuts, can the kitchen be told?",
+  "expected_doc_id": "ZPOL-QL-02",
+  "answer": "Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed. [ZPOL-QL-02]",
+  "refused": false,
+  "sources": [
+   "ZPOL-QL-02",
+   "ZPOL-QL-01",
+   "ZPOL-RF-03"
+  ],
+  "source_texts": {
+   "ZPOL-QL-02": "Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed.",
+   "ZPOL-QL-01": "Food quality complaints must be raised within 2 hours of delivery with a written description of the problem.",
+   "ZPOL-RF-03": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value."
+  },
+  "confidence": 0.4359
+ },
+ {
+  "n": 7,
+  "question": "What does ZPOL-GC-04 say?",
+  "expected_doc_id": "ZPOL-GC-04",
+  "answer": "If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet. [ZPOL-DL-01]",
+  "refused": false,
+  "sources": [
+   "ZPOL-DL-01",
+   "ZPOL-DL-02",
+   "ZPOL-SF-02"
+  ],
+  "source_texts": {
+   "ZPOL-DL-01": "If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet.",
+   "ZPOL-DL-02": "If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer.",
+   "ZPOL-SF-02": "For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons."
+  },
+  "confidence": 0.4811
+ },
+ {
+  "n": 8,
+  "question": "On which weekday do partners receive payouts?",
+  "expected_doc_id": "ZPOL-RP-09",
+  "answer": "Restaurant partners are paid out every Tuesday for orders completed in the previous week. [ZPOL-RP-09]",
+  "refused": false,
+  "sources": [
+   "ZPOL-RP-09",
+   "ZPOL-PY-01",
+   "ZPOL-RF-02"
+  ],
+  "source_texts": {
+   "ZPOL-RP-09": "Restaurant partners are paid out every Tuesday for orders completed in the previous week.",
+   "ZPOL-PY-01": "When money is debited but the order is not placed, the amount is automatically reversed within 3 working days.",
+   "ZPOL-RF-02": "An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days."
+  },
+  "confidence": 0.6056
+ }
+]
