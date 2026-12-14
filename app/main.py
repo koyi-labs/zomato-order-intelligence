@@ -13,6 +13,7 @@ traceback can disclose file paths and library versions.
 """
 
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -23,6 +24,7 @@ from app.schemas import (
     OrderFeatures, SupportRequest, SupportResponseModel,
 )
 from app.services import load_bundle, get_bundle
+from mlops.monitoring import monitor
 
 logger = logging.getLogger("zoi.api")
 
@@ -111,22 +113,38 @@ def info():
 @app.post("/predict/eta", response_model=EtaResponse)
 def predict_eta(features: OrderFeatures):
     b = get_bundle()
+    started = time.perf_counter()
     try:
         eta = b.predict_eta(features)
-    except Exception:
+    except Exception as exc:
         logger.exception("eta prediction failed")
+        monitor.log_prediction(
+            "/predict/eta", None, None,
+            (time.perf_counter() - started) * 1000, b.eta_version,
+            error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="prediction failed")
+    monitor.log_prediction(
+        "/predict/eta", round(eta, 4), None,
+        (time.perf_counter() - started) * 1000, b.eta_version)
     return {"eta_minutes": eta, "model_version": b.eta_version}
 
 
 @app.post("/predict/cancel-risk", response_model=CancelRiskResponse)
 def predict_cancel_risk(features: OrderFeatures):
     b = get_bundle()
+    started = time.perf_counter()
     try:
         proba, flag = b.predict_cancel(features)
-    except Exception:
+    except Exception as exc:
         logger.exception("cancellation prediction failed")
+        monitor.log_prediction(
+            "/predict/cancel-risk", None, None,
+            (time.perf_counter() - started) * 1000, b.cancel_version,
+            error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="prediction failed")
+    monitor.log_prediction(
+        "/predict/cancel-risk", int(flag), round(proba, 6),
+        (time.perf_counter() - started) * 1000, b.cancel_version, flagged=flag)
     return {
         "cancel_probability": proba,
         "flag": flag,
@@ -137,11 +155,22 @@ def predict_cancel_risk(features: OrderFeatures):
 
 @app.post("/support/ask", response_model=SupportResponseModel)
 def support_ask(payload: SupportRequest):
+    started = time.perf_counter()
     try:
         result = answer_question(payload.question)
-    except Exception:
+    except Exception as exc:
         logger.exception("support pipeline failed")
+        monitor.log_prediction(
+            "/support/ask", None, None,
+            (time.perf_counter() - started) * 1000, "support-pipeline",
+            error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="support request failed")
+    # The question and answer are deliberately not logged; only whether the
+    # pipeline refused and how confident retrieval was.
+    monitor.log_prediction(
+        "/support/ask", "refused" if result.refused else "answered",
+        round(result.confidence, 6) if result.confidence is not None else None,
+        (time.perf_counter() - started) * 1000, "support-pipeline")
     return {
         "answer": result.answer,
         "refused": result.refused,

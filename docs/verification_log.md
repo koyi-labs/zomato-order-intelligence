@@ -1722,3 +1722,141 @@ official_capstone_assignment.md  ignored (assignment never published)
 
 **Audit status: PASS.** No secret was found, so nothing needs rotating and no
 history rewrite is warranted.
+
+## Security audit supplement: branches and binaries (14 December 2026)
+
+```
+remote branches: refs/heads/main, refs/heads/capstone/claude-implementation
+  origin/main                            13 commits
+  origin/capstone/claude-implementation  32 commits
+```
+
+Only two remote branches exist and the credential scan covered all reachable
+history via `git log -p --all`, so both are included; there is no unscanned
+branch.
+
+Tracked binary artefacts: the only genuine binaries are the model files.
+`models/cancel_mlp.pt` is 25,141 bytes (a torch zip container),
+`models/eta_pipeline.joblib` 3,468 and `models/cancel_pipeline.joblib` 3,574
+(zlib streams). Every other file `file(1)` reports is plain text. **No tracked
+file exceeds 1 MB**, so the assignment's 25 MB model-size limit is met with a
+wide margin.
+
+GitHub secret-scanning status is not readable from this environment: the
+`/secret-scanning/alerts` endpoint needs a token with `security_events` scope,
+which is deliberately not requested here. The local scan over the full history
+stands as the evidence, and GitHub's push protection would have rejected a
+recognised secret at push time in any case.
+
+## Part E task 4: monitoring and the 200-request simulation (14 December 2026)
+
+`mlops/monitoring.py` writes one JSON line per prediction to
+`logs/predictions.jsonl` (gitignored) and maintains counters, the flagged-order
+gauge over the last 100 cancel-risk predictions, and the latency distribution.
+
+**What is deliberately not logged.** No raw request body, no customer,
+restaurant or order identifier, no city, and for the support endpoint neither
+the question nor the answer. A prediction log tends to be shipped to third-party
+log services and retained far longer than a transactional database, so the
+cheapest privacy control is to keep identifiers out of it entirely. The log
+records what the model did, not who it was done to. A per-request UUID is
+generated for correlation and is not derived from any input field. `Monitor`
+enforces this with a forbidden-key check before every write, so a future edit to
+a caller cannot quietly start leaking them.
+
+### Simulation output
+
+```
+test rows with no missing model input: 2114 of 2392
+request mix: 90 ETA + 90 cancel-risk + 20 support = 200
+
+  eta      90 requests, all 200
+  cancel   90 requests, all 200
+  support  20 requests, all 200
+
+### Counters
+  total predictions : 200
+  total errors      : 0
+  by endpoint       : {'/predict/eta': 90, '/predict/cancel-risk': 90, '/support/ask': 20}
+
+### Gauge
+  flagged share of the last 100 cancel-risk predictions: 0.1889
+
+### Latency (milliseconds, measured from the actual calls)
+| metric | value |
+| --- | ---: |
+| count | 200 |
+| p50 | 19.031 |
+| p95 | 212.220 |
+| p99 | 284.768 |
+| min | 15.376 |
+| max | 408.328 |
+
+### Latency by endpoint
+| endpoint | n | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| /predict/eta | 90 | 19.128 | 30.080 | 63.749 |
+| /predict/cancel-risk | 90 | 18.373 | 26.432 | 32.338 |
+| /support/ask | 20 | 212.220 | 408.328 | 408.328 |
+
+Why P99 matters more than the average: the average is dominated by the many fast requests and hides the tail, but every customer in that tail experiences the slow request. At 200 requests per minute a P99 of a few hundred milliseconds means two customers a minute wait that long, and a timeout set from the average would fire on all of them.
+
+### 20 sample log lines from logs/predictions.jsonl (200 written)
+{"timestamp": "2026-12-14T23:39:30.470+00:00", "request_id": "9fd3c819-e17b-4d5b-b2c9-3a6bfa692855", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 49.698, "confidence": null, "latency_ms": 63.749}
+{"timestamp": "2026-12-14T23:39:30.507+00:00", "request_id": "b5ef92ea-e0ea-42d5-9955-857714afb0c7", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 57.1119, "confidence": null, "latency_ms": 28.356}
+{"timestamp": "2026-12-14T23:39:30.539+00:00", "request_id": "bf1f6038-9965-465a-87c0-5c7669943274", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.9496, "confidence": null, "latency_ms": 25.541}
+{"timestamp": "2026-12-14T23:39:30.572+00:00", "request_id": "ce164450-d00b-4286-bfe8-b4e9f4545b4c", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 35.2906, "confidence": null, "latency_ms": 22.348}
+{"timestamp": "2026-12-14T23:39:30.602+00:00", "request_id": "5f9641ba-6827-430f-87ec-ba5af85b2350", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.507, "confidence": null, "latency_ms": 19.724}
+{"timestamp": "2026-12-14T23:39:30.618+00:00", "request_id": "17dfc688-99e8-4088-8545-f1b079189155", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 35.9772, "confidence": null, "latency_ms": 17.492}
+{"timestamp": "2026-12-14T23:39:30.664+00:00", "request_id": "6a7aa83f-cb56-4c35-9403-f3b2d0a73d50", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 56.9831, "confidence": null, "latency_ms": 27.893}
+{"timestamp": "2026-12-14T23:39:30.697+00:00", "request_id": "9f1c73ac-980d-4485-a044-2b3eaf3d32d0", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 51.0394, "confidence": null, "latency_ms": 25.124}
+{"timestamp": "2026-12-14T23:39:30.731+00:00", "request_id": "ca2d7eee-f438-4cf2-a658-5f1f516757ef", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 59.1484, "confidence": null, "latency_ms": 26.566}
+{"timestamp": "2026-12-14T23:39:30.761+00:00", "request_id": "623351d5-0e52-4470-a8c6-f9dd150f4a5f", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 44.8773, "confidence": null, "latency_ms": 30.085}
+{"timestamp": "2026-12-14T23:39:30.793+00:00", "request_id": "48f09231-5a41-474f-9565-30abbb5c0729", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.9076, "confidence": null, "latency_ms": 21.61}
+{"timestamp": "2026-12-14T23:39:30.825+00:00", "request_id": "22521b3e-81f5-401e-a07d-cb53f500c4f0", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 57.8332, "confidence": null, "latency_ms": 19.128}
+{"timestamp": "2026-12-14T23:39:30.850+00:00", "request_id": "815ab972-0777-42b7-a3b1-04eec85c0ef9", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 43.1697, "confidence": null, "latency_ms": 22.191}
+{"timestamp": "2026-12-14T23:39:30.875+00:00", "request_id": "d2c4e102-a773-4959-8adb-dec58aa44f56", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 55.8085, "confidence": null, "latency_ms": 24.8}
+{"timestamp": "2026-12-14T23:39:30.912+00:00", "request_id": "65426eb3-5fcb-4352-8241-d8c3412270e8", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 43.3128, "confidence": null, "latency_ms": 18.67}
+{"timestamp": "2026-12-14T23:39:30.922+00:00", "request_id": "c70563c5-890c-4636-abdf-6f20a95b4d31", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 42.5903, "confidence": null, "latency_ms": 16.024}
+{"timestamp": "2026-12-14T23:39:30.959+00:00", "request_id": "2b51bf39-a3b8-4331-becc-89def2f9f5c7", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 61.3071, "confidence": null, "latency_ms": 18.78}
+{"timestamp": "2026-12-14T23:39:30.985+00:00", "request_id": "481ae6be-433c-494a-b05a-95f94e263732", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 42.0799, "confidence": null, "latency_ms": 23.452}
+{"timestamp": "2026-12-14T23:39:31.023+00:00", "request_id": "7169de7d-f45f-4da8-8def-93701d70ebf2", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 87.8125, "confidence": null, "latency_ms": 26.974}
+{"timestamp": "2026-12-14T23:39:31.055+00:00", "request_id": "ae1e20ea-ad50-4fc4-81fc-346bffc0b740", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 60.032, "confidence": null, "latency_ms": 25.022}
+
+privacy check: forbidden fields present in any log line: none
+log fields actually used: ['confidence', 'endpoint', 'flagged', 'latency_ms', 'model_version', 'prediction', 'request_id', 'timestamp']
+
+```
+
+### Reading the numbers
+
+Overall P50 19.031 ms, P95 212.220 ms, P99 284.768 ms over 200 requests with
+zero errors. The per-endpoint split explains the shape: the two prediction
+endpoints sit at a P50 near 19 ms and a P99 of 63.7 ms and 32.3 ms, while
+`/support/ask` has a P50 of 212 ms because it runs embedding retrieval and a
+cross-encoder. The overall tail is therefore the support path, not the models.
+The request mix (90 / 90 / 20) is stated in the script so the aggregate
+percentiles are interpretable rather than an artefact of an arbitrary blend.
+
+The gauge reads 0.1889: 17 of the last 100 cancel-risk predictions were flagged
+at the saved 0.10 threshold. That is higher than the 6.5 percent base rate, which
+is expected because the threshold is deliberately set below 0.5 to buy recall.
+
+Privacy check on the written log:
+
+```
+forbidden fields present in any log line: none
+log fields actually used: ['confidence', 'endpoint', 'flagged', 'latency_ms',
+                           'model_version', 'prediction', 'request_id', 'timestamp']
+```
+
+A support line records only the decision and the retrieval confidence:
+
+```
+{"timestamp": "...", "request_id": "706bd008-...", "endpoint": "/support/ask",
+ "model_version": "support-pipeline", "prediction": "answered",
+ "confidence": 0.56166, "latency_ms": 408.328}
+```
+
+`tests/api_checks.py` was re-run after wiring monitoring into the endpoints and
+still exits 0 with all 29 checks passing.
