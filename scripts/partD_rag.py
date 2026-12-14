@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from guardrails.input_guard import check_input
 from guardrails.output_guard import REFUSAL, check_output
-from scripts.partD_retrieval import bm25_scores, rank_from_scores, rrf, tokens
+from src.lexical import bm25_scores, rank_from_scores, rrf, tokens
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer

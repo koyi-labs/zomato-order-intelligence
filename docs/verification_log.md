@@ -536,3 +536,112 @@ would be partially masked as phone numbers.
 **BLOCKED pending the brief:** whether the refusal string
 "I do not have that information. Please contact support." is the exact wording
 the assignment requires, and whether the URL allowlist hosts are specified.
+
+## Stage 6b - Part D knowledge base and retrieval (13 December 2026)
+
+### ChromaDB index (D2)
+
+`scripts/partD_build_index.py` builds a persistent ChromaDB collection from the
+18 help-centre policies. Chunking is sentence-aware with a 400-character budget
+and one sentence of overlap; embeddings are all-MiniLM-L6-v2 on CPU, normalised
+to unit length, and the collection is deleted and recreated on every run so a
+rebuild always matches the corpus on disk. `chroma_store/` is gitignored.
+
+Actual run:
+
+```
+Corpus: 18 documents -> 18 chunks (chunk budget 400 chars, overlap 1 sentence)
+  documents yielding more than one chunk: none
+  categories: ['account', 'delivery', 'food_quality', 'gift_cards', 'payments',
+               'promotions', 'refunds', 'restaurant_partner', 'safety']
+  vectors (18, 384) | norm min 1.000000 max 1.000000
+Index written: chroma_store | collection 'help_center' count 18
+
+Verification
+  count matches chunk list: 18 == 18
+  stored embedding dimension: 384
+  metadata filter category=refunds -> 3 chunks:
+    ['ZPOL-RF-01#000', 'ZPOL-RF-02#000', 'ZPOL-RF-03#000']
+```
+
+Chunking is real but this corpus does not exercise it: every policy is a single
+sentence of 61 to 130 characters, so all 18 documents yield exactly one chunk.
+That is reported rather than dressed up as multi-chunk retrieval.
+
+### Two genuine defects found while wiring retrieval together
+
+**Defect D-1: a segmentation fault, not a flake.** The first dense evaluation
+died with exit code 139. Isolated by bisection: a Chroma HNSW query crashes the
+process when scikit-learn has been imported first, because scikit-learn and
+ChromaDB's onnxruntime ship conflicting OpenMP runtimes on Windows. Chroma alone
+works, Chroma plus torch works, and adding the scikit-learn import reproduces the
+crash every time. Fixed properly rather than with `KMP_DUPLICATE_LIB_OK`: the
+BM25, RRF and tokenisation primitives were moved into `src/lexical.py`, which
+imports only the standard library and numpy, so the dense path never loads
+scikit-learn. `scripts/partD_retrieval.py` now imports those primitives instead
+of defining them, keeping one implementation.
+
+Regression check after the move, the existing TF-IDF evaluation is unchanged:
+
+```
+dense: Hit Rate@3 0.7500 | MRR 0.6719
+bm25: Hit Rate@3 0.7500 | MRR 0.7038
+hybrid: Hit Rate@3 0.7500 | MRR 0.7177
+reranked: Hit Rate@3 0.7500 | MRR 0.7177
+```
+
+**Defect D-2: my own, caught by a disagreeing number.** The first dense
+evaluation reported BM25 at 0.6875/0.6452 where the original script reports
+0.7500/0.7038. Same algorithm, so one had to be wrong, and it was mine: the
+original deliberately indexes `doc_id + " " + text` so that questions quoting a
+policy id have something to match, because no document mentions its own id in
+its prose. My module indexed the prose only. Corrected in both
+`src/retrieval.py` and the Chroma index. BM25 now reproduces the original
+exactly, which is the check that the two implementations agree.
+
+### Four-method golden-set evaluation (D3)
+
+16 golden questions, Hit Rate@3 and MRR, dense served from the ChromaDB index:
+
+| Method | TF-IDF dense (original) | MiniLM dense (ChromaDB) |
+| --- | --- | --- |
+| dense | 0.7500 / 0.6719 | **0.8125 / 0.8105** |
+| bm25 | 0.7500 / 0.7038 | 0.7500 / 0.7038 (identical, as it must be) |
+| hybrid RRF k=60 | 0.7500 / 0.7177 | **0.8125** / 0.7104 |
+| reranked | 0.7500 / 0.7177 | **0.8125 / 0.7500** |
+
+Sentence embeddings beat TF-IDF on both metrics, and the biggest single gain is
+MRR for the dense method, 0.6719 to 0.8105, because semantic matching puts the
+right policy at rank 1 for paraphrased questions such as "How long until my
+cancelled order's money comes back?" where lexical overlap is weak.
+
+**Reranking now does something.** With TF-IDF, hybrid and reranked scored
+identically because token-overlap reranking cannot reorder a pool that lexical
+fusion already ordered by the same evidence. With dense retrieval the fused pool
+is ordered by semantic similarity, so lexical reranking is genuinely new
+information: it changes the top-3 on 4 of 16 questions and lifts MRR from 0.7104
+to 0.7500. This is the honest explanation of the previously identical results.
+
+### Failure analysis (D3)
+
+Two genuine, instructive failures:
+
+1. **What does ZPOL-GC-04 say?** - dense ranks the correct document 8th while
+   BM25 ranks it 1st. An exact identifier lookup is a lexical problem, not a
+   semantic one: the embedding of a policy id carries almost no meaning, so
+   cosine similarity cannot distinguish ZPOL-GC-04 from ZPOL-GC-05. This is the
+   clearest case for keeping a lexical leg in the hybrid, and the hybrid and
+   reranked methods both recover it to rank 1.
+2. **The delivery partner is not picking up calls** - every method misses the
+   top 3 (dense 5, BM25 9, hybrid 5, reranked 6). The expected document,
+   ZPOL-DL-02, is phrased from the operations side, "If the rider cannot be
+   reached for 10 minutes, support re-assigns the order", so neither "delivery
+   partner" nor "picking up calls" appears in it, and the semantically closest
+   documents are the payment and refund policies that share customer-service
+   vocabulary. No amount of fusion fixes a vocabulary gap between question and
+   document; this needs either a query expansion step mapping "delivery partner"
+   to "rider", or a document rewrite.
+
+**BLOCKED pending the brief:** whether a cross-encoder reranker is required
+rather than the deterministic token-overlap fallback, and whether the required
+retrieval metrics are Hit Rate@3 and MRR as implemented.
