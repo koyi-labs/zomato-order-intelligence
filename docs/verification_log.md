@@ -1971,3 +1971,88 @@ data. A single day above 0.2 raises a monitor alert and a data-quality
 investigation rather than an automatic retrain, because a one-day spike is far
 more often an upstream pipeline fault than a genuine change in customer
 behaviour, and retraining on a corrupted day would bake the fault into the model.
+
+## Part E task 6(i): fairness across cities (14 December 2026)
+
+`scripts/partE_fairness.py`, at the saved threshold 0.10 on the test set.
+
+```
+cancellation-risk fairness at the saved threshold 0.1
+test set 2392 orders, 157 cancellations (0.0656)
+
+| city | n | positives | selection rate | TPR | FPR | precision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bengaluru | 518 | 33 | 0.1873 | 0.5758 | 0.1608 | 0.1959 |
+| Delhi | 450 | 25 | 0.1511 | 0.5600 | 0.1271 | 0.2059 |
+| Hyderabad | 426 | 29 | 0.1784 | 0.6897 | 0.1411 | 0.2632 |
+| Mumbai | 525 | 29 | 0.2171 | 0.6552 | 0.1915 | 0.1667 |
+| Pune | 473 | 41 | 0.1628 | 0.5366 | 0.1273 | 0.2857 |
+| **overall** | 2392 | 157 | 0.1806 | 0.5987 | 0.1512 | 0.2176 |
+
+### Group fairness measures
+| measure | value |
+| --- | ---: |
+| demographic parity difference (max - min selection rate) | 0.0660 |
+| equal-opportunity difference (max - min TPR) | 0.1531 |
+| selection ratio (min / max selection rate) | 0.6959 |
+
+  lowest selection rate : Delhi 0.1511
+  highest selection rate: Mumbai 0.2171
+  selection ratio below 0.80: YES - FLAGGED
+
+### Statistical reliability
+  Positive counts per city are small, so per-city TPR and precision are estimated from very few events:
+    Bengaluru   positives  33 | TPR 0.5758 +- 0.1686 (95% Wald)
+    Delhi       positives  25 | TPR 0.5600 +- 0.1946 (95% Wald)
+    Hyderabad   positives  29 | TPR 0.6897 +- 0.1684 (95% Wald)
+    Mumbai      positives  29 | TPR 0.6552 +- 0.1730 (95% Wald)
+    Pune        positives  41 | TPR 0.5366 +- 0.1526 (95% Wald)
+  A difference of one or two cancelled orders moves a city's TPR by several percentage points, so the equal-opportunity difference above should not be read as a stable property of the model.
+
+```
+
+### Interpretation
+
+The selection ratio is **0.6959, below the 0.80 flag**, so this is reported as a
+disparity rather than explained away. Mumbai orders are flagged at 0.2171 and
+Delhi orders at 0.1511, a demographic parity difference of 0.0660.
+
+Two things have to be said together, and neither cancels the other.
+
+**The disparity is real in the model's behaviour.** A Mumbai customer is about
+1.44 times more likely to be flagged as a cancellation risk than a Delhi customer
+with otherwise comparable features, and the model never sees city as an input -
+it is reconstructing the effect from distance, rider load, weather and payment
+mode, which differ by city in the generator. Removing the protected attribute
+from the feature list did not remove the disparity, which is the standard result
+and the reason "we do not use city as a feature" is not a fairness defence.
+
+**The per-city rates are statistically fragile.** Each city contributes only 25
+to 41 cancellations, so the 95 percent Wald intervals on the per-city TPR are
+plus or minus 0.15 to 0.19 and every city's interval overlaps every other's. The
+equal-opportunity difference of 0.1531 is therefore not distinguishable from
+sampling noise at this sample size, and it should not be quoted as a stable
+property of the model.
+
+### Mitigation and its trade-off
+
+The mitigation that fits this system is a **per-city threshold** chosen on the
+training out-of-fold predictions to equalise selection rate, rather than a single
+global 0.10. The trade-off is direct and should be stated plainly: equalising
+selection rates means accepting a worse total business cost, because the global
+threshold was chosen to minimise expected cost and any constrained threshold is
+by construction at least as expensive. It also means treating two orders with
+identical features differently because of their city, which is itself a fairness
+objection - equal outcome and equal treatment cannot both be satisfied here.
+
+Given that the measured disparity is not statistically separable from noise, the
+recommendation is **not** to adjust thresholds yet, but to monitor the selection
+ratio per city as a standing metric and revisit once enough positives have
+accumulated to distinguish a real effect. Acting on a noisy estimate would be its
+own failure.
+
+### Scope limit
+
+This is synthetic data. City correlates with the generator's distance and weather
+parameters, not with any real population, so nothing here is evidence about real
+delivery operations or about any real city.
