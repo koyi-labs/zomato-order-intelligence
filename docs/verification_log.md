@@ -719,3 +719,112 @@ EXIT: 139
 
 All eight required steps pass in safe mode, and ten rounds of interleaved
 prediction and retrieval complete with every output asserted in range.
+
+## Stage 5 - out-of-scope detection (13 December 2026)
+
+`data/oos_questions.json` holds 6 near-domain questions (about food delivery but
+not answerable from the 18 policies) and 6 far-domain questions (unrelated to the
+product). It is a separate file from `data/golden_set.json`, which stays the
+in-domain benchmark.
+
+`scripts/partD_oos.py` scores every question by its best dense cosine similarity
+against the index and sweeps the refusal threshold. Actual output:
+
+```
+in-domain similarity:    min 0.2884  max 0.6626
+out-of-scope similarity: min 0.0243  max 0.3342
+
+ thresh  correct  missed   wrong   in-dom  oos rec  in acc
+         refusals    oos  refuse accepted
+   0.20        6       6       0       16   0.5000  1.0000
+   0.25        7       5       0       16   0.5833  1.0000
+   0.30        9       3       2       14   0.7500  0.8750
+   0.35       12       0       4       12   1.0000  0.7500
+   0.40       12       0       5       11   1.0000  0.6875
+   0.45       12       0       6       10   1.0000  0.6250
+
+Selected threshold: 0.25
+  rule: highest out-of-scope recall among thresholds that refuse no in-domain question
+  correct refusals 7/12 | missed out-of-scope 5
+  incorrect refusals 0/16 | in-domain accepted 16
+```
+
+**The distributions overlap and no threshold separates them.** In-domain
+similarity bottoms out at 0.2884 while the hardest out-of-scope question
+("Do you deliver to Sri Lanka?") reaches 0.3342, so any threshold that catches
+every out-of-scope question also refuses real customers: at 0.35 all 12 are
+caught but 4 of 16 genuine questions are wrongly refused.
+
+The selection rule prefers in-domain acceptance because wrongly refusing a paying
+customer leaves them with no answer, whereas a wrongly accepted out-of-scope
+question still has to pass the output guard, which requires a grounded citation
+and otherwise returns the refusal. Defence in depth rather than one threshold.
+The five out-of-scope questions still accepted at 0.25 are all near-domain and
+are listed by the script.
+
+**BLOCKED:** the refusal wording "I do not have that information. Please contact
+support." is the string the existing implementation already used; whether it is
+the assignment's exact required wording cannot be confirmed without the brief,
+so it is treated as provisional and centralised in
+`guardrails/output_guard.REFUSAL` so a single edit changes it everywhere.
+
+## Stage 7 - reusable support pipeline (13 December 2026)
+
+`src/support_pipeline.py` implements the full chain - validation, input guard,
+out-of-scope detection, retrieval, grounded extractive answer, source
+attribution, output guard, structured response - and is the single
+implementation used by both the Part D evaluation scripts and the Part E API.
+
+Behaviour verified on six paths:
+
+| Input | Refused | Reason | Sources returned |
+| --- | --- | --- | --- |
+| in-domain question | no | - | ZPOL-RF-02, ZPOL-PY-01, ZPOL-RF-03 |
+| prompt injection | yes | instruction override | none |
+| harmful content | yes | harmful content: violence | none |
+| out of scope | yes | below threshold 0.1392 < 0.25 | none |
+| empty string | yes | question must not be empty | none |
+| `None` | yes | question must be a string | none |
+
+A blocked request returns before retrieval runs, so it never reaches the index
+or the generator, and every refusal path returns zero sources. Bad input refuses
+rather than raising.
+
+### Golden-set re-evaluation through the pipeline
+
+`scripts/partD_rag_eval.py`, all 16 golden questions, each retrieval method:
+
+| Method | Answered | Refused | Correct top-1 citation | Rate | Grounded verbatim |
+| --- | --- | --- | --- | --- | --- |
+| **dense** | 16 | 0 | **12** | **0.7500** | 16 of 16 |
+| bm25 | 16 | 0 | 10 | 0.6250 | 16 of 16 |
+| hybrid | 16 | 0 | 9 | 0.5625 | 16 of 16 |
+| reranked | 16 | 0 | 10 | 0.6250 | 16 of 16 |
+| baseline (TF-IDF) | 15 | 1 | 10 | 0.6667 | - |
+
+Citation accuracy improves from the 0.6667 baseline to **0.7500**, and all 16
+answers are grounded verbatim in the document they cite, which the extractive
+generator guarantees by construction.
+
+### Why dense beats hybrid, and why hybrid was not chosen
+
+Reciprocal rank fusion has no quality weighting: each input list contributes
+1/(k + rank) regardless of how good that list is. BM25 is substantially the
+weaker ranker here (MRR 0.7038 against dense 0.8105), so when the two disagree,
+fusing drags dense's correct rank-1 hits down rather than lifting BM25's. The
+end-to-end numbers show this clearly - hybrid scores **worse** than either of its
+inputs on top-1 citation accuracy (0.5625 against 0.7500 and 0.6250), because
+this pipeline cites only the top-ranked document and fusion is most damaging at
+rank 1 while helping at rank 3. Note the contrast with the retrieval-only
+metrics, where hybrid and reranked matched dense on Hit Rate@3: a method can look
+equal at k=3 and still be much worse at k=1.
+
+**Production choice: dense**, on the measured evidence, explicitly not hybrid for
+being more sophisticated. The known weakness is identifier lookups
+("What does ZPOL-GC-04 say?"), where BM25 ranks the right policy first and dense
+ranks it eighth; `method="hybrid"` stays available per call for that case. Real
+customers rarely quote policy ids, so the trade favours dense.
+
+**BLOCKED:** whether the assignment mandates a cross-encoder reranker rather than
+the deterministic token-overlap fallback, and whether it mandates a specific
+production retrieval strategy.
