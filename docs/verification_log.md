@@ -1588,3 +1588,137 @@ model: Qwen/Qwen2.5-0.5B-Instruct (494.0M parameters, CPU, bfloat16, greedy deco
 difference (few-shot minus zero-shot): +0.0100
 
 ```
+
+## Part E task 3: release gates (14 December 2026)
+
+`mlops/pipeline_gates.py` implements the three required gates and exits
+non-zero if any fails, so it can block a release from CI.
+
+One defect was found by running it: the data-quality gate passed the raw frame
+to the pipeline's preprocessing step, which consumes the output of the feature
+step, so it raised `KeyError: ['rating', 'avg_prep_min', ...] not in index`.
+Corrected to transform the engineered frame.
+
+### Passing run
+
+```
+PYTHONPATH=. python mlops/pipeline_gates.py
+EXIT CODE: 0
+
+expected feature count: 20 (15 numeric + 5 categorical)
+
+[PASS] data-quality gate on data/train.csv
+  ok   no missing values after imputation: 0 missing cells in the transformed matrix
+  ok   expected feature count: 20 model features, expected 20
+  ok   cancelled target is binary: values [0, 1]
+  ok   no constant feature: none
+  ok   minority-class share at least 5%: positive rate 0.0654
+
+[PASS] model gate
+  ok   ETA test RMSE at least 30% below baseline: baseline 14.7496, model 4.9176, improvement 0.6666
+  ok   cancel-risk PR-AUC at least 2x the positive rate: PR-AUC 0.3387, positive rate 0.0656, required 0.1313
+  ok   predicted probabilities contain no NaN: 0 NaN probabilities
+
+[PASS] output gate
+  ok   cancel-risk labels are only 0 or 1: values [0, 1]
+  ok   ETA predictions are all positive: 0 non-positive predictions, min 19.1547
+
+ALL GATES PASSED
+```
+
+The gate figures reproduce the reported model results independently: baseline
+RMSE 14.7496, model 4.9176, improvement 0.6666, PR-AUC 0.3387.
+
+### Deliberately failing run
+
+A copy of the training data with one feature column made entirely constant
+(`distance_km = 5.0`), written to a scratch directory so no canonical file is
+touched:
+
+```
+PYTHONPATH=. python mlops/pipeline_gates.py --train-csv <scratch>/train_constant.csv
+EXIT CODE: 1
+
+[FAIL] data-quality gate on <scratch>/train_constant.csv
+  ok   no missing values after imputation: 0 missing cells in the transformed matrix
+  ok   expected feature count: 20 model features, expected 20
+  ok   cancelled target is binary: values [0, 1]
+  FAIL no constant feature: constant columns: ['distance_km', 'distance_band']
+  ok   minority-class share at least 5%: positive rate 0.0654
+
+RELEASE BLOCKED
+  reason: data-quality gate -> no constant feature
+          (constant columns: ['distance_km', 'distance_band'])
+```
+
+The gate also caught `distance_band`, the binned feature derived from
+`distance_km`, which collapsed with it. That is a useful property: a single
+upstream column going constant is detected along with everything engineered from
+it. `data/train.csv` was verified unchanged afterwards (`00e17bb4...`).
+
+### On the 5 percent minority-class threshold
+
+It is configurable because the positive class is a naturally rare event at about
+6.5 percent, so a stricter fixed bar would fail a dataset behaving exactly as
+designed; the gate exists to catch a collapsed or mislabelled target, not to
+impose a class balance the business does not have.
+
+## Security audit (14 December 2026)
+
+The repository is **already public**, so this was treated as a priority.
+
+```
+repo       : koyi-labs/zomato-order-intelligence
+visibility : public (private=False)
+default br : main
+```
+
+### Credential scan over all reachable history
+
+```
+scanned 4,355,653 characters of full history (git log -p --all)
+patterns: GitHub PAT, fine-grained PAT, OpenAI key, AWS access key, Google API
+key, Slack token, HuggingFace token, private key block, JWT, assigned password,
+assigned api key, assigned secret, bearer token
+total credential-pattern matches: 0
+RESULT: CLEAN
+```
+
+No credential values are printed anywhere in this log; only match counts were
+reported, and the count is zero.
+
+### Sensitive and unrelated files
+
+No `.env`, `.pem`, `.key`, `.p12`, `id_rsa`, credential, token, notebook, PDF,
+image, video, slide, spreadsheet, archive, `node_modules`, virtual environment,
+Chroma store or prediction-log file has ever been added in any commit. Nothing
+in `__pycache__` is tracked.
+
+### Committed data is synthetic
+
+Every committed data file is written by `data/generate_data.py` (seed 2026):
+
+```
+orders.csv     order ids 100001-112000 (synthetic arange), 12,400 rows
+customers.csv  integer ids 1-1800; columns are city and four behavioural ratios
+tickets.csv    600 rows from ~30 template complaints, 172 distinct texts
+PII-shaped strings (email / 10-digit phone / 16-digit card) in committed data: none
+```
+
+No real names, addresses, emails, phone numbers or payment details exist in any
+generated file; customers and restaurants are integer identifiers only. The
+email, phone and card strings that appear in the guardrail tests are test inputs
+inside the test code, which the brief explicitly permits.
+
+### Ignore coverage
+
+```
+.venv                            ignored
+chroma_store                     ignored
+logs/predictions.jsonl           ignored
+__pycache__/                     ignored (no tracked .pyc files)
+official_capstone_assignment.md  ignored (assignment never published)
+```
+
+**Audit status: PASS.** No secret was found, so nothing needs rotating and no
+history rewrite is warranted.
