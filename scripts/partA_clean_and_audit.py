@@ -73,8 +73,8 @@ def main():
     # ---------- outliers (train-only fences) ----------
     train, test, n_out_train, n_out_test = flag_outliers(train, test)
     print(f"Outliers flagged, train: {n_out_train}, test: {n_out_test}")
-    train.to_csv("data/train.csv", index=False)
-    test.to_csv("data/test.csv", index=False)
+    train.to_csv("data/train.csv", index=False, lineterminator="\n")
+    test.to_csv("data/test.csv", index=False, lineterminator="\n")
 
     # ---------- imputation (train-only medians / mode) ----------
     train_imp, test_imp = impute_train_test(train, test)
@@ -82,8 +82,8 @@ def main():
         f"Missing cells after imputation, train: {missing_cell_count(train_imp)}, "
         f"test: {missing_cell_count(test_imp)}"
     )
-    train_imp.to_csv("data/train_imputed.csv", index=False)
-    test_imp.to_csv("data/test_imputed.csv", index=False)
+    train_imp.to_csv("data/train_imputed.csv", index=False, lineterminator="\n")
+    test_imp.to_csv("data/test_imputed.csv", index=False, lineterminator="\n")
 
     # ---------- merge with restaurants and customers ----------
     rest = pd.read_csv("data/restaurants.csv")
@@ -476,7 +476,7 @@ confounded.
   fall inside this interval.
 """
 
-    with open("reports/partA_data_audit.md", "w") as f:
+    with open("reports/partA_data_audit.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(report)
     print("Report written: reports/partA_data_audit.md")
 

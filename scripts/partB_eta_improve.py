@@ -547,7 +547,7 @@ auditable.
     fieldnames = ["run_id", "model", "data_version", "params_json",
                   "cv_rmse_mean", "cv_rmse_std", "val_rmse", "test_rmse",
                   "test_mae", "test_r2", "notes"]
-    with open(LOG_PATH, newline="") as f:
+    with open(LOG_PATH, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f, fieldnames=fieldnames))
     header, rows = rows[0], rows[1:]
     assert sum(1 for r in rows if r["run_id"] == "FINAL") == 1
@@ -580,7 +580,7 @@ auditable.
                          "chosen on validation only; fitted on the full "
                          "training set; test set evaluated once.",
             })
-    with open(LOG_PATH, "w", newline="") as f:
+    with open(LOG_PATH, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)

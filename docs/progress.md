@@ -15,8 +15,8 @@ resume correctly in a new session without restarting anything.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Repository recovery and protection | DONE |
-| 1 | Python 3.12 environment and dependencies | BLOCKED (needs Python 3.12 install approval) |
-| 2 | Part A verification | not started |
+| 1 | Python 3.12 environment and dependencies | DONE (3.12.16 via uv, no admin needed) |
+| 2 | Part A verification | DONE - reproduces bit-for-bit; 2 defects fixed |
 | 3 | Part B verification | not started |
 | 4 | Part C verification | not started |
 | 5 | Part D completion (D1-D9) | not started (D1-D3 partially exist) |
@@ -68,3 +68,26 @@ resume correctly in a new session without restarting anything.
    (7 days), so the maximum legitimately reachable total is 10. Work must be
    committed across at least 5 of the remaining 7 days. Nothing can be
    backdated; this constrains scheduling, not scope.
+
+## Phase 1 record (complete)
+
+CPython 3.12.16 installed with `uv` into the user profile; no administrator
+access needed and the existing 3.13 install is untouched. `.venv` created in the
+repository root. Nine pinned libraries installed exactly as pinned;
+`shap==0.54.1` installed with `--no-deps` to avoid pulling numpy 2.x, which
+would invalidate the saved scikit-learn 1.3.2 pickles. SHAP TreeExplainer
+additivity verified at 2.79e-07 against the project's 1e-4 tolerance. All three
+saved artifacts load and reproduce their reported metrics from live predictions
+(ETA RMSE 4.9176 / MAE 3.5317 / R2 0.8888; cancellation cost INR 5280.10 per
+1,000 at threshold 0.10). See `docs/environment.md`.
+
+**Still open from Phase 1:** the `--no-deps` install is a development workaround.
+A reproducible single-command install is required and is tracked as Stage 2.
+
+## Phase 2 record (complete)
+
+Part A executed in an isolated workspace and now reproduces **bit-for-bit**,
+including the report. Two genuine Windows portability defects were found by
+running the code and corrected (UnicodeEncodeError on report write; CRLF in
+`to_csv` output changing the `data_version` hash). Neither changes any computed
+value. Full evidence in `docs/verification_log.md`.

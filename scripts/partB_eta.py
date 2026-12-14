@@ -712,7 +712,7 @@ def main():
                  "full training set; test set evaluated once.",
     }
     log_rows.append(final_row)
-    with open(LOG_PATH, "a", newline="") as f:
+    with open(LOG_PATH, "a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         for row in log_rows:
             writer.writerow(row)
@@ -1195,7 +1195,7 @@ and SHA-256. The script appends {len(log_rows)} rows to
 `experiments/experiment_log.csv` and writes this report.
 """
 
-    with open(REPORT_PATH, "w") as f:
+    with open(REPORT_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write(report)
     print(f"Report written: {REPORT_PATH}")
 

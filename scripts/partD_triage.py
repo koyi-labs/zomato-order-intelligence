@@ -52,13 +52,13 @@ def build_prompts(tickets, eval_texts):
     assert all(text not in eval_texts for text, _ in examples)
 
     os.makedirs("prompts", exist_ok=True)
-    with open("prompts/triage_zero_shot.txt", "w") as f:
+    with open("prompts/triage_zero_shot.txt", "w", encoding="utf-8", newline="\n") as f:
         f.write(ZERO_SHOT_TEMPLATE)
     example_block = "\n".join(
         'Example ticket: "%s"\nExample answer: {"category": "%s"}' % (t, c)
         for t, c in examples
     )
-    with open("prompts/triage_few_shot.txt", "w") as f:
+    with open("prompts/triage_few_shot.txt", "w", encoding="utf-8", newline="\n") as f:
         f.write(FEW_SHOT_TEMPLATE.replace("{examples}", example_block))
     return examples
 
@@ -115,9 +115,9 @@ def main():
     eval_set = tickets.sample(100, random_state=SEED)
     examples = build_prompts(tickets, set(eval_set["text"]))
 
-    with open("prompts/triage_zero_shot.txt") as f:
+    with open("prompts/triage_zero_shot.txt", encoding="utf-8") as f:
         zero_template = f.read()
-    with open("prompts/triage_few_shot.txt") as f:
+    with open("prompts/triage_few_shot.txt", encoding="utf-8") as f:
         few_template = f.read()
 
     model = StubLLM()
@@ -182,7 +182,7 @@ the output guard in a later section covers.
         few_md,
     )
     os.makedirs("reports", exist_ok=True)
-    with open("reports/partD_support_assistant.md", "w") as f:
+    with open("reports/partD_support_assistant.md", "w", encoding="utf-8", newline="\n") as f:
         f.write(report)
     print("wrote reports/partD_support_assistant.md")
 

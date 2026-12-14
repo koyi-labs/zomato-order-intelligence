@@ -556,7 +556,7 @@ def main():
         "model": best_row["label"],
     }
     THRESHOLD_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(THRESHOLD_PATH, "w") as f:
+    with open(THRESHOLD_PATH, "w", encoding="utf-8", newline="\n") as f:
         json.dump(threshold_doc, f, indent=2)
     print(f"Threshold saved: {THRESHOLD_PATH} "
           f"(threshold {best_threshold:.2f})")
@@ -924,7 +924,7 @@ report, `models/cancel_pipeline.joblib` and
 """
 
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(REPORT_PATH, "w") as f:
+    with open(REPORT_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write(report)
     print(f"Report written: {REPORT_PATH}")
 
