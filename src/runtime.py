@@ -30,8 +30,20 @@ imports avoids the conflict instead of hiding it.
 _preloaded = False
 
 
-def preload(with_model=False):
-    """Import ChromaDB (and optionally the embedding model) before sklearn.
+def preload(with_model=False, warm=False):
+    """Load the native retrieval stack before anything imports scikit-learn.
+
+    `with_model` also imports sentence-transformers (and therefore torch).
+    `warm` additionally instantiates the embedding model, the Chroma collection
+    and the cross-encoder, so nothing native is left to load lazily later.
+
+    Import order alone is not sufficient. Testing showed that loading
+    sentence-transformers *after* scikit-learn crashes the next Chroma query
+    with exit code 139, even from the main thread, and that a FastAPI request
+    handler hit exactly this because the embedding model loaded lazily on the
+    first request. Any process that serves both subsystems should therefore call
+    `preload(with_model=True, warm=True)` at startup, before joblib or pandas
+    pull scikit-learn in.
 
     Idempotent. Returns True the first time it actually loads anything.
     """
@@ -39,8 +51,16 @@ def preload(with_model=False):
     if _preloaded:
         return False
     import chromadb  # noqa: F401  - imported for its side effect: load order
-    if with_model:
+    if with_model or warm:
         from sentence_transformers import SentenceTransformer  # noqa: F401
+    if warm:
+        # Instantiate, do not merely import: the crash is triggered by the
+        # first real initialisation, not by the import statement.
+        from src.relevance import get_encoder
+        from src.retrieval import get_collection, get_model
+        get_model()
+        get_collection()
+        get_encoder()
     _preloaded = True
     return True
 

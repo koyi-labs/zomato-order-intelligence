@@ -970,3 +970,98 @@ net loss. Relative use works here; absolute use does not.
 This is precisely where human ratings are needed, which is what
 `docs/human_eval_pack.json` is for. The pack was generated from the pre-relevance
 pipeline, so it will be versioned rather than silently replaced.
+
+## Stage 7 - Part E FastAPI application (13 December 2026)
+
+### The native conflict returned, and the earlier fix was incomplete
+
+`/support/ask` segmentation faulted (exit 139) on its first request even though
+`src.runtime.preload()` ran at startup. Bisecting showed the Stage 2 rule was too
+narrow. It is not enough to import ChromaDB before scikit-learn: **every native
+library must be initialised before scikit-learn**, and the embedding model was
+loading lazily on the first request, after scikit-learn.
+
+```
+preload() only, model loads lazily on first request   -> exit 139
+preload(with_model=True, warm=True), everything eager  -> exit 0
+```
+
+`preload(warm=True)` now instantiates the embedding model, the Chroma collection
+and the cross-encoder at startup, because the crash is triggered by first real
+initialisation rather than by the import statement. `app/services.py` calls it
+before joblib or pandas are imported. A subprocess retrieval worker was prepared
+as the fallback and proved unnecessary: with eager warmup the full pipeline runs
+correctly in the main thread, in FastAPI worker threads and under concurrency.
+
+### Architecture
+
+Routing, schemas and services are separate modules, and the support assistant is
+the same `src/support_pipeline.py` the Part D evaluations measured, so the API
+serves exactly what was evaluated.
+
+| File | Responsibility |
+| --- | --- |
+| `app/main.py` | routing and error handling only |
+| `app/schemas.py` | Pydantic contracts, closed enumerations, numeric bounds |
+| `app/services.py` | model loading once at startup, prediction, warmup order |
+| `src/support_pipeline.py` | the support assistant, unchanged from Part D |
+
+Models load once in the lifespan handler. Nothing in the request path fits,
+retrains or writes to `models/`. Frequency counts are read from the saved
+pipeline only for `/info` reporting, so inference cannot recompute them from
+request data. Unexpected exceptions return a generic 500 and are logged
+server-side; no traceback, path or library version reaches the client.
+
+### Test results, actual counts
+
+```
+PYTHONPATH=. python -m pytest tests/api_checks.py -q
+23 passed in 79.99s
+exit code 0
+```
+
+Coverage: all six endpoints; health and info bodies; valid ETA, cancellation and
+support requests; seven invalid-request cases all returning 422 (items=0,
+invalid weather, invalid city, invalid payment mode, negative distance, missing
+fields, unexpected field); unknown restaurant served rather than rejected; empty
+support question rejected; injection, harmful content and out-of-scope all
+refused with zero sources leaked; citation verified to be one of the returned
+sources; ten rounds of mixed ML and RAG traffic; eighteen concurrent mixed
+requests across six threads; no stack trace or path in any error body; and the
+native crash reproduction executed as an isolated subprocess rather than
+in-process.
+
+### Offline and API prediction parity
+
+```
+max abs API-offline difference: eta=0.000e+00 cancel=0.000e+00
+requirement: <= 1e-9
+```
+
+Exactly zero, on five eligible test rows, because the endpoint and the offline
+call enter the same `ModelBundle` methods rather than two parallel
+implementations.
+
+### Live Uvicorn verification
+
+Not just TestClient - a real server on 127.0.0.1:8077:
+
+```
+GET  /health          -> 200  {"status":"ok"}
+GET  /                -> 200
+GET  /info            -> 200
+POST /predict/eta     -> {"eta_minutes":56.89400656495374,"model_version":"587c9e11fe52"}
+POST /support/ask     -> {"answer":"Refunds for wrong or missing items are approved
+                          within 24 hours ... [ZPOL-RF-01]","refused":false,
+                          "sources":["ZPOL-RF-01","ZPOL-RF-02",...]}
+POST /predict/eta items=0 -> HTTP 422
+```
+
+### Prediction-time contract
+
+`prep_time_min` and `rider_load` are request inputs. The Part B leakage register
+treats them as known when an ETA is quoted: prep time is the restaurant's own
+estimate and rider load is a live platform metric, both available before
+dispatch. Neither is an outcome of the delivery. They are required fields, so a
+caller that does not have them cannot silently send nulls; that is a deliberate
+contract choice and is recorded in the model card.
