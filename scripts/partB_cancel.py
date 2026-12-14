@@ -42,7 +42,6 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-import shap
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
 from sklearn.compose import ColumnTransformer
@@ -63,6 +62,7 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 from sklearn.tree import DecisionTreeClassifier, export_text
 from xgboost import XGBClassifier
 
+from src.explain import shap_backend, tree_shap_values
 from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, build_features
 
 SEED = 42
@@ -475,21 +475,12 @@ def main():
     if hasattr(X_te_shap, "toarray"):
         X_te_shap = X_te_shap.toarray()
     xgb_model = shap_pipe.named_steps["model"]
-    explainer = shap.TreeExplainer(xgb_model)
-    sv = explainer.shap_values(X_te_shap)
-    ev = explainer.expected_value
-    # shap 0.54 returns a plain (n, p) array and a scalar base value for
-    # a binary XGBoost classifier; handle the older list/3-D forms too.
-    if isinstance(sv, list):
-        sv = np.asarray(sv[1])
-        ev = float(np.asarray(ev).ravel()[1])
-    elif np.asarray(sv).ndim == 3:
-        sv = np.asarray(sv)[:, :, 1]
-        ev = float(np.asarray(ev).ravel()[1])
-    else:
-        sv = np.asarray(sv)
-        ev = float(np.asarray(ev).ravel()[0])
-    base_value = ev
+    # TreeSHAP via src/explain.py: uses the shap library when installed and
+    # XGBoost's own exact TreeSHAP otherwise. Both return identical values
+    # (verified max difference 0.0), which keeps requirements.txt installable
+    # in one command against numpy 1.26.4. See docs/environment.md.
+    sv, base_value = tree_shap_values(xgb_model, X_te_shap)
+    print(f"SHAP backend: {shap_backend()}")
     print(f"SHAP ({shap_label}): base value (log-odds) {base_value:.4f} | "
           f"values shape {sv.shape}")
 

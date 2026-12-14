@@ -1,18 +1,33 @@
-# Pinned versions verified for Parts A and B Stages 1-3 (Python 3.12, Linux CPU).
-# Later Parts will add fastapi, uvicorn, pydantic, httpx, chromadb,
-# rank-bm25, transformers, sentence-transformers and langchain-text-splitters
-# as they are used.
-# Note on torch: pinned as torch==2.15.0 so plain PyPI installs work.
-# This project's environment uses the smaller CPU wheel (2.15.0+cpu)
-# from https://download.pytorch.org/whl/cpu: see README free-path
-# choices. CPU only; no GPU is required anywhere in this project.
-# Note on shap: shap 0.54.1's package metadata declares numpy>=2, but it
-# runs correctly with the pinned numpy 1.26.4 in this stack (verified:
-# TreeExplainer additivity against the XGBoost log-odds margin holds to
-# ~1e-6). A fresh `pip install -r requirements.txt` prints a dependency
-# conflict warning for shap but installs the pinned versions as listed.
-# shap 0.49.1 cannot be used here: its TreeExplainer fails on XGBoost 3.x
-# model dumps ("could not convert string to float: '[5E-1]'").
+# Pinned versions for Parts A-E (Python 3.12, CPU only, no GPU anywhere).
+#
+# This file installs in one command with no dependency conflicts:
+#     python -m venv .venv
+#     .venv/Scripts/pip install -r requirements.txt     (Windows)
+#     .venv/bin/pip install -r requirements.txt         (Linux/macOS)
+#     .venv/bin/pip check            -> "No broken requirements found."
+#
+# numpy is held at 1.26.4 deliberately. The saved scikit-learn 1.3.2 pipelines
+# in models/ were serialised against it, and pandas 2.1.4, scipy 1.11.4 and
+# scikit-learn 1.3.2 all require numpy<2. Raising numpy would invalidate the
+# saved artifacts and silently change every reported metric.
+#
+# Note on shap: shap is NOT pinned here, and that is a deliberate, tested
+# decision rather than an omission. Every shap release from 0.50 onward declares
+# numpy>=2, which conflicts with the pin above; the one release that does not,
+# 0.49.1, cannot read XGBoost 3.x model dumps and fails with
+# "ValueError: could not convert string to float: '[5.0333333E-1]'" (reproduced
+# in a clean environment). TreeSHAP is therefore computed through
+# src/explain.py, which uses the shap library when it happens to be installed
+# and XGBoost's own exact TreeSHAP (pred_contribs=True) otherwise. The two were
+# verified to return identical values: maximum absolute difference 0.0 and
+# identical base values. See docs/environment.md for the full evidence.
+#
+# To use the shap library anyway (identical numbers, plus its plotting helpers):
+#     pip install --no-deps shap==0.54.1 slicer numba
+#
+# Note on torch: pinned as torch==2.15.0 so plain PyPI installs work. On Windows
+# and Linux this resolves to the CPU build (2.15.0+cpu); the smaller CPU wheel
+# can also be fetched from https://download.pytorch.org/whl/cpu.
 numpy==1.26.4
 pandas==2.1.4
 scipy==1.11.4
@@ -20,5 +35,4 @@ scikit-learn==1.3.2
 xgboost==3.4.1
 joblib==1.6.0
 imbalanced-learn==0.13.0
-shap==0.54.1
 torch==2.15.0

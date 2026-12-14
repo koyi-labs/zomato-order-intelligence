@@ -46,16 +46,19 @@ true: pip 26.3.1 treats it as a hard `ResolutionImpossible`, because
 `shap 0.54.1` declares `numpy>=2` while `pandas 2.1.4`, `scipy 1.11.4` and
 `scikit-learn 1.3.2` all require `numpy<2`.
 
-**Decision: install the nine compatible pins normally, then `shap==0.54.1` with
-`--no-deps`,** which reproduces the environment the original author verified
-rather than changing the modelling stack. SHAP's real runtime dependencies
-(`tqdm`, `packaging`, `slicer`, `numba`, `cloudpickle`) were installed
-explicitly.
+**Resolved in Stage 2 (superseding the earlier `--no-deps` workaround).** Testing
+established that no `shap` release satisfies both numpy 1.26.4 and XGBoost 3.4.1:
+every release from 0.50 declares `numpy>=2`, and 0.49.1, the only one that does
+not, cannot read XGBoost 3.x dumps. XGBoost's own `pred_contribs=True` computes
+the same exact TreeSHAP, verified bit-identical (max difference 0.0). `shap` is
+therefore no longer pinned; `src/explain.py` uses the library when present and
+XGBoost's implementation otherwise.
 
-`pip check` therefore still reports one line, and this is expected and declared:
+`requirements.txt` now installs in one command with **zero** dependency conflicts:
 
 ```
-shap 0.54.1 has requirement numpy>=2, but you have numpy 1.26.4.
+pip install -r requirements.txt   ->  exit 0
+pip check                         ->  No broken requirements found.
 ```
 
 The claim that matters is whether SHAP actually works against numpy 1.26.4. The

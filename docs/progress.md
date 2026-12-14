@@ -81,8 +81,9 @@ saved artifacts load and reproduce their reported metrics from live predictions
 (ETA RMSE 4.9176 / MAE 3.5317 / R2 0.8888; cancellation cost INR 5280.10 per
 1,000 at threshold 0.10). See `docs/environment.md`.
 
-**Still open from Phase 1:** the `--no-deps` install is a development workaround.
-A reproducible single-command install is required and is tracked as Stage 2.
+**Closed in Stage 2:** `requirements.txt` now installs in one command with zero
+`pip check` conflicts; `shap` was unpinned and TreeSHAP moved to `src/explain.py`
+after proving the two backends bit-identical.
 
 ## Phase 2 record (complete)
 
@@ -116,11 +117,9 @@ overwritten.
    sampled hyperparameter configuration must be an experiment-log row; exact
    Part D refusal string; exact Part E endpoint contracts; whether the few-shot
    prompt must carry exactly 6 examples (current code has 12).
-2. **GitHub push authentication.** The stored credential authenticates GitHub
-   account `sree201`, which has no write access to `koyi-labs/zomato-order-intelligence`:
-   `remote: Permission to koyi-labs/zomato-order-intelligence.git denied to sree201`
-   (HTTP 403 on a dry-run push). Local commits are unaffected; pushing needs the
-   user to either grant `sree201` write access or authenticate the account that
-   has it. No credentials were printed or requested.
+2. **GitHub push authentication - RESOLVED 13 December 2026.** `sree201` was
+   granted write access and accepted the invitation; the development branch now
+   tracks `origin/capstone/claude-implementation` and all commits are pushed.
+   `main` remains untouched at `7505851`.
 3. **Commit-day requirement** unchanged: 3 distinct days so far, 14-20 December
    remain, so work must be committed across at least 5 of the 7 remaining days.

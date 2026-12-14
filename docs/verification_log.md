@@ -299,3 +299,140 @@ beyond fallbacks" in its limitations. No correction needed.
 README claims cross-checked and all accurate: K=3 by WCSS elbow, isolation forest
 F1 0.975 at contamination 0.01, recommender RMSE 1.0055 against global-mean
 1.1751.
+
+## Stage 2 - reproducible dependency installation (13 December 2026)
+
+### The constraint, established by test rather than assumption
+
+`requirements.txt` previously pinned `shap==0.54.1`, which pip 26.3.1 refuses to
+install alongside numpy 1.26.4. Three facts were established by controlled test:
+
+1. Asking the resolver for the newest `shap` under the pinned stack returns
+   **0.49.1** - every release from 0.50 onward declares `numpy>=2`:
+
+   ```
+   shap 0.49.1   ['numpy']
+   shap 0.50.0   ['numpy>=2']
+   shap 0.51.0   ['numpy>=2']
+   shap 0.52.0   ['numpy>=2']
+   shap 0.53.0   ['numpy>=2']
+   ```
+
+2. `shap==0.49.1` installs cleanly with the pinned stack (`pip check` passes),
+   but its TreeExplainer **cannot read XGBoost 3.x models**, confirming the claim
+   the original `requirements.txt` made:
+
+   ```
+   shap 0.49.1 | xgboost 3.4.1 | numpy 1.26.4
+   TreeExplainer FAILED: ValueError: could not convert string to float: '[5.0333333E-1]'
+   ```
+
+3. So no `shap` release satisfies numpy 1.26.4 **and** XGBoost 3.4.1. The
+   conflict is upstream, not a defect in this project.
+
+### The resolution
+
+XGBoost computes exact TreeSHAP itself through `pred_contribs=True`, which is the
+same algorithm the `shap` library dispatches to for XGBoost models. Verified on an
+identical model:
+
+```
+shap library  : values (300, 8), base 0.059525
+xgboost native: values (300, 8), base 0.059525
+max |shap_lib - xgb_native| = 0.000e+00
+|base difference|           = 0.000e+00
+native additivity vs margin = 2.794e-07  (tolerance 1e-4)
+```
+
+The two backends are **bit-identical**. `src/explain.py` now provides
+`tree_shap_values()`, which uses the `shap` library when installed and XGBoost's
+own TreeSHAP otherwise, and `shap_backend()` for reporting which ran.
+`scripts/partB_cancel.py` calls it instead of importing `shap` directly, and
+`shap` is no longer pinned.
+
+### Clean-environment verification
+
+A fresh virtual environment, one command, no `--no-deps` anywhere:
+
+```
+python -m venv v && v/Scripts/pip install -r requirements.txt
+install exit: 0
+
+pip check
+No broken requirements found.
+pip check exit: 0
+
+numpy 1.26.4 | pandas 2.1.4 | scipy 1.11.4 | sklearn 1.3.2
+xgboost 3.4.1 | joblib 1.6.0 | imblearn 0.13.0 | torch 2.15.0+cpu
+shap: not installed (expected - native TreeSHAP will be used)
+```
+
+`scripts/partB_cancel.py` was then executed end to end in that shap-free
+environment:
+
+```
+SHAP backend: XGBoost 3.4.1 built-in TreeSHAP (pred_contribs)
+SHAP highest risk order 104817: margin=3.8525 recon=3.8525 diff=1.01e-06
+SHAP near median order 106639:  margin=-1.8809 recon=-1.8809 diff=5.36e-07
+SHAP lowest risk order 104266:  margin=-8.6430 recon=-8.6430 diff=3.40e-06
+Test @ chosen threshold 0.10: cost INR 5280.10 / 1,000 | recall 0.5987
+    | precision 0.2176 | CM [[1897, 338], [63, 94]]
+Test @ 0.5: cost INR 7267.98 / 1,000
+Chosen model (Logistic regression (default)) test PR-AUC 0.3387 | ROC-AUC 0.8060
+```
+
+All three additivity assertions pass at tolerance 1e-4 with no `shap` present,
+and the headline cancellation figures reproduce exactly: cost INR 5280.10 at
+threshold 0.10, INR 7267.98 at 0.5, PR-AUC 0.3387, and the confusion matrix
+[[1897, 338], [63, 94]], which also matches the independent recomputation made in
+Phase 1.
+
+### Canonical artifact decision: keep the committed model
+
+The regenerated `cancel_pipeline.joblib` is 3,572 bytes against the canonical
+3,574 and has a different hash, but the production model is the same model:
+
+```
+max |proba difference| over 2392 test rows = 1.909e-12
+identical flags at threshold 0.10        : True
+logistic regression coefficient max diff : 3.16e-12
+```
+
+The differences are float noise. The canonical artifact therefore stays in place,
+its README-documented hash `4c01d8db...` stays valid, and nothing was retrained.
+
+### Cross-platform metric differences: controlled test of the cause
+
+The earlier reports described thread-dependent reduction order as the likely cause
+of small metric differences. That is now tested rather than asserted. Using the
+real cancellation training matrix and a fixed seed:
+
+```
+CONTROLLED TEST 1: same thread count, repeated fit
+  max |run1 - run2| at n_jobs=8 : 0.000e+00
+
+CONTROLLED TEST 2: vary thread count only
+  max |n_jobs=8 - n_jobs=1| : 2.892e-01
+  max |n_jobs=8 - n_jobs=2| : 3.231e-01
+  max |n_jobs=8 - n_jobs=4| : 2.843e-01
+```
+
+Repeated fits at a fixed thread count are bit-identical, so seeding is
+deterministic. Changing only the thread count shifts predicted probabilities by up
+to 0.29. Thread-dependent reduction order inside XGBoost's parallel histogram
+construction is therefore a **demonstrated** cause of the differences in every
+XGBoost-derived figure, including the XGBoost CV row and the SHAP base value and
+per-order contributions. It is not caused by the TreeSHAP backend change, which was
+separately shown to be bit-identical.
+
+For the neural challenger the same style of evidence is weaker: training losses
+match the committed report to four decimals while validation PR-AUC differs in the
+fourth decimal. That is consistent with the same mechanism in the BLAS calls torch
+uses, but it has not been isolated by a controlled thread-count test, so it is
+recorded here as consistent-with rather than proven.
+
+**Reproducibility implication:** XGBoost-derived figures in this project are
+reproducible only at a fixed thread count. The committed figures come from the
+author's original environment. Setting `n_jobs=1` would make them portable but
+would change the recorded numbers, so it has not been done; it is noted as an
+option in `docs/decisions.md`.
