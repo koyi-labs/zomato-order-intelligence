@@ -256,3 +256,46 @@ Whether the brief requires every sampled configuration as a log row is BLOCKED
 pending the assignment document. If it does, the fix is additive: extend
 `log_row` coverage and re-run, which adds rows without changing any model, metric
 or the FINAL decision. No experiment result would be invented.
+
+## Phase 4 - Part C verification (13 December 2026)
+
+Executed in an isolated workspace. `reports/partC_customer_intelligence.md`
+regenerated **byte-identical** to the committed version, so every figure in that
+report is reproducible from the committed data on this machine.
+
+```
+K=2: WCSS 3587.0, Dunn 0.1740      K=3: WCSS 900.6, Dunn 0.3342
+WCSS elbow at K=3 (74.9% drop from K=2); Dunn peak at K=3
+Segment 0 Late-night premium diners  n=338  orders 5.08  INR 647  promo .150  late .402
+Segment 1 Occasional budget orderers n=842  orders 3.06  INR 281  promo .101  late .054
+Segment 2 Frequent promo regulars    n=620  orders 9.01  INR 421  promo .451  late .097
+PCA explained variance [0.5341 0.4046 0.0337 0.0276]; components for 95%: 3
+
+z-score |z|>3           flagged 120  tp 120  precision 1.000  recall 1.000  F1 1.000
+IQR rule                flagged 156  tp 120  precision 0.769  recall 1.000  F1 0.870
+Isolation forest 0.005  flagged  60  tp  60  precision 1.000  recall 0.500  F1 0.667
+Isolation forest 0.01   flagged 120  tp 117  precision 0.975  recall 0.975  F1 0.975
+Isolation forest 0.02   flagged 240  tp 120  precision 0.500  recall 1.000  F1 0.667
+
+Interactions 19694 ratings, 2996 users, 80 restaurants, sparsity 0.9178
+Holdout 15755 train / 3939 test; global-mean RMSE 1.1751, item-based RMSE 1.0055
+```
+
+Verified against the master prompt's Part C checklist: feature construction and
+scaling, K-Means over K=2..7, WCSS elbow, Dunn index computed from its definition,
+K selection by both criteria agreeing on K=3, named segment profiles with one
+action each, PCA explained variance and centroids, all three anomaly detectors,
+the contamination sensitivity sweep at 0.005/0.01/0.02, scoring against the 120
+injected truth ids, the 20 percent rating holdout, global-mean baseline,
+item-item cosine similarity on user-mean-centred columns, and top-5 lists.
+
+Cold-start handling: the recommender falls back to the user mean and then the
+global mean when no positive-similarity neighbour exists. The committed report
+already discloses this rather than hiding it - it states that user 3's list "is
+the fallback made visible: every candidate predicts at the same value, so the
+tie-break by smaller restaurant ID decides", and names "no cold-start handling
+beyond fallbacks" in its limitations. No correction needed.
+
+README claims cross-checked and all accurate: K=3 by WCSS elbow, isolation forest
+F1 0.975 at contamination 0.01, recommender RMSE 1.0055 against global-mean
+1.1751.

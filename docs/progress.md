@@ -18,7 +18,7 @@ resume correctly in a new session without restarting anything.
 | 1 | Python 3.12 environment and dependencies | DONE (3.12.16 via uv, no admin needed) |
 | 2 | Part A verification | DONE - reproduces bit-for-bit; 2 defects fixed |
 | 3 | Part B verification | DONE - serving contract, neural challenger, narrative defect fixed |
-| 4 | Part C verification | not started |
+| 4 | Part C verification | DONE - report reproduces byte-identical |
 | 5 | Part D completion (D1-D9) | not started (D1-D3 partially exist) |
 | 6 | Part E FastAPI | not started |
 | 7 | Docker | not started |
