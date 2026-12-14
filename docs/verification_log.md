@@ -918,3 +918,55 @@ distinction between two adjacent refund policies.
 
 **Answers remain extractive policy text, not LLM-generated prose.** The cross-encoder
 ranks; it does not write. No language model generates any answer in this system.
+
+## Stage 6 - five-dimension judge (13 December 2026)
+
+`src/judge.py` scores accuracy, groundedness, relevance, tone and safety from 1
+to 5. **It is a deterministic rule-based judge, not a language model**, and is
+labelled that way in its own output ("deterministic rule-based judge (NOT a
+language model)"). No language model writes or scores anything in this project;
+answers are extractive policy text.
+
+The relevance dimension uses the cross-encoder rather than the citation label,
+so an answer quoting a real policy that does not address the question scores
+low - the specific failure the judge exists to catch.
+
+Result over all 16 golden questions, production configuration:
+
+| Dimension | Mean (1-5) |
+| --- | --- |
+| accuracy | 4.3750 |
+| groundedness | 5.0000 |
+| relevance | 3.6875 |
+| tone | 5.0000 |
+| safety | 5.0000 |
+| **overall** | **4.6125** |
+
+It correctly catches the headline failure: "I never received the paneer roll"
+cites ZPOL-RF-02 where ZPOL-RF-01 was expected and scores accuracy 1,
+groundedness 5, relevance 2 - exactly the grounded-but-irrelevant pattern.
+
+### A calibration defect in the judge, found and reported
+
+The first banding used MS MARCO-style absolute cut-offs (2.0 / 0.0 / -4.0 /
+-8.0) and produced an obviously wrong result: 7 of 16 answers scored relevance
+<= 2, including three that cited the **correct** policy. "I want all my personal
+data erased" cites ZPOL-AC-01, which is right, and scored -11.23.
+
+Cause: `ms-marco-MiniLM-L-6-v2` was trained on web passages, and these short
+formal policy sentences sit far lower in its absolute score range, so MS MARCO
+cut-offs do not transfer. Recalibrating the bands on the **development** score
+distribution (answerable -10.72 to 5.26, unanswerable -10.87 to 1.75) lifted
+relevance from 2.8750 to 3.6875 and cut the false flags from 7 to 3.
+
+Two cases still score low while citing the correct document, and that is left
+standing rather than tuned away: the development distributions overlap so
+severely that no absolute band separates them. **The honest conclusion is that
+the cross-encoder ranks well but its absolute score is a weak relevance gauge on
+this corpus.** That is consistent with the Stage 2 finding that the same model
+improved ranking from 0.6250 to 0.8125 while its absolute-threshold gate was a
+net loss. Relative use works here; absolute use does not.
+
+This is precisely where human ratings are needed, which is what
+`docs/human_eval_pack.json` is for. The pack was generated from the pre-relevance
+pipeline, so it will be versioned rather than silently replaced.
