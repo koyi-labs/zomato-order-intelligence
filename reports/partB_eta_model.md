@@ -434,10 +434,8 @@ of at least 0.10 minutes AND a better 5-fold CV mean.
 
 **Outcome: Lasso stays.** The best challenger was
 **Lasso + mean imputation for distance_km** (validation RMSE 4.7705 minutes), an
-improvement of +0.0084 minutes over Lasso, below
-the pre-registered 0.10-minute bar (and its 5-fold CV of
-4.7803 minutes does not beat Lasso's 4.7917
-either, so it fails both conditions). No model file, log row or
+improvement of +0.0084 minutes over Lasso, which
+is below the pre-registered 0.10-minute validation bar; its 5-fold CV of 4.7803 minutes does beat Lasso's 4.7917, so it fails one of the two conditions and the rule requires both. No model file, log row or
 number in this report was changed by this attempt; the attempt is
 recorded here and in `scripts/partB_eta_improve.py` so the work is
 auditable.

@@ -132,3 +132,127 @@ implementation and by the run's `Missing cells after imputation` line.
 
 **Outstanding for Part A:** whether the four hypothesis tests chosen are the
 tests the brief requires is BLOCKED pending the assignment document.
+
+## Phase 3 - Part B verification (13 December 2026)
+
+### B1: serving contract and training-derived statistics
+
+Executed against the saved pipelines, not read from the report:
+
+```
+eta   : FunctionTransformer func=build_features, kw_args keys=['freq_counts']
+        freq_counts entries=240 | sum=9568 | train rows=9568
+        identical to train['restaurant_id'].value_counts(): True
+cancel: same, identical: True
+
+batch  : [49.69799733 57.11190312 58.94955297 35.29059143 58.5069763 ]
+single : [49.69799733 57.11190312 58.94955297 35.29059143 58.5069763 ]
+max |batch - single| = 7.11e-15
+
+unseen restaurant_id 999999 -> 49.8428 min (no exception)
+```
+
+Three things this establishes, all of which Part E depends on:
+
+1. The restaurant frequency encoding is training-derived and frozen into the
+   saved artifact as `kw_args={"freq_counts": ...}`. It has 240 entries summing
+   to 9,568, exactly `train["restaurant_id"].value_counts()`. Inference cannot
+   recompute counts from request data.
+2. Predicting one row at a time gives the same answer as predicting the batch to
+   7.11e-15, which is float-ordering noise. No feature depends on the composition
+   of the request batch, so a single-request API cannot drift from offline
+   scoring. The Part E parity requirement is 1e-9; this is four orders tighter.
+3. An unseen `restaurant_id` maps to frequency 0 and predicts normally rather
+   than raising, so the serving path degrades safely.
+
+### B2: the section 15 narrative defect, corrected with a real run
+
+The defect: `scripts/partB_eta_improve.py` emitted a hard-coded sentence in its
+losing branch claiming the challenger "does not beat Lasso's 4.7917 either, so it
+fails both conditions". The decision rule at line 442 is
+`win = (best_val <= lasso_val - WIN_MARGIN) and (best_cv < LASSO_CV_RMSE)`,
+which is False when either test fails, so the narrative could not be derived from
+`win` alone. In the actual run the CV test passed (4.7803 < 4.7917) and only the
+0.10-minute validation bar failed.
+
+Fixed by computing `cond_val` and `cond_cv` separately and composing the sentence
+from each result, including a tally that says "fails one of the two conditions
+and the rule requires both" when only one fails.
+
+The fixed script was then executed in an isolated workspace (canonical log, model,
+report and README all protected by copies). It reproduced Stage 1 exactly:
+
+```
+REFERENCE Lasso (alpha=0.01): val RMSE 4.7789 (Stage 1 reported 4.7789)
+C3 Lasso + mean imputation for distance_km: val RMSE 4.7705 | CV 4.7803 +- 0.1394
+Best challenger: Lasso + mean imputation for distance_km
+  (val 4.7705, improvement over Lasso +0.0084 min; CV 4.7803 vs Lasso CV 4.7917)
+Decision rule: win requires val improvement >= 0.10 min AND CV better -> STAY
+Outcome: STAY, Lasso kept. No model, log or test numbers changed.
+```
+
+The run also proved the script's own non-destructive claim: in the isolated
+workspace `experiments/experiment_log.csv` and `models/eta_pipeline.joblib` were
+byte-identical before and after. The corrected paragraph produced by the fixed
+script was applied to `reports/partB_eta_model.md`. The model-selection decision
+(Lasso stays) is unchanged and remains correct.
+
+One honest discrepancy: this run's tuned-XGBoost challenger scored validation RMSE
+4.9125 where the committed report records 4.9094. Both lose to Lasso by a wide
+margin so the conclusion is unaffected; the cause is XGBoost's nondeterministic
+reduction order across platforms. The committed figure is the author's genuine
+Linux run and has not been overwritten.
+
+### B4: neural challenger reproduced
+
+Executed in an isolated workspace with the Stage 2 artifacts available:
+
+```
+Preprocessed input dimension: 36 (15 numeric + 21 one-hot)
+Parameters by formula: 4673; by sum(p.numel()): 4673
+pos_weight = 7153/501 = 14.2774
+Epoch 13: train loss 0.8846, val PR-AUC 0.3070
+Early stopping at epoch 21 (no val PR-AUC improvement for 8 epochs)
+Best epoch 13: val PR-AUC 0.3070 (epochs run: 21)
+Reload check: max |logit difference| on validation = 0.000e+00 (asserted < 1e-6)
+Test comparison at threshold 0.10 (no-skill PR-AUC 0.0656):
+  MLP: PR-AUC 0.2676, precision 0.0725, recall 0.9745, cost INR 12466.56/1000
+  LR : PR-AUC 0.3387, precision 0.2176, recall 0.5987, cost INR 5280.10/1000
+```
+
+Verified: architecture 36 -> 64 -> 32 -> 1; parameter count agrees between the
+closed-form formula and `sum(p.numel())` at 4,673; `pos_weight` 14.2774 from the
+subtrain class balance; best epoch 13; early stopping at 21 epochs with patience
+8; checkpoint reload reproduces validation logits to exactly 0.0; and the final
+decision is a genuine negative result, the MLP losing on PR-AUC
+(0.2676 against 0.3387) and costing 2.4 times more (INR 12,466.56 against
+5,280.10 per 1,000), so logistic regression correctly stays in production.
+
+Reproducibility note: per-epoch training losses match the committed report to all
+four printed decimals (1.2973, 1.1452, 1.0891, 1.0535, 0.9984, 0.8846 and the
+rest), confirming deterministic seeding, batching and optimisation. Validation
+PR-AUC differs in the fourth decimal (0.3070 here, 0.3071 committed) and the saved
+checkpoints differ in their last bits. Cause: the committed run was Linux CPU, this
+run is Windows with 8 threads, and BLAS reduction order differs. The committed
+0.3071 has not been altered; it is the author's genuine run, and this verification
+confirms it to within 1e-4 with an identical conclusion.
+
+### B2: experiment log completeness, factual position
+
+```
+14 rows (13 model runs + 1 FINAL), exactly one FINAL row
+LR-01, KNN-01..03, RIDGE-01..02, LASSO-01..02, ELNET-01,
+RF-01, RF-RS-01..02, XGB-01, FINAL
+```
+
+The searches evaluated more configurations than the log records: kNN swept 15 odd
+values of k (3 to 31) and logs 3 rows (best plus both endpoints); the Ridge and
+Lasso alpha grids each had 10 values and log 2 rows (best plus second best); the
+random forest randomised search sampled 20 configurations and logs 2. The full
+sweeps are tabulated in the report, sections 6 and 7, so the evidence exists even
+where it is not a log row.
+
+Whether the brief requires every sampled configuration as a log row is BLOCKED
+pending the assignment document. If it does, the fix is additive: extend
+`log_row` coverage and re-run, which adds rows without changing any model, metric
+or the FINAL decision. No experiment result would be invented.

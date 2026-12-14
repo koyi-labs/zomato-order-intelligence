@@ -558,7 +558,7 @@ content, no cold-start handling beyond fallbacks, and popularity bias
 is unmeasured. All three analyses inherit the synthetic generator's
 simplifications.
 """
-    REPORT_PATH.write_text(report)
+    REPORT_PATH.write_text(report, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

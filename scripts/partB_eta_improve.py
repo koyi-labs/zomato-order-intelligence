@@ -497,19 +497,38 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 """
 
     if not win:
+        # Each pre-registered condition is reported from its own result.
+        # win = (validation margin met) AND (CV better); a challenger can fail
+        # one and pass the other, so neither clause may be hard-coded.
+        cond_val = best_val <= lasso_val - WIN_MARGIN
+        cond_cv = best_cv < LASSO_CV_RMSE
+        val_clause = (
+            f"meets the pre-registered {WIN_MARGIN:.2f}-minute validation bar"
+            if cond_val else
+            f"is below the pre-registered {WIN_MARGIN:.2f}-minute validation bar"
+        )
+        cv_clause = (
+            f"its 5-fold CV of {best_cv:.4f} minutes does beat Lasso's "
+            f"{LASSO_CV_RMSE:.4f}" if cond_cv else
+            f"its 5-fold CV of {best_cv:.4f} minutes does not beat Lasso's "
+            f"{LASSO_CV_RMSE:.4f}"
+        )
+        n_failed = (0 if cond_val else 1) + (0 if cond_cv else 1)
+        tally = (
+            "so it fails both conditions" if n_failed == 2 else
+            "so it fails one of the two conditions and the rule requires both"
+        )
         section += f"""**Outcome: Lasso stays.** The best challenger was
 **{best_name}** (validation RMSE {best_val:.4f} minutes), an
-improvement of {lasso_val - best_val:+.4f} minutes over Lasso, below
-the pre-registered {WIN_MARGIN:.2f}-minute bar (and its 5-fold CV of
-{best_cv:.4f} minutes does not beat Lasso's {LASSO_CV_RMSE:.4f}
-either, so it fails both conditions). No model file, log row or
+improvement of {lasso_val - best_val:+.4f} minutes over Lasso, which
+{val_clause}; {cv_clause}, {tally}. No model file, log row or
 number in this report was changed by this attempt; the attempt is
 recorded here and in `scripts/partB_eta_improve.py` so the work is
 auditable.
 """
-        report_text = REPORT_PATH.read_text()
+        report_text = REPORT_PATH.read_text(encoding="utf-8")
         report_text = report_text.rstrip() + "\n\n" + section
-        REPORT_PATH.write_text(report_text)
+        REPORT_PATH.write_text(report_text, encoding="utf-8", newline="\n")
         print("Outcome: STAY, Lasso kept. Section 15 appended to "
               f"{REPORT_PATH}. No model, log or test numbers changed.")
         return
@@ -592,7 +611,7 @@ auditable.
             f"report anchor not unique/found for {what}: {old!r}"
         return text.replace(old, new)
 
-    report_text = REPORT_PATH.read_text()
+    report_text = REPORT_PATH.read_text(encoding="utf-8")
     old_final_row = ("| FINAL | lasso | 4.7917 | 0.1481 | 4.7789 | 4.9176 | "
                      "3.5317 | 0.8888 |")
     new_final_row = (f"| FINAL | {model_key} | {win_cv_mean:.4f} | "
@@ -655,11 +674,11 @@ experiment log, the saved model and the numbers in §10-§13 of this
 report were updated to the new model.
 """
     report_text = report_text.rstrip() + "\n\n" + section
-    REPORT_PATH.write_text(report_text)
+    REPORT_PATH.write_text(report_text, encoding="utf-8", newline="\n")
     print(f"Report updated: {REPORT_PATH}")
 
     # ---- Update the README expected-output lines ----
-    readme_text = README_PATH.read_text()
+    readme_text = README_PATH.read_text(encoding="utf-8")
     readme_text = replace_once(
         readme_text,
         "(`FINAL lasso: test RMSE\n  4.9176 | MAE 3.5317 | R2 0.8888`)",
@@ -680,7 +699,7 @@ report were updated to the new model.
         f"final model {best_name}, test RMSE {final_test_rmse:.2f} min,\n"
         f"  {improvement:.1f}% below baseline",
         "README status line")
-    README_PATH.write_text(readme_text)
+    README_PATH.write_text(readme_text, encoding="utf-8", newline="\n")
     print(f"README updated: {README_PATH}")
     print(f"Outcome: WIN, {best_name} replaces Lasso.")
 

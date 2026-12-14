@@ -301,7 +301,7 @@ def main():
     assert max_logit_diff < 1e-6
 
     # Final comparison on the test set at the Stage 2 threshold.
-    threshold = json.loads(THRESHOLD_PATH.read_text())["threshold"]
+    threshold = json.loads(THRESHOLD_PATH.read_text(encoding="utf-8"))["threshold"]
     mlp_test_logits = evaluate_logits(fresh_model, X_test_t)
     mlp_test_proba = 1.0 / (1.0 + np.exp(-mlp_test_logits))
     mlp_pr_auc = float(average_precision_score(y_test, mlp_test_proba))
@@ -488,7 +488,7 @@ for a network to exploit. Probabilities from a pos_weight-trained
 network are not calibrated; using them for anything beyond ranking and
 the fixed-threshold comparison would need recalibration first.
 """
-    REPORT_PATH.write_text(report)
+    REPORT_PATH.write_text(report, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

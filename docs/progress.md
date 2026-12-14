@@ -17,7 +17,7 @@ resume correctly in a new session without restarting anything.
 | 0 | Repository recovery and protection | DONE |
 | 1 | Python 3.12 environment and dependencies | DONE (3.12.16 via uv, no admin needed) |
 | 2 | Part A verification | DONE - reproduces bit-for-bit; 2 defects fixed |
-| 3 | Part B verification | not started |
+| 3 | Part B verification | DONE - serving contract, neural challenger, narrative defect fixed |
 | 4 | Part C verification | not started |
 | 5 | Part D completion (D1-D9) | not started (D1-D3 partially exist) |
 | 6 | Part E FastAPI | not started |
@@ -91,3 +91,36 @@ including the report. Two genuine Windows portability defects were found by
 running the code and corrected (UnicodeEncodeError on report write; CRLF in
 `to_csv` output changing the `data_version` hash). Neither changes any computed
 value. Full evidence in `docs/verification_log.md`.
+
+## Phase 3 record (complete)
+
+Part B verified by execution, not inspection. Serving contract confirmed sound
+(training-derived frequency counts frozen in the artifact; single-row equals
+batch to 7.11e-15; unseen ids degrade safely). The section 15 narrative defect
+was corrected and the corrected text regenerated from a real isolated run, which
+also proved the improvement script does not touch the log or model on a STAY
+outcome. Neural challenger reproduced (best epoch 13, reload check exactly 0.0,
+MLP genuinely loses at 2.4x the cost). Full evidence in
+`docs/verification_log.md`.
+
+**Known non-blocking variances, recorded not hidden:** tuned XGBoost challenger
+val RMSE 4.9125 here against 4.9094 committed; neural validation PR-AUC 0.3070
+here against 0.3071 committed. Both are cross-platform float reduction-order
+effects and neither changes any conclusion. Committed figures were not
+overwritten.
+
+## Open blockers (updated)
+
+1. **Assignment brief** still not provided. Items now explicitly BLOCKED:
+   whether the four Part A hypothesis tests are the required ones; whether every
+   sampled hyperparameter configuration must be an experiment-log row; exact
+   Part D refusal string; exact Part E endpoint contracts; whether the few-shot
+   prompt must carry exactly 6 examples (current code has 12).
+2. **GitHub push authentication.** The stored credential authenticates GitHub
+   account `sree201`, which has no write access to `koyi-labs/zomato-order-intelligence`:
+   `remote: Permission to koyi-labs/zomato-order-intelligence.git denied to sree201`
+   (HTTP 403 on a dry-run push). Local commits are unaffected; pushing needs the
+   user to either grant `sree201` write access or authenticate the account that
+   has it. No credentials were printed or requested.
+3. **Commit-day requirement** unchanged: 3 distinct days so far, 14-20 December
+   remain, so work must be committed across at least 5 of the 7 remaining days.
