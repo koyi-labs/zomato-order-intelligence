@@ -1860,3 +1860,114 @@ A support line records only the decision and the retrieval confidence:
 
 `tests/api_checks.py` was re-run after wiring monitoring into the endpoints and
 still exits 0 with all 29 checks passing.
+
+## Part E task 5: drift detection, KS and PSI (14 December 2026)
+
+`mlops/drift.py` computes the two-sample Kolmogorov-Smirnov test and PSI for the
+six required numeric inputs plus categorical PSI for weather, using
+`data/train.csv` as the reference.
+
+PSI follows the specified method exactly: 10 bins at the reference quantiles,
+1e-4 added to empty bins, duplicate edges dropped for low-cardinality features
+with the surviving bin count reported per feature. Weather PSI is computed over
+clear, rain, heavy_rain and missing, with missing treated as its own category
+rather than dropped.
+
+### Full run
+
+```
+reference: data/train.csv (9568 rows)
+actual   : data/test.csv (2392 rows)
+PSI: 10 bins at reference quantiles, 0.0001 added to empty bins, duplicate edges dropped
+
+Distinct values in the reference, which decides how many bins survive:
+  items              21 distinct
+  order_value_inr    1841 distinct
+  distance_km        1185 distinct
+  prep_time_min      334 distinct
+  rider_load         10 distinct
+  promo_used         2 distinct
+
+### (a) data/test.csv against data/train.csv
+| feature | KS statistic | KS p-value | PSI | bins | band | note |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| items | 0.0080 | 9.996e-01 | 0.0007 | 6 | no drift |  |
+| order_value_inr | 0.0133 | 8.861e-01 | 0.0017 | 10 | no drift |  |
+| distance_km | 0.0142 | 8.471e-01 | 0.0031 | 10 | no drift |  |
+| prep_time_min | 0.0144 | 8.324e-01 | 0.0030 | 10 | no drift |  |
+| rider_load | 0.0048 | 1.000e+00 | 0.0009 | 5 | no drift |  |
+| promo_used | 0.0080 | 9.996e-01 | 0.0000 | 1 | no drift |  |
+| weather (categorical) | - | - | 0.0007 | 4 | no drift | PSI over clear/rain/heavy_rain/missing |
+
+  weather counts, reference: clear 6566, rain 2053, heavy_rain 756, missing 193
+  weather counts, actual   : clear 1670, rain 492, heavy_rain 184, missing 46
+
+Shifted set construction: distance_km + 4; heavy_rain 184/2392 -> target 598 (25%), 414 rows relabelled, final 598/2392
+
+### (b) shifted test set against data/train.csv
+| feature | KS statistic | KS p-value | PSI | bins | band | note |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| items | 0.0080 | 9.996e-01 | 0.0007 | 6 | no drift |  |
+| order_value_inr | 0.0133 | 8.861e-01 | 0.0017 | 10 | no drift |  |
+| distance_km | 0.6178 | 3.409e-321 | 4.8945 | 10 | significant drift |  |
+| prep_time_min | 0.0144 | 8.324e-01 | 0.0030 | 10 | no drift |  |
+| rider_load | 0.0048 | 1.000e+00 | 0.0009 | 5 | no drift |  |
+| promo_used | 0.0080 | 9.996e-01 | 0.0000 | 1 | no drift |  |
+| weather (categorical) | - | - | 0.2326 | 4 | significant drift | PSI over clear/rain/heavy_rain/missing |
+
+  weather counts, reference: clear 6566, rain 2053, heavy_rain 756, missing 193
+  weather counts, actual   : clear 1353, rain 400, heavy_rain 598, missing 41
+
+### Expected behaviour check
+  distance_km PSI: normal 0.0031 (no drift) -> shifted 4.8945 (significant drift)
+  shifted distance_km above 0.2: True
+  weather PSI: normal 0.0007 -> shifted 0.2326
+  features flagged as significant drift on the normal test set: none
+
+### Retraining rule
+  Retrain when any model input shows significant drift (PSI above 0.2) in two consecutive daily checks, or when a single input exceeds 0.2 at the same time as the ETA or cancellation gate falls below its release threshold on fresh labelled data.
+  A single day above 0.2 raises a monitor alert and a data-quality investigation rather than an automatic retrain, because a one-day spike is far more often an upstream pipeline fault than a genuine change in customer behaviour, and retraining on a corrupted day would bake the fault into the model.
+
+```
+
+### The run reproduces the brief's stated reference figures exactly
+
+This is worth recording because it independently validates the implementation
+against numbers written before any of this code existed:
+
+| Brief's statement | This run |
+| --- | --- |
+| 193 of 9,568 reference training rows have missing weather | 193 |
+| 46 of 2,392 reference test rows have missing weather | 46 |
+| heavy_rain is about 8 percent of the test set, 184 of 2,392 rows | 184 of 2,392 |
+| 414 rows relabelled to reach 598 at 25 percent | 414 relabelled, final 598 |
+| promo_used collapses to a single bin, PSI 0 by definition | 1 bin, PSI 0.0000 |
+
+### Expected behaviour, confirmed by calculation
+
+* **Normal test set:** no feature is flagged as significant drift. The largest
+  PSI is distance_km at 0.0031 and every KS p-value is above 0.83, which is what
+  a random stratified split of one population should look like.
+* **Shifted test set:** distance_km PSI **4.8945** with a KS statistic of 0.6178
+  (p ~ 3.4e-321), far above the 0.2 band, as the brief expects. Weather PSI rises
+  to **0.2326**, also significant, driven by heavy_rain going from 756/9,568 in
+  the reference to 598/2,392 in the shifted set.
+* Features untouched by the shift stay flat, which confirms the PSI calculation
+  is responding to the injected change rather than to binning noise.
+
+The distance_km PSI of 4.89 is very large because a +4 km shift moves most of the
+mass past the reference's top quantile edge, so several reference bins end up
+nearly empty and the 1e-4 floor dominates those terms. That is the intended
+behaviour of PSI on a hard shift, not an artefact, but it is worth saying that
+PSI magnitude above about 1 should be read as "this feature has moved
+wholesale", not as a calibrated distance.
+
+### Retraining rule
+
+Retrain when any model input shows significant drift (PSI above 0.2) in two
+consecutive daily checks, or when a single input exceeds 0.2 at the same time as
+the ETA or cancellation gate falls below its release threshold on fresh labelled
+data. A single day above 0.2 raises a monitor alert and a data-quality
+investigation rather than an automatic retrain, because a one-day spike is far
+more often an upstream pipeline fault than a genuine change in customer
+behaviour, and retraining on a corrupted day would bake the fault into the model.
