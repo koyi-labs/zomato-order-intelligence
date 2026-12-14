@@ -46,7 +46,7 @@ preload()
 from guardrails.input_guard import SELF_HARM_RESPONSE, detect  # noqa: E402
 from guardrails.output_guard import REFUSAL, guard_output      # noqa: E402
 from src.relevance import (                                    # noqa: E402
-    ANSWERABILITY_THRESHOLD, find_doc_id, rerank,
+    ANSWERABILITY_THRESHOLD, find_doc_id, rerank, score_pairs,
 )
 from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 
@@ -67,7 +67,12 @@ OOS_THRESHOLD = 0.30
 # easy to set this threshold well, which is reported rather than fixed by
 # retuning on the golden set.
 GATE_DISABLED = -1e9
-DEFAULT_METHOD = "reranked"
+
+# Whether the pipeline re-scores its candidate pool with the cross-encoder
+# before choosing the document to cite. Measured both ways on the golden set;
+# see docs/verification_log.md for the comparison that set this value.
+USE_CROSS_ENCODER = True
+DEFAULT_METHOD = "hybrid"
 DEFAULT_K = 3
 # Candidate pool handed to the cross-encoder before the top-k is chosen.
 CANDIDATE_POOL = 10
@@ -118,7 +123,8 @@ def validate_question(question):
 
 def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                     oos_threshold=OOS_THRESHOLD, docs=None,
-                    relevance_threshold=GATE_DISABLED):
+                    relevance_threshold=GATE_DISABLED,
+                    use_cross_encoder=USE_CROSS_ENCODER):
     """Run the full pipeline. Never raises on bad input; refuses instead."""
     guardrails = {
         "input_guard": None,
@@ -185,9 +191,20 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         # Relevance verification: a bi-encoder scores topical similarity, a
         # cross-encoder scores whether the document actually answers the
         # question. Grounding alone cannot tell these apart.
-        ordered, scores = rerank(question, candidates)
-        relevance_score = scores[0]
-        guardrails["relevance"] = f"cross-encoder best score {relevance_score:.4f}"
+        if use_cross_encoder:
+            ordered, scores = rerank(question, candidates)
+            relevance_score = scores[0]
+            guardrails["relevance"] = (
+                f"cross-encoder best score {relevance_score:.4f}"
+            )
+        else:
+            # Trust the retriever's own ordering; the relevance score is still
+            # computed for reporting but does not reorder anything.
+            ordered = candidates
+            relevance_score = score_pairs(question, candidates[:1])[0]
+            guardrails["relevance"] = (
+                f"retriever order kept, relevance {relevance_score:.4f}"
+            )
         if relevance_score < relevance_threshold:
             guardrails["relevance"] = (
                 f"not answerable: cross-encoder best score "

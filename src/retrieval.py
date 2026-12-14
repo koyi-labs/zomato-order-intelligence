@@ -107,19 +107,19 @@ def dense_ranking(question, doc_ids, category=None):
 
 
 def bm25_ranking(question, docs_tokens):
-    """BM25 ranking restricted to documents with a positive score.
+    """BM25 ranking containing ONLY documents with a positive score.
 
-    The brief requires returning only positive-scoring documents: a zero score
-    means no query term occurs in the document, so its position would be
-    arbitrary. Zero-scoring documents are appended after the positive ones in
-    stable order so that callers still receive a full permutation, and the
-    evaluation treats anything outside the top 10 as a miss.
+    The brief requires returning only positive-scoring documents, and this is
+    not cosmetic. A zero score means no query token occurs in the document at
+    all, so any position assigned to it is arbitrary. On this corpus 14 of the
+    16 golden questions have fewer than 10 positive-scoring documents and 3 have
+    none, so padding the list to a full permutation would credit BM25 with
+    retrieving documents it never matched. The returned list may therefore be
+    short or empty, and a document absent from it is a genuine miss.
     """
     scores = bm25_scores(docs_tokens, tokens(question))
     ordered = list(rank_from_scores(scores))
-    positive = [i for i in ordered if scores[i] > 0]
-    zero = [i for i in ordered if scores[i] <= 0]
-    return positive + zero
+    return [i for i in ordered if scores[i] > 0]
 
 
 def hybrid_ranking(dense_rank, bm25_rank):

@@ -1338,3 +1338,90 @@ input guard                          TP 8 FP 0 TN 10 FN 2 (baseline preserved)
 harmful content                      6/6
 canonical data hashes                unchanged
 ```
+
+## Retrieval correctness audit (14 December 2026)
+
+Two specific concerns were raised: whether the hybrid ranking's appended tail can
+inject artificial candidates into the top 10 or conceal misses, and whether
+dense retrieval's MRR advantage was being misreported. Both were tested.
+
+### The appended tail is safe (measured, not argued)
+
+```
+smallest fused-set size across all 16 questions: 11
+tail therefore starts at position 12, so it CANNOT enter the top 10
+```
+
+Reciprocal rank fusion over the top 10 of two rankings always yields at least 10
+unique documents, so the tail that completes the permutation always begins at
+position 11 or later. It can neither enter the official top-10 pool nor hide a
+miss.
+
+### A genuine defect: BM25 was being padded with zero-scoring documents
+
+`bm25_ranking` returned positive-scoring documents followed by the rest, to give
+callers a full permutation. On this corpus that silently inflated BM25:
+
+```
+positive-score counts per question: [1, 5, 6, 4, 6, 7, 7, 0, 1, 0, 0, 6, 18, 1, 2, 14]
+questions with fewer than 10 positive-scoring documents: 14 of 16
+questions whose bm25 top-10 included zero-scoring documents: 14 of 16
+```
+
+Three questions have **no** positive-scoring document at all. A zero score means
+no query token occurs in the document, so any rank assigned to it is arbitrary,
+and crediting BM25 with "retrieving" it is wrong. The ranking now contains only
+positive-scoring documents and may be short or empty; absence from it is a
+genuine miss.
+
+### Corrected four-retriever table
+
+| Retriever | Hit Rate@3 | MRR | previously reported |
+| --- | ---: | ---: | --- |
+| (a) dense | 0.8125 | 0.8104 | unchanged |
+| (b) bm25 | **0.6875** | **0.6458** | was 0.7500 / 0.6981 - inflated by padding |
+| (c) hybrid RRF k=60 | **0.9375** | **0.8411** | was 0.7500 / 0.7031 |
+| (d) reranked (cross-encoder) | 0.8125 | 0.8064 | unchanged |
+
+BM25 is **worse** than previously reported, which is the honest figure. Hybrid is
+substantially **better**: removing the padding stopped arbitrary zero-score ranks
+from polluting the fusion, so RRF now combines two meaningful rankings instead of
+one meaningful and one partly random.
+
+**On the dense-versus-hybrid claim.** The earlier report said dense had the best
+MRR. After this correction that is no longer true: hybrid leads on both metrics
+(0.9375 against 0.8125 and 0.8411 against 0.8104). The previous statement was a
+consequence of the padding defect, and it is withdrawn rather than restated.
+
+**The cross-encoder is not a free win.** Row (d) scores *below* plain hybrid
+(0.8125 against 0.9375 Hit Rate@3). It demotes the expected document on two
+questions: the paneer-roll question (hybrid rank 2, reranked 6) and the
+identifier lookup "What does ZPOL-GC-04 say?" (hybrid 2, reranked 9), where a
+model trained on web passages cannot see that a policy id is the query. It is
+reported as the brief's row (d), not promoted for being more sophisticated.
+
+### End-to-end effect, measured both ways
+
+The pipeline can re-score its candidate pool with the cross-encoder or keep the
+retriever's order. Overall correct citation over the 16 golden questions:
+
+| Retrieval method | cross-encoder ON | cross-encoder OFF |
+| --- | ---: | ---: |
+| dense | 13/16 = 0.8125 | 13/16 = 0.8125 |
+| bm25 | 10/16 = 0.6250 | 10/16 = 0.6250 |
+| hybrid | 13/16 = 0.8125 | 13/16 = 0.8125 |
+| reranked | 13/16 = 0.8125 | 13/16 = 0.8125 |
+
+The cross-encoder makes **no difference to the answer** on this corpus. Production
+therefore uses `hybrid`, which has the best retrieval metrics and the same
+end-to-end accuracy. The cross-encoder is retained because it supplies the
+relevance score used by the optional answerability gate and by the judge, and
+because row (d) is a required comparison.
+
+### Where the remaining error lives
+
+Hybrid puts the expected policy in the top 3 for 15 of 16 questions (Hit
+Rate@3 0.9375) but the answer cites correctly on 13. The gap is **rank-1
+selection**, not retrieval: for three questions the right policy is retrieved but
+a neighbouring one ranks first. That is the honest target for further work, and
+it is not addressable by tuning on these 16 questions.

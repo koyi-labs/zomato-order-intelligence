@@ -54,10 +54,16 @@ def main():
         rankings = all_rankings(question, docs)
         row = {"question": question, "expected": expected}
         for m in METHODS:
-            pos = rankings[m].index(expected_idx) + 1
-            # Absent from the top 10 is a miss, whatever its nominal position.
-            row[m] = pos if pos <= TOP_N else None
-            row[m + "_top3"] = [doc_ids[i] for i in rankings[m][:3]]
+            ranking = rankings[m]
+            if expected_idx in ranking:
+                pos = ranking.index(expected_idx) + 1
+                # Absent from the top 10 is a miss, whatever the position.
+                row[m] = pos if pos <= TOP_N else None
+            else:
+                # BM25 returns only positive-scoring documents, so a document it
+                # never matched is simply not in the ranking at all.
+                row[m] = None
+            row[m + "_top3"] = [doc_ids[i] for i in ranking[:3]]
         rows.append(row)
 
     print("Rank of the expected document (miss = absent from the top 10)")
