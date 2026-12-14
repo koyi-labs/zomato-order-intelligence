@@ -1,0 +1,53 @@
+{
+ "_note": "Development set for tuning the relevance/answerability stage. Written independently of data/golden_set.json and never used to report final metrics. in_domain questions are answerable from the 18 help-centre policies; unanswerable questions are near-domain food-delivery questions the corpus does not cover.",
+ "in_domain": [
+  {
+   "question": "My refund has not arrived after a week, what is the timeline?",
+   "expected_doc_id": "ZPOL-RF-02"
+  },
+  {
+   "question": "The rider left my food outside without telling me",
+   "expected_doc_id": "ZPOL-SF-01"
+  },
+  {
+   "question": "Money left my account but I see no order",
+   "expected_doc_id": "ZPOL-PY-01"
+  },
+  {
+   "question": "Can I use two discount vouchers together?",
+   "expected_doc_id": "ZPOL-PR-01"
+  },
+  {
+   "question": "How do I delete my account permanently?",
+   "expected_doc_id": "ZPOL-AC-01"
+  },
+  {
+   "question": "My gift card expired, can I still use the balance?",
+   "expected_doc_id": "ZPOL-GC-04"
+  },
+  {
+   "question": "How do restaurants challenge a cancelled order?",
+   "expected_doc_id": "ZPOL-RP-07"
+  },
+  {
+   "question": "Why did the rider phone me for a late night order?",
+   "expected_doc_id": "ZPOL-SF-02"
+  },
+  {
+   "question": "Is there a free delivery benefit for members?",
+   "expected_doc_id": "ZPOL-PR-02"
+  },
+  {
+   "question": "The order took far longer than the promised time",
+   "expected_doc_id": "ZPOL-DL-01"
+  }
+ ],
+ "unanswerable": [
+  "Which cuisines are most popular in Mumbai this month?",
+  "Can I change my delivery address after the rider has collected the order?",
+  "What is the commission rate charged to restaurants?",
+  "How do I leave a review for the delivery partner?",
+  "Is there a vegetarian-only filter in the app?",
+  "What are your customer support working hours?"
+ ]
+}

@@ -4,12 +4,20 @@ Run from the repository root (index must exist):
     PYTHONPATH=. python scripts/partD_rag_eval.py
 
 Runs all 16 golden questions through src/support_pipeline.answer_question and
-reports citation accuracy, groundedness, refusal behaviour and guardrail
-decisions for each retrieval method, so the production choice is made on
-measured end-to-end behaviour rather than on retrieval metrics alone.
+reports three metrics that must not be conflated:
 
-Baseline for comparison, from the original TF-IDF implementation
-(scripts/partD_rag.py): 15 answered, 1 refused, 10 of 15 correct citations.
+  * answer coverage               - answered / 16
+  * precision among answered      - correct citations / answered
+  * OVERALL correct citation rate - correct citations / 16
+
+A system can raise precision simply by refusing more often, so only the overall
+rate is comparable across configurations with different coverage.
+
+Both relevance-gate configurations are evaluated, because the gate trades
+coverage for precision and the trade has to be shown, not asserted.
+
+Baseline, original TF-IDF pipeline on the same 16 questions: 15 answered,
+1 refused, 10 correct. Coverage 0.9375, precision 0.6667, overall 0.6250.
 """
 
 import json
@@ -23,69 +31,87 @@ from src.retrieval import load_corpus
 
 ROOT = Path(__file__).resolve().parent.parent
 METHODS = ["dense", "bm25", "hybrid", "reranked"]
+# -1e9 disables the gate: every candidate clears it.
+GATE_OFF = -1e9
+
+
+def evaluate(golden, docs, method, threshold):
+    answered = refused = correct = grounded = in_sources = 0
+    wrong, refusals = [], []
+    for item in golden:
+        r = answer_question(item["question"], method=method, docs=docs,
+                            relevance_threshold=threshold)
+        expected = item["expected_doc_id"]
+        if r.refused:
+            refused += 1
+            refusals.append((item["question"], r.refusal_reason))
+            continue
+        answered += 1
+        cited = r.answer[r.answer.rfind("[") + 1:r.answer.rfind("]")]
+        source_ids = [s["doc_id"] for s in r.sources]
+        if cited == expected:
+            correct += 1
+        else:
+            wrong.append((item["question"], expected, cited))
+        if expected in source_ids:
+            in_sources += 1
+        body = r.answer[: r.answer.rfind("[")].strip()
+        by_id = {s["doc_id"]: s["text"] for s in r.sources}
+        if cited in by_id and body == by_id[cited]:
+            grounded += 1
+    total = len(golden)
+    return {
+        "answered": answered, "refused": refused, "correct": correct,
+        "grounded": grounded, "in_sources": in_sources,
+        "coverage": answered / total,
+        "precision": correct / max(answered, 1),
+        "overall": correct / total,
+        "wrong": wrong, "refusals": refusals,
+    }
 
 
 def main():
     docs = load_corpus()
     golden = json.loads((ROOT / "data" / "golden_set.json").read_text(encoding="utf-8"))
-    print(f"golden questions: {len(golden)}")
-    print("baseline (original TF-IDF pipeline): 15 answered, 1 refused, "
-          "10 of 15 correct citations\n")
+    total = len(golden)
+    print(f"golden questions: {total}\n")
 
-    summary = {}
-    for method in METHODS:
-        answered = refused = correct = grounded = 0
-        in_top3 = 0
-        rows = []
-        for item in golden:
-            r = answer_question(item["question"], method=method, docs=docs)
-            expected = item["expected_doc_id"]
-            if r.refused:
-                refused += 1
-                rows.append((item["question"], "REFUSED", r.refusal_reason))
-                continue
-            answered += 1
-            cited = r.answer[r.answer.rfind("[") + 1:r.answer.rfind("]")]
-            source_ids = [s["doc_id"] for s in r.sources]
-            if cited == expected:
-                correct += 1
-            if expected in source_ids:
-                in_top3 += 1
-            # Grounded = the answer body is verbatim text of the cited source.
-            body = r.answer[: r.answer.rfind("[")].strip()
-            by_id = {s["doc_id"]: s["text"] for s in r.sources}
-            if cited in by_id and body == by_id[cited]:
-                grounded += 1
-            rows.append((item["question"], cited, expected))
+    from src.relevance import ANSWERABILITY_THRESHOLD
+    configs = [("relevance gate OFF", GATE_OFF),
+               (f"relevance gate ON (threshold {ANSWERABILITY_THRESHOLD})",
+                ANSWERABILITY_THRESHOLD)]
 
-        summary[method] = {
-            "answered": answered, "refused": refused,
-            "correct_citation": correct, "expected_in_sources": in_top3,
-            "grounded": grounded,
-        }
-        print(f"{method}")
-        print(f"  answered {answered} | refused {refused}")
-        print(f"  correct citation (top-1) {correct} of {answered} answered "
-              f"= {correct / max(answered, 1):.4f}")
-        print(f"  expected doc present in returned sources {in_top3} of {answered}")
-        print(f"  answers grounded verbatim in the cited source {grounded} "
-              f"of {answered}")
-        wrong = [(q, c, e) for q, c, e in rows if c not in ("REFUSED",) and c != e]
-        if wrong:
-            print(f"  wrong top-1 citation on {len(wrong)}:")
-            for q, c, e in wrong:
-                print(f"    expected {e}, cited {c}: {q[:56]}")
+    results = {}
+    for label, thr in configs:
+        print(f"=== {label} ===")
+        print(f"  {'method':<10} {'answd':>6} {'refus':>6} {'corr':>5} "
+              f"{'coverage':>9} {'prec|ans':>9} {'OVERALL':>8}")
+        for m in METHODS:
+            r = evaluate(golden, docs, m, thr)
+            results[(label, m)] = r
+            print(f"  {m:<10} {r['answered']:>6} {r['refused']:>6} "
+                  f"{r['correct']:>5} {r['coverage']:>9.4f} "
+                  f"{r['precision']:>9.4f} {r['overall']:>8.4f}")
         print()
 
-    print("Comparison (citation accuracy on answered questions)")
-    print(f"  {'method':<10} {'answered':>9} {'refused':>8} {'correct':>8} {'rate':>7}")
-    for m, s in summary.items():
-        print(f"  {m:<10} {s['answered']:>9} {s['refused']:>8} "
-              f"{s['correct_citation']:>8} "
-              f"{s['correct_citation'] / max(s['answered'], 1):>7.4f}")
-    print("\n  baseline TF-IDF pipeline: 15 answered, 1 refused, 10 correct "
-          "= 0.6667")
-    return summary
+    print("=== baseline (original TF-IDF pipeline, same 16 questions) ===")
+    print("  answered 15, refused 1, correct 10")
+    print("  coverage 0.9375 | precision among answered 0.6667 | OVERALL 0.6250\n")
+
+    gate_label = configs[1][0]
+    print(f"=== detail: dense, {gate_label} ===")
+    r = results[(gate_label, "dense")]
+    print(f"  grounded verbatim {r['grounded']}/{r['answered']} | "
+          f"expected doc in sources {r['in_sources']}/{r['answered']}")
+    if r["wrong"]:
+        print("  wrong citation:")
+        for q, e, c in r["wrong"]:
+            print(f"    expected {e}, cited {c}: {q[:52]}")
+    if r["refusals"]:
+        print("  refused:")
+        for q, reason in r["refusals"]:
+            print(f"    {q[:50]} -> {reason[:58]}")
+    return results
 
 
 if __name__ == "__main__":

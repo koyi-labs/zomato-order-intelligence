@@ -828,3 +828,93 @@ customers rarely quote policy ids, so the trade favours dense.
 **BLOCKED:** whether the assignment mandates a cross-encoder reranker rather than
 the deterministic token-overlap fallback, and whether it mandates a specific
 production retrieval strategy.
+
+## Stage 2 (round 2) - relevance verification, and a corrected metric (13 December 2026)
+
+### The metric was being reported unfairly in the system's favour
+
+The earlier report compared "10 of 15 answered" against "12 of 16" without
+normalising coverage. Corrected, on the same 16 questions:
+
+| Configuration | Coverage | Precision among answered | OVERALL correct citation |
+| --- | --- | --- | --- |
+| baseline, original TF-IDF | 15/16 = 0.9375 | 10/15 = 0.6667 | **10/16 = 0.6250** |
+| dense, no relevance stage | 16/16 = 1.0000 | 12/16 = 0.7500 | **12/16 = 0.7500** |
+
+Precision among answered can be raised simply by refusing more, so only the
+overall rate is comparable across configurations.
+
+### Grounding is not relevance
+
+The 16-of-16 "grounded verbatim" figure established only that answers were
+copied from retrieved documents. "I never received the paneer roll I paid for"
+returned the restaurant partner payout policy, correctly cited and completely
+irrelevant. Three mechanisms were added in `src/relevance.py`:
+
+1. **Explicit document-id lookup** - a regex on the question, so a question
+   quoting a policy id is resolved as a lookup. This is a rule about the form of
+   the question, not a hardcoded answer for any question.
+2. **Cross-encoder relevance scoring** - `cross-encoder/ms-marco-MiniLM-L-6-v2`
+   (free, ~90 MB, CPU) reads question and document together and scores whether
+   the document answers the question, which a bi-encoder cannot do.
+3. **An answerability gate** - withhold an answer when the best cross-encoder
+   score is too low.
+
+The threshold was tuned on a new `data/dev_questions.json` (10 answerable, 6
+unanswerable), written independently and never used for reporting. Pre-registered
+rule: withhold as many unanswerable questions as possible subject to answering at
+least 90% of answerable ones. Selected **-6.0** (dev: answered 9/10, withheld 4/6).
+
+### Held-out golden-set result, both configurations
+
+```
+=== relevance gate OFF ===
+  method      answd  refus  corr  coverage  prec|ans  OVERALL
+  dense          16      0    12    1.0000    0.7500   0.7500
+  bm25           16      0    10    1.0000    0.6250   0.6250
+  hybrid         16      0    13    1.0000    0.8125   0.8125
+  reranked       16      0    13    1.0000    0.8125   0.8125
+
+=== relevance gate ON (threshold -6.0) ===
+  dense          10      6     9    0.6250    0.9000   0.5625
+  bm25           11      5    10    0.6875    0.9091   0.6250
+  hybrid         11      5    10    0.6875    0.9091   0.6250
+  reranked       11      5    10    0.6875    0.9091   0.6250
+```
+
+Two honest conclusions, one of them against the change I made:
+
+**The cross-encoder reranking is a clear win.** Overall correct citation rises
+from the 0.6250 baseline to **0.8125** with hybrid candidates. That is the
+largest single improvement in the Part D pipeline.
+
+**The answerability gate is a net loss on this corpus and is disabled by
+default.** It does what it was built to do - precision among answered rises to
+0.9091 and the paneer-roll answer is withheld instead of returned - but it
+refuses 5 of 16 answerable questions, so the overall rate falls to 0.6250, back
+to baseline. The refused questions (peanut allergy, data erasure, spoiled food,
+late delivery) are all answerable from the corpus; the cross-encoder scores them
+low because the policies are written from the operations side. The honest reading
+is that a 16-question development set was too small and too easy to set this
+threshold well. **The threshold was not retuned on the golden set**, because that
+would make the golden figures meaningless; it is kept at its dev-tuned value and
+exposed as `relevance_threshold` so the trade can be re-made with better data.
+
+### Production retrieval choice, reversed on evidence
+
+Earlier, without relevance verification, dense was best end to end (0.7500) and
+hybrid worst (0.5625), because fusion has no quality weighting and damaged rank 1.
+With the cross-encoder, the stage that decides the top document changes: fusion
+only has to get the right policy into the candidate pool, and the cross-encoder
+picks within it. Hybrid therefore rises from 0.5625 to **0.8125** while dense
+stays at 0.7500. Production is now **hybrid candidates reranked by the
+cross-encoder** - a reversal caused by the architecture changing, not by
+preferring the more elaborate method.
+
+Remaining failure under the best configuration: 3 of 16, including the
+ZPOL-RF-02 against ZPOL-RF-03 distinction (cancelled before the restaurant
+accepts, against cancelled after preparation starts), which is a genuinely fine
+distinction between two adjacent refund policies.
+
+**Answers remain extractive policy text, not LLM-generated prose.** The cross-encoder
+ranks; it does not write. No language model generates any answer in this system.

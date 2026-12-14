@@ -24,13 +24,16 @@ answer except the citation comes verbatim from a retrieved document. It also
 cannot paraphrase or combine policies, which a real model would, and that
 limitation is reported rather than hidden.
 
-**Retrieval defaults to dense.** On the 16-question golden set, dense scores
-MRR 0.8105 against hybrid's 0.7104 and reranked's 0.7500 at the same Hit Rate@3
-of 0.8125. Because this pipeline cites the top-ranked document, MRR is the
-metric that matters, so dense is chosen on the evidence rather than hybrid being
-chosen for being more elaborate. The trade-off is recorded in
-`docs/decisions.md`: dense is weak on questions that quote a policy id, where
-BM25 is strong, so `method="hybrid"` remains available per call.
+**Retrieval defaults to hybrid candidates reranked by a cross-encoder.** This
+reverses an earlier conclusion and the reversal is deliberate. Before relevance
+verification existed, dense alone gave the best end-to-end citation accuracy
+(0.7500) and hybrid the worst (0.5625), because reciprocal rank fusion has no
+quality weighting and dragged the stronger ranker down at rank 1. Adding the
+cross-encoder changes which stage decides the top document: fusion now only has
+to put the right policy somewhere in the candidate pool, and the cross-encoder
+picks within it. Measured on the golden set, that lifts hybrid from 0.5625 to
+0.8125 overall while dense stays at 0.7500, so hybrid is now the better choice -
+on evidence, after the architecture changed, not because it is more elaborate.
 """
 
 from dataclasses import dataclass, field
@@ -42,13 +45,29 @@ preload()
 
 from guardrails.input_guard import detect                      # noqa: E402
 from guardrails.output_guard import REFUSAL, guard_output      # noqa: E402
+from src.relevance import (                                    # noqa: E402
+    ANSWERABILITY_THRESHOLD, find_doc_id, rerank,
+)
 from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 
 # Chosen by the sweep in scripts/partD_oos.py: the highest out-of-scope recall
 # among thresholds that refuse no in-domain golden question.
 OOS_THRESHOLD = 0.25
-DEFAULT_METHOD = "dense"
+
+# The answerability gate is DISABLED by default. Its threshold was tuned on the
+# development set (-6.0) and, measured once on the held-out golden set, it
+# raises precision among answered questions from 0.8125 to 0.9091 but refuses 5
+# of 16 answerable questions, so the overall correct-citation rate FALLS from
+# 0.8125 to 0.6250. Enabling it trades overall accuracy for fewer confidently
+# wrong answers; pass relevance_threshold=ANSWERABILITY_THRESHOLD to turn it on.
+# The honest reading is that a 16-question development set was too small and too
+# easy to set this threshold well, which is reported rather than fixed by
+# retuning on the golden set.
+GATE_DISABLED = -1e9
+DEFAULT_METHOD = "hybrid"
 DEFAULT_K = 3
+# Candidate pool handed to the cross-encoder before the top-k is chosen.
+CANDIDATE_POOL = 5
 MAX_QUESTION_CHARS = 2000
 
 
@@ -61,6 +80,7 @@ class SupportResponse:
     sources: list = field(default_factory=list)
     guardrails: dict = field(default_factory=dict)
     confidence: float | None = None
+    relevance: float | None = None
 
     def to_dict(self):
         return {
@@ -70,6 +90,7 @@ class SupportResponse:
             "sources": self.sources,
             "guardrails": self.guardrails,
             "confidence": self.confidence,
+            "relevance": self.relevance,
         }
 
 
@@ -93,11 +114,13 @@ def validate_question(question):
 
 
 def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
-                    oos_threshold=OOS_THRESHOLD, docs=None):
+                    oos_threshold=OOS_THRESHOLD, docs=None,
+                    relevance_threshold=GATE_DISABLED):
     """Run the full pipeline. Never raises on bad input; refuses instead."""
     guardrails = {
         "input_guard": None,
         "oos_check": None,
+        "relevance": None,
         "output_guard": None,
         "redactions": [],
     }
@@ -126,7 +149,44 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         return resp
     guardrails["oos_check"] = f"in scope: {confidence:.4f} >= {oos_threshold}"
 
-    retrieved = retrieve(question, k=k, method=method, docs=docs)
+    # Explicit document-id lookup: a question quoting a policy id is a lookup,
+    # not a semantic search. This is a rule about the question's form, not a
+    # hardcoded answer for any particular question.
+    quoted_id = find_doc_id(question)
+    lookup_hit = [d for d in docs if d["doc_id"] == quoted_id] if quoted_id else []
+    if lookup_hit:
+        retrieved = lookup_hit + [
+            d for d in retrieve(question, k=k, method=method, docs=docs)
+            if d["doc_id"] != quoted_id
+        ][: max(k - 1, 0)]
+        guardrails["relevance"] = f"explicit document-id lookup: {quoted_id}"
+        relevance_score = None
+    else:
+        candidates = retrieve(question, k=CANDIDATE_POOL, method=method, docs=docs)
+        if not candidates:
+            guardrails["output_guard"] = "no documents retrieved"
+            resp = _refuse("no policy documents matched the question",
+                           "retrieval", guardrails)
+            resp.confidence = confidence
+            return resp
+        # Relevance verification: a bi-encoder scores topical similarity, a
+        # cross-encoder scores whether the document actually answers the
+        # question. Grounding alone cannot tell these apart.
+        ordered, scores = rerank(question, candidates)
+        relevance_score = scores[0]
+        guardrails["relevance"] = f"cross-encoder best score {relevance_score:.4f}"
+        if relevance_score < relevance_threshold:
+            guardrails["relevance"] = (
+                f"not answerable: cross-encoder best score "
+                f"{relevance_score:.4f} < {relevance_threshold}"
+            )
+            resp = _refuse(
+                "the help centre does not contain an answer to this question",
+                "relevance", guardrails)
+            resp.confidence = confidence
+            return resp
+        retrieved = ordered[:k]
+
     if not retrieved:
         guardrails["output_guard"] = "no documents retrieved"
         resp = _refuse("no policy documents matched the question", "retrieval",
@@ -155,4 +215,5 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         sources=[{"doc_id": d["doc_id"], "text": d["text"]} for d in retrieved],
         guardrails=guardrails,
         confidence=confidence,
+        relevance=relevance_score,
     )
