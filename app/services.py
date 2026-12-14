@@ -68,6 +68,11 @@ class ModelBundle:
         # inference can never recompute counts from request data.
         ft = self.eta.named_steps["features"]
         self.freq_counts_size = len((ft.kw_args or {}).get("freq_counts", {}))
+        # Feature lists come from the same module training used, so /info
+        # cannot drift from what the pipelines actually consume.
+        from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES
+        self.numeric_features = list(NUMERIC_FEATURES)
+        self.categorical_features = list(CATEGORICAL_FEATURES)
 
     def to_frame(self, features):
         """Turn one validated request into the single-row frame the pipeline wants.

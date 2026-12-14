@@ -67,10 +67,10 @@ OOS_THRESHOLD = 0.30
 # easy to set this threshold well, which is reported rather than fixed by
 # retuning on the golden set.
 GATE_DISABLED = -1e9
-DEFAULT_METHOD = "hybrid"
+DEFAULT_METHOD = "reranked"
 DEFAULT_K = 3
 # Candidate pool handed to the cross-encoder before the top-k is chosen.
-CANDIDATE_POOL = 5
+CANDIDATE_POOL = 10
 MAX_QUESTION_CHARS = 2000
 
 

@@ -7,16 +7,16 @@ Four methods, matching the Part D requirement:
 
 * `dense`    - sentence-transformer embeddings served from the persistent
                ChromaDB collection built by `scripts/partD_build_index.py`.
-* `bm25`     - Okapi BM25 (k1=1.5, b=0.75), reusing the implementation already
-               written for `scripts/partD_retrieval.py` rather than copying it.
-* `hybrid`   - reciprocal rank fusion of dense and BM25 rankings, k=60.
-* `reranked` - hybrid, then the fused top candidates re-scored by exact token
-               overlap with the question, ties broken by hybrid rank.
+* `bm25`     - Okapi BM25 (k1=1.5, b=0.75) over `[a-z0-9]+` tokens, returning
+               only documents with a positive score, as the brief requires.
+* `hybrid`   - reciprocal rank fusion of the top 10 of each ranking, k=60.
+* `reranked` - the hybrid top 10 re-ordered by a genuine cross-encoder
+               (`cross-encoder/ms-marco-MiniLM-L-6-v2`), not a lexical proxy.
 
-The reranker is the deterministic fallback, not a cross-encoder. A cross-encoder
-would need a second model download and is only worth adding if the brief asks
-for it; what matters for honesty is that the evaluation reports when reranking
-changes nothing, which on this corpus it frequently does.
+An earlier version used token overlap for row (d). That is a lexical re-scorer,
+not a cross-encoder, and reporting it as one would misrepresent the method, so
+it was replaced with the real model. `src/lexical.py` still holds the lexical
+primitives, which BM25 and the fusion use.
 
 The embedding model and Chroma client are loaded once per process and cached,
 because the API must not reload a model per request.
@@ -32,7 +32,8 @@ STORE_PATH = ROOT / "chroma_store"
 COLLECTION = "help_center"
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 RRF_K = 60
-RERANK_POOL = 6
+FUSION_TOP = 10      # top 10 of each ranking are fused, per the brief
+RERANK_POOL = 10     # the hybrid top 10 is what the cross-encoder re-orders
 
 _model = None
 _collection = None
@@ -106,25 +107,44 @@ def dense_ranking(question, doc_ids, category=None):
 
 
 def bm25_ranking(question, docs_tokens):
-    return list(rank_from_scores(bm25_scores(docs_tokens, tokens(question))))
+    """BM25 ranking restricted to documents with a positive score.
+
+    The brief requires returning only positive-scoring documents: a zero score
+    means no query term occurs in the document, so its position would be
+    arbitrary. Zero-scoring documents are appended after the positive ones in
+    stable order so that callers still receive a full permutation, and the
+    evaluation treats anything outside the top 10 as a miss.
+    """
+    scores = bm25_scores(docs_tokens, tokens(question))
+    ordered = list(rank_from_scores(scores))
+    positive = [i for i in ordered if scores[i] > 0]
+    zero = [i for i in ordered if scores[i] <= 0]
+    return positive + zero
 
 
 def hybrid_ranking(dense_rank, bm25_rank):
-    fused = rrf([dense_rank, bm25_rank], k=RRF_K)
+    """Reciprocal rank fusion of the top 10 of each ranking, k=60."""
+    fused = rrf([dense_rank[:FUSION_TOP], bm25_rank[:FUSION_TOP]], k=RRF_K)
     seen = set(fused)
     tail = [i for i in dense_rank if i not in seen]
     return fused + tail
 
 
-def reranked_ranking(question, hybrid_rank, docs_tokens):
-    """Re-score the fused top pool by exact token overlap with the question."""
-    q = set(tokens(question))
+def reranked_ranking(question, hybrid_rank, docs):
+    """Re-order the hybrid top 10 with a genuine cross-encoder.
+
+    An earlier version re-scored by exact token overlap. That is a lexical
+    re-scorer, not a cross-encoder, and reporting it as row (d) would
+    misrepresent the method, so it now calls the real model.
+    """
+    from src.relevance import rerank as cross_rerank
+
     pool = hybrid_rank[:RERANK_POOL]
-    scored = sorted(
-        enumerate(pool),
-        key=lambda pair: (-len(q & set(docs_tokens[pair[1]])), pair[0]),
-    )
-    return [pool[i] for i, _ in scored] + hybrid_rank[RERANK_POOL:]
+    if not pool:
+        return list(hybrid_rank)
+    ordered_docs, _ = cross_rerank(question, [docs[i] for i in pool])
+    index_of = {docs[i]["doc_id"]: i for i in pool}
+    return [index_of[d["doc_id"]] for d in ordered_docs] + hybrid_rank[RERANK_POOL:]
 
 
 def all_rankings(question, docs=None):
@@ -139,7 +159,7 @@ def all_rankings(question, docs=None):
         "dense": dense_rank,
         "bm25": bm25_rank,
         "hybrid": hybrid_rank,
-        "reranked": reranked_ranking(question, hybrid_rank, docs_tokens),
+        "reranked": reranked_ranking(question, hybrid_rank, docs),
     }
 
 

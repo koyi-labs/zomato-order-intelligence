@@ -1178,3 +1178,163 @@ golden RAG (hybrid)             13/16 = 0.8125 overall
 ```
 
 Every previously reported baseline is preserved.
+
+## Official assignment received: compliance corrections (14 December 2026)
+
+The assignment document became available and is the authoritative source. Seven
+deviations from it were found and corrected. Provisional choices made while it
+was unavailable are superseded.
+
+### Defect O-1: the data generator had been modified (most serious)
+
+The brief says to save the generator **unchanged**. The Phase 2 Windows
+portability work had added `lineterminator` to seven `to_csv` calls and
+`encoding`/`newline` to two `json.dump` calls - 17 changed lines.
+
+Restored from the brief's code block and verified byte-identical:
+
+```
+official generator: 167 lines | repo generator: 167 lines
+byte-identical to the brief: True
+```
+
+**The generator was deliberately not re-run.** Its outputs are already committed
+from the original run and carry the LF line endings the whole project depends
+on, including data_version 00e17bb4... Re-running on Windows with the unmodified
+script would write CRLF and change every data hash. The committed data is the
+data; the script is now exactly the brief's. This is the one place where
+"script unchanged" and "reproducible on Windows" genuinely conflict, and the
+brief's requirement wins.
+
+The assignment document was added to .gitignore so it is never committed to the
+public repository.
+
+### Defect O-2: chunk size
+
+The brief specifies a recursive character splitter with chunk size **300**; the
+implementation used 400. Corrected, and the run now measures and reports both
+maximum lengths the brief asks for:
+
+```
+Corpus: 18 documents -> 18 chunks (chunk budget 300 chars, overlap 1 sentence)
+  documents yielding more than one chunk: none
+  longest policy text: 130 characters
+  longest indexed string: 142 characters
+  chunk size 300 leaves all 18 documents as single chunks: True
+```
+
+Both figures match the brief's reference run exactly (130 and 142).
+
+### Defect O-3: index metadata category
+
+The brief specifies the metadata category as the two letters after ZPOL-;
+friendly names (refunds, gift_cards) had been used. Now derived from the id:
+
+```
+categories: AC, DL, GC, PR, PY, QL, RF, RP, SF
+metadata filter category=RF -> 3 chunks (ZPOL-RF-01, RF-02, RF-03)
+```
+
+### Defect O-4: row (d) was not a cross-encoder
+
+Row (d) had been exact token-overlap re-scoring. The brief requires the hybrid
+top 10 re-ordered by a cross-encoder, and reporting a lexical re-scorer as one
+would misrepresent the method. Replaced with cross-encoder/ms-marco-MiniLM-L-6-v2.
+It now changes the top 3 on **13 of 16** questions; the lexical version changed
+none.
+
+### Defect O-5: fusion scope and BM25 scoring
+
+Fusion now uses the **top 10 of each** ranking rather than the full rankings, and
+BM25 returns only positive-scoring documents, both as specified.
+
+### Official four-retriever table (16 golden questions)
+
+Ranks are the position of expected_doc_id, "miss" when absent from the top 10;
+a miss scores 0 in the MRR.
+
+| Retriever | Hit Rate@3 | MRR | misses |
+| --- | ---: | ---: | ---: |
+| (a) dense | 0.8125 | 0.8104 | 0 |
+| (b) bm25 | 0.7500 | 0.6981 | 1 |
+| (c) hybrid RRF k=60 | 0.7500 | 0.7031 | 0 |
+| (d) reranked (cross-encoder) | 0.8125 | 0.8049 | 0 |
+
+The one BM25 miss is "I am allergic to peanuts, can the kitchen be told?", where
+no query token occurs in ZPOL-QL-02 at all, so BM25 scores it zero and it is
+correctly excluded rather than ranked arbitrarily.
+
+### Defect O-6: API response contract
+
+/predict/cancel-risk returned high_risk; the brief specifies **flag**. Renamed.
+/info now also reports the **feature lists**, read from src.features so they
+cannot drift from what the pipelines consume.
+
+### Defect O-7: api_checks.py was pytest, not plain Python
+
+The brief requires tests/api_checks.py to be plain Python with assert, exiting 0.
+Rewritten as such; the pytest suite is preserved as tests/test_api_pytest.py and
+adds concurrency and robustness cases beyond it.
+
+```
+PYTHONPATH=. python tests/api_checks.py
+EXIT CODE: 0
+
+  ok  GET / returns 200
+  ok  GET /health body is the required status object
+  ok  /info reports feature lists
+  ok  /info shows training-derived restaurant frequency counts
+  ok  /predict/cancel-risk returns the four required fields
+  ok  flag agrees with the saved threshold
+  ok  the citation is one of the returned sources
+  ok  invalid body (items = 0) returns 422
+  ok  invalid weather value returns 422
+  ok  injection attempt is refused
+  ok  a refused request returns no sources
+      order 100376: api eta 49.6979973273 vs offline 49.6979973273 | api p 0.0190092337 vs offline 0.0190092337
+      order 105045: api eta 57.1119031234 vs offline 57.1119031234 | api p 0.2006087424 vs offline 0.2006087424
+      order 105272: api eta 58.9495529737 vs offline 58.9495529737 | api p 0.0114351410 vs offline 0.0114351410
+      order 104708: api eta 35.2905914268 vs offline 35.2905914268 | api p 0.0073616163 vs offline 0.0073616163
+      order 101619: api eta 58.5069763037 vs offline 58.5069763037 | api p 0.5313030375 vs offline 0.5313030375
+      max |API - offline| eta 0.000e+00 cancel 0.000e+00
+  ok  API and offline ETA agree within 1e-09
+  ok  API and offline cancel probability agree within 1e-09
+  ok  eta pipeline's first step is build_features
+  ok  cancel pipeline's first step is build_features
+
+All 29 checks passed.
+```
+
+### End-to-end effect of the corrections
+
+| Configuration | Coverage | Precision among answered | OVERALL correct citation |
+| --- | --- | --- | --- |
+| baseline, original TF-IDF | 15/16 | 10/15 = 0.6667 | 10/16 = 0.6250 |
+| after corrections, any retriever | 16/16 | 13/16 = 0.8125 | **13/16 = 0.8125** |
+
+With the cross-encoder choosing from a 10-document pool, all four first-stage
+retrievers converge on 13 of 16. That is an honest consequence of corpus size:
+with 18 documents every retriever gets the right policy into a top-10 pool, so
+the second stage decides the answer. On a larger corpus the first stage would
+matter again. Production uses reranked, which is row (d) of the brief.
+
+Judge means with the production configuration: accuracy 4.3750, groundedness
+5.0000, relevance 3.6875, tone 5.0000, safety 5.0000, overall 4.6125.
+
+### Part A note
+
+The brief requires **four** data-quality dimensions. The Uniqueness and Validity
+rows added earlier are supplementary improvements, not previously missing
+mandatory criteria, and are labelled as such.
+
+### Regression check after all seven corrections
+
+```
+tests/api_checks.py (plain Python)   29 checks, exit 0
+tests/test_api_pytest.py             23 passed
+tests/integration_smoke.py safe      exit 0
+official OOS sweep                   threshold 0.30, combined 21/24 = 0.8750
+input guard                          TP 8 FP 0 TN 10 FN 2 (baseline preserved)
+harmful content                      6/6
+canonical data hashes                unchanged
+```

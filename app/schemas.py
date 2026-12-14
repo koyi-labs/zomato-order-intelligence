@@ -68,8 +68,11 @@ class EtaResponse(BaseModel):
 
 
 class CancelRiskResponse(BaseModel):
+    """Field names follow the brief: cancel_probability, flag, threshold,
+    model_version. `flag` is the saved-threshold decision, not a separate
+    model."""
     cancel_probability: float
-    high_risk: bool
+    flag: bool
     threshold: float
     model_version: str
 

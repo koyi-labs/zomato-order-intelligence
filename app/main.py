@@ -86,6 +86,8 @@ def info():
                 "version": b.eta_version,
                 "algorithm": "Lasso regression in a leak-free pipeline",
                 "restaurant_freq_counts": b.freq_counts_size,
+                "numeric_features": b.numeric_features,
+                "categorical_features": b.categorical_features,
             },
             "cancel_risk": {
                 "artifact": "models/cancel_pipeline.joblib",
@@ -93,6 +95,8 @@ def info():
                 "algorithm": "logistic regression",
                 "threshold": b.threshold,
                 "threshold_basis": b.threshold_doc.get("chosen_on"),
+                "numeric_features": b.numeric_features,
+                "categorical_features": b.categorical_features,
             },
         },
         "retrieval": {
@@ -119,13 +123,13 @@ def predict_eta(features: OrderFeatures):
 def predict_cancel_risk(features: OrderFeatures):
     b = get_bundle()
     try:
-        proba, high = b.predict_cancel(features)
+        proba, flag = b.predict_cancel(features)
     except Exception:
         logger.exception("cancellation prediction failed")
         raise HTTPException(status_code=500, detail="prediction failed")
     return {
         "cancel_probability": proba,
-        "high_risk": high,
+        "flag": flag,
         "threshold": b.threshold,
         "model_version": b.cancel_version,
     }

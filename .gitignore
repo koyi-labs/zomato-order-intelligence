@@ -6,3 +6,6 @@ venv/
 chroma_store/
 logs/
 .DS_Store
+
+# The official assignment document is not part of the deliverable
+official_capstone_assignment.md

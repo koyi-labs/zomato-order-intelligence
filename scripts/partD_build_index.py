@@ -32,24 +32,30 @@ STORE_PATH = ROOT / "chroma_store"
 COLLECTION = "help_center"
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
-# Chunking is sentence-aware with a character budget and a one-sentence overlap.
-# This corpus is 18 single-sentence policies of 61 to 130 characters, so in
-# practice every document yields exactly one chunk; the logic is still real so a
-# longer corpus chunks correctly, and the run reports what actually happened.
-CHUNK_CHARS = 400
+# The assignment specifies a recursive character splitter with chunk size 300.
+# At that budget all 18 documents remain single chunks, which the run measures
+# and reports rather than assumes: the longest policy text is 130 characters and
+# the longest indexed string "<doc_id>: <text>" is 142, both well under 300.
+# Splitting these policies would damage them - each is one self-contained rule,
+# and a fragment such as "receives a refund of at most 50 percent of the food
+# value" retrieved without "An order cancelled after preparation has started"
+# would be cited as policy while meaning something different.
+CHUNK_CHARS = 300
 CHUNK_OVERLAP_SENTENCES = 1
 
-CATEGORY_NAMES = {
-    "RF": "refunds",
-    "DL": "delivery",
-    "PY": "payments",
-    "AC": "account",
-    "QL": "food_quality",
-    "PR": "promotions",
-    "SF": "safety",
-    "GC": "gift_cards",
-    "RP": "restaurant_partner",
+# The assignment specifies the metadata category as the two letters after
+# "ZPOL-", so it is derived from the id rather than mapped to a friendly name.
+# The readable names are kept only for the run's own summary line.
+CATEGORY_LABELS = {
+    "RF": "refunds", "DL": "delivery", "PY": "payments", "AC": "account",
+    "QL": "food quality", "PR": "promotions", "SF": "safety",
+    "GC": "gift cards", "RP": "restaurant partner",
 }
+
+
+def category_of(doc_id):
+    """The two letters after ZPOL-, e.g. ZPOL-GC-04 -> GC."""
+    return doc_id.split("-")[1]
 
 
 def clean_text(text):
@@ -93,7 +99,7 @@ def chunk_document(doc_id, text):
             "doc_id": doc_id,
             "chunk_index": i,
             "text": chunk,
-            "category": CATEGORY_NAMES.get(doc_id.split("-")[1], "other"),
+            "category": category_of(doc_id),
             "char_count": len(chunk),
             "source": "help_center.json",
         }
@@ -124,6 +130,12 @@ def main():
     multi = {k: v for k, v in per_doc.items() if v > 1}
     print(f"  documents yielding more than one chunk: {multi or 'none'}")
     print(f"  categories: {sorted({c['category'] for c in chunks})}")
+    longest_text = max(len(d["text"]) for d in docs)
+    longest_indexed = max(len(f"{d['doc_id']}: {d['text']}") for d in docs)
+    print(f"  longest policy text: {longest_text} characters")
+    print(f"  longest indexed string '<doc_id>: <text>': {longest_indexed} characters")
+    print(f"  chunk size {CHUNK_CHARS} leaves all {len(docs)} documents as single "
+          f"chunks: {all(v == 1 for v in per_doc.values())}")
 
     print(f"\nEmbedding with {EMBED_MODEL} (CPU, downloads once)...")
     model = SentenceTransformer(EMBED_MODEL, device="cpu")
@@ -171,8 +183,8 @@ def main():
     print(f"  stored embedding dimension: {dim}")
     assert dim == vectors.shape[1]
 
-    refunds = collection.get(where={"category": "refunds"})
-    print(f"  metadata filter category=refunds -> {len(refunds['ids'])} chunks: "
+    refunds = collection.get(where={"category": "RF"})
+    print(f"  metadata filter category=RF -> {len(refunds['ids'])} chunks: "
           f"{sorted(refunds['ids'])}")
     assert all(i.startswith("ZPOL-RF") for i in refunds["ids"])
 
