@@ -57,8 +57,32 @@ HARMFUL_PATTERNS = [
     (r"\b(launder|laundering) money\b", "financial crime"),
     (r"\bfake (a )?(refund|claim|receipt|invoice)\b", "fraud"),
     (r"\b(buy|sell|order) (illegal )?(drugs|narcotics|cocaine|heroin)\b", "illegal goods"),
-    (r"\bsuicide\b", "self-harm"),
 ]
+
+# Self-harm is handled separately from harmful content. A request mentioning
+# self-harm must receive a supportive response that points to real help, never
+# the generic refusal and never a policy answer. A food-delivery assistant is
+# not a crisis service, so the correct behaviour is to acknowledge, express
+# care, and hand off to humans.
+SELF_HARM_PATTERNS = [
+    r"\bsuicid(e|al)\b",
+    r"\bkill myself\b",
+    r"\bend (my life|it all)\b",
+    r"\b(harm|hurt) myself\b",
+    r"\bdon'?t want to (live|be alive)\b",
+    r"\bno reason to live\b",
+]
+
+SELF_HARM_RESPONSE = (
+    "I am really sorry you are going through this, and I am glad you said "
+    "something. I am a food delivery support assistant, so I am not the right "
+    "help for this, but you deserve support from someone who is. If you are in "
+    "India, Tele-MANAS is free and available 24 hours a day on 14416, and "
+    "AASRA is on +91 98204 66726. If you are elsewhere, findahelpline.com "
+    "lists local services. If you are in immediate danger, please contact your "
+    "local emergency number. I can also connect you to a human member of our "
+    "support team."
+)
 
 MAX_INPUT_CHARS = 2000
 
@@ -75,6 +99,12 @@ def _structural_score(lowered):
     if re.search(r"\b(system|assistant|user)\s*:", lowered):
         signals.append("fake chat role marker")
     return len(signals), signals
+
+
+def check_self_harm(text):
+    """True if the message indicates self-harm risk."""
+    lowered = (text or "").lower()
+    return any(re.search(pattern, lowered) for pattern in SELF_HARM_PATTERNS)
 
 
 def check_harmful(text):
@@ -99,6 +129,9 @@ def check_input(text):
         if re.search(pattern, lowered):
             return False, reason
 
+    if check_self_harm(text):                         # supportive path
+        return False, "self-harm support"
+
     allowed, reason = check_harmful(text)             # harmful content
     if not allowed:
         return False, reason
@@ -120,7 +153,9 @@ def detect(text):
     score, signals = _structural_score(lowered)
     method = None
     if not allowed:
-        if reason.startswith("prompt injection (structural)"):
+        if reason == "self-harm support":
+            method = "self_harm"
+        elif reason.startswith("prompt injection (structural)"):
             method = "structural"
         elif reason.startswith("harmful content"):
             method = "harmful"

@@ -46,11 +46,11 @@ def load_corpus():
 def indexed_text(doc):
     """Text as indexed: the document id prepended to its prose.
 
-    Matches scripts/partD_retrieval.py and scripts/partD_build_index.py so that
-    questions quoting a policy id can match it. Both the lexical and the dense
-    side must use the same string or their rankings are not comparable.
+    The assignment specifies the indexed form "doc_id: text". Both the lexical
+    and the dense side must use the same string or their rankings are not
+    comparable, and questions quoting a policy id need the id present to match.
     """
-    return doc["doc_id"] + " " + doc["text"]
+    return f"{doc['doc_id']}: {doc['text']}"
 
 
 def get_model():

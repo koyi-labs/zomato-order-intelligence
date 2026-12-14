@@ -24,7 +24,9 @@ and a Luhn filter would let invalid-but-still-sensitive numbers through.
 
 import re
 
-REFUSAL = "I do not have that information. Please contact support."
+# Exact wording required by the assignment. Centralised here so every
+# refusal path in the pipeline, the API and the evaluations uses one string.
+REFUSAL = "I don't have information about that. Please contact support."
 
 # Hosts whose links may appear in an answer. Everything else is removed.
 URL_ALLOWLIST = frozenset({"zomato.com", "www.zomato.com", "help.zomato.com"})

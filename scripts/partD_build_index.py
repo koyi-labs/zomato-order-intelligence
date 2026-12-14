@@ -65,13 +65,12 @@ def split_sentences(text):
 def chunk_document(doc_id, text):
     """Sentence-aware chunking with stable ids of the form <doc_id>#000.
 
-    The document id is prepended to the indexed text, matching the design
-    already used by scripts/partD_retrieval.py, so that questions which quote a
-    policy id ("What does ZPOL-GC-04 say?") can match it. Without this, an id
-    lookup has no lexical or semantic signal to match on, because no policy
-    document mentions its own id in its prose.
+    The indexed form is "doc_id: text", as the assignment specifies, so that
+    questions which quote a policy id ("What does ZPOL-GC-04 say?") can match
+    it. Without the id, a lookup has no lexical or semantic signal to match on,
+    because no policy document mentions its own id in its prose.
     """
-    sentences = split_sentences(clean_text(doc_id + " " + text))
+    sentences = split_sentences(clean_text(f"{doc_id}: {text}"))
     chunks, current = [], []
 
     def flush():

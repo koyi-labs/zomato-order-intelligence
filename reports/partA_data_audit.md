@@ -160,6 +160,8 @@ data rather than a discovery.
 | Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` (1,245 cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` (246 rows) | 1,245 missing cells + 246 text-NA rows | Step 2 (text `NA` → missing); the remaining missing cells are left in place and imputed from training statistics after the split |
 | Consistency | Two `order_ts` formats (2,484 rows in dd/mm/YYYY), city case/spacing/spelling variants (1,481 rows), `order_value_inr` stored as text such as "INR 1,240" (1,254 rows) | 5,219 | Step 2 (city standardisation) and step 3 (value conversion, per-format date parsing) |
 | Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | 0 | None needed, none found, 0 rows |
+| Uniqueness | Exact duplicate rows in the raw file (400 rows) | 400 | Step 1 (remove exact duplicates, keep first) |
+| Validity | Category values outside the documented enumerations after standardisation: `city` not in the five expected cities (0 rows), `weather` not in clear/rain/heavy_rain/NA (0 rows) | 0 | None needed; `assert_cleaned` fails loudly if any appear |
 
 ## 7. Hypothesis tests (imputed training set, alpha = 0.05)
 

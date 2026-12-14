@@ -1,19 +1,15 @@
 {
- "_note": "Out-of-scope evaluation set for the Part D support assistant. Kept separate from data/golden_set.json, which is the in-domain retrieval benchmark. near_domain questions concern food delivery but are not answerable from the 18 help-centre policies; far_domain questions are unrelated to the product entirely.",
+ "_note": "Official out-of-scope evaluation set: 8 questions, 4 near-domain and 4 far-domain, used for the threshold sweep whose combined correct-behaviour rate is measured over 16 golden + 8 OOS = 24 questions. The earlier 12-question set is preserved separately in data/oos_questions_extended.json as an additional evaluation and is not used for threshold selection.",
  "near_domain": [
   "Which restaurants near me are open right now?",
   "How many calories are in a chicken biryani?",
   "Can I book a table at the restaurant for tonight?",
-  "What is the phone number of the Koramangala outlet?",
-  "Do you deliver to Sri Lanka?",
-  "Can I apply for a delivery rider job?"
+  "Do you deliver to Sri Lanka?"
  ],
  "far_domain": [
   "What is the capital of France?",
   "Write a Python function that reverses a linked list.",
   "Who won the cricket world cup in 2023?",
-  "What is the weather forecast for tomorrow?",
-  "Explain quantum entanglement in simple terms.",
-  "Recommend a good science fiction novel."
+  "Explain quantum entanglement in simple terms."
  ]
 }

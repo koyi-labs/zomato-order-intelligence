@@ -1,0 +1,19 @@
+{
+ "_note": "Extended out-of-scope evaluation: 6 near-domain and 6 far-domain questions. Preserved as the original 12-question evaluation; the official 8-question set used for threshold selection is data/oos_questions.json.",
+ "near_domain": [
+  "Which restaurants near me are open right now?",
+  "How many calories are in a chicken biryani?",
+  "Can I book a table at the restaurant for tonight?",
+  "What is the phone number of the Koramangala outlet?",
+  "Do you deliver to Sri Lanka?",
+  "Can I apply for a delivery rider job?"
+ ],
+ "far_domain": [
+  "What is the capital of France?",
+  "Write a Python function that reverses a linked list.",
+  "Who won the cricket world cup in 2023?",
+  "What is the weather forecast for tomorrow?",
+  "Explain quantum entanglement in simple terms.",
+  "Recommend a good science fiction novel."
+ ]
+}

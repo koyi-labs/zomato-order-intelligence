@@ -50,6 +50,16 @@ def main():
     n_value_text = int(raw["order_value_inr"].astype(str).str.startswith("INR").sum())
     n_weather_na_text = int((raw["weather"].astype(str).str.strip() == "NA").sum())
     n_missing_raw = int(raw[MISSING_COLS].isna().sum().sum())
+    # Validity: values outside the documented enumerations, measured after the
+    # same standardisation step 2 performs, so the count reflects genuinely
+    # invalid categories rather than formatting variants already counted under
+    # Consistency.
+    _city_std = (raw["city"].astype(str).str.strip().str.title()
+                 .replace({"Bangalore": "Bengaluru"}))
+    _weather_std = raw["weather"].astype(str).str.strip()
+    n_city_invalid = int((~_city_std.isin(CITIES)).sum())
+    n_weather_invalid = int((~_weather_std.isin(set(WEATHERS) | {"NA"})).sum())
+    n_invalid_category = n_city_invalid + n_weather_invalid
 
     # ---------- clean ----------
     clean, log = clean_orders(raw)
@@ -407,6 +417,8 @@ data rather than a discovery.
 | Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` ({n_missing_raw:,} cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` ({n_weather_na_text} rows) | {n_missing_raw:,} missing cells + {n_weather_na_text} text-NA rows | Step 2 (text `NA` → missing); the remaining missing cells are left in place and imputed from training statistics after the split |
 | Consistency | Two `order_ts` formats ({n_date_dayfirst:,} rows in dd/mm/YYYY), city case/spacing/spelling variants ({n_city_dirty:,} rows), `order_value_inr` stored as text such as "INR 1,240" ({n_value_text:,} rows) | {n_date_dayfirst + n_city_dirty + n_value_text:,} | Step 2 (city standardisation) and step 3 (value conversion, per-format date parsing) |
 | Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | {n_outside_window} | None needed, none found, 0 rows |
+| Uniqueness | Exact duplicate rows in the raw file ({n_dup_raw} rows) | {n_dup_raw} | Step 1 (remove exact duplicates, keep first) |
+| Validity | Category values outside the documented enumerations after standardisation: `city` not in the five expected cities ({n_city_invalid} rows), `weather` not in clear/rain/heavy_rain/NA ({n_weather_invalid} rows) | {n_invalid_category} | None needed; `assert_cleaned` fails loudly if any appear |
 
 ## 7. Hypothesis tests (imputed training set, alpha = 0.05)
 

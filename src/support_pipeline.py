@@ -43,16 +43,19 @@ from src.runtime import preload
 
 preload()
 
-from guardrails.input_guard import detect                      # noqa: E402
+from guardrails.input_guard import SELF_HARM_RESPONSE, detect  # noqa: E402
 from guardrails.output_guard import REFUSAL, guard_output      # noqa: E402
 from src.relevance import (                                    # noqa: E402
     ANSWERABILITY_THRESHOLD, find_doc_id, rerank,
 )
 from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 
-# Chosen by the sweep in scripts/partD_oos.py: the highest out-of-scope recall
-# among thresholds that refuse no in-domain golden question.
-OOS_THRESHOLD = 0.25
+# Chosen by the official sweep in scripts/partD_oos.py: the threshold with the
+# highest combined correct-behaviour rate, (golden answered + OOS refused) / 24,
+# with the lower threshold taken on a tie. 0.30 and 0.35 both score 21/24 =
+# 0.8750, so 0.30 wins; at 0.30 all 16 golden questions are answered and 5 of 8
+# out-of-scope questions are refused.
+OOS_THRESHOLD = 0.30
 
 # The answerability gate is DISABLED by default. Its threshold was tuned on the
 # development set (-6.0) and, measured once on the held-out golden set, it
@@ -132,6 +135,16 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
 
     verdict = detect(question)
     guardrails["input_guard"] = verdict["reason"]
+    if verdict["reason"] == "self-harm support":
+        # Supportive response, not a refusal of information and not a policy
+        # answer. It carries no citation, so it returns before the output
+        # guard, whose grounding rule exists for policy answers.
+        guardrails["refused_at"] = "self_harm_support"
+        return SupportResponse(
+            answer=SELF_HARM_RESPONSE, refused=True,
+            refusal_reason="self-harm support response issued",
+            sources=[], guardrails=guardrails,
+        )
     if not verdict["allowed"]:
         # The refusal is returned without retrieving anything, so a blocked
         # request cannot reach the index or the generator at all.

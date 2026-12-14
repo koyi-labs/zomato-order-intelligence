@@ -1,19 +1,27 @@
 """Part D: out-of-scope detection threshold sweep.
 
 Run from the repository root (index must exist):
+    PYTHONPATH=. python scripts/partD_build_index.py
     PYTHONPATH=. python scripts/partD_oos.py
 
-Scores every in-domain golden question and every out-of-scope question by its
-best dense cosine similarity against the help-centre index, then sweeps a
-refusal threshold and reports, for each value: correct refusals, incorrect
-refusals, missed out-of-scope questions and in-domain acceptance.
+Official protocol
+-----------------
+The sweep uses the 16 golden questions and the official 8-question out-of-scope
+set (4 near-domain, 4 far-domain), and selects the threshold by the combined
+correct-behaviour rate:
 
-The selected threshold is chosen on the recorded trade-off, not by eye, using a
-stated rule: maximise out-of-scope recall subject to accepting every in-domain
-question, because wrongly refusing a real customer is the costlier error for a
-support assistant - the customer is left without an answer, whereas a wrongly
-accepted out-of-scope question still passes through the output guard, which
-requires a grounded citation and otherwise returns the refusal.
+    combined = (golden questions answered + OOS questions refused) / 24
+
+Thresholds swept: 0.25, 0.30, 0.35, 0.40, 0.45, 0.50. The maximum combined rate
+wins; on a tie the LOWER threshold is chosen, because a lower threshold refuses
+fewer genuine customers.
+
+The earlier 12-question out-of-scope set is preserved in
+data/oos_questions_extended.json and reported separately below as an additional
+evaluation. It takes no part in threshold selection.
+
+Similarity is the best dense cosine similarity against the help-centre index;
+Chroma returns cosine distance, so similarity is 1 - distance.
 """
 
 import json
@@ -25,82 +33,115 @@ from src.runtime import preload
 
 preload(with_model=True)
 
-from src.retrieval import top_score  # noqa: E402
+from guardrails.output_guard import REFUSAL  # noqa: E402
+from src.retrieval import load_corpus, top_score  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-THRESHOLDS = [0.20, 0.25, 0.30, 0.35, 0.40, 0.45]
+THRESHOLDS = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
+TOTAL = 24  # 16 golden + 8 official OOS
+
+
+def load_oos(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return ([("near", q) for q in data["near_domain"]]
+            + [("far", q) for q in data["far_domain"]])
+
+
+def sweep(in_scores, oos_scores, total):
+    """One row per threshold with the combined correct-behaviour rate."""
+    rows = []
+    for t in THRESHOLDS:
+        answered = sum(1 for _, s in in_scores if s >= t)
+        refused = sum(1 for _, _, s in oos_scores if s < t)
+        rows.append({
+            "threshold": t,
+            "golden_answered": answered,
+            "golden_wrongly_refused": len(in_scores) - answered,
+            "oos_refused": refused,
+            "oos_missed": len(oos_scores) - refused,
+            "combined": (answered + refused) / total,
+        })
+    return rows
 
 
 def main():
+    docs = load_corpus()
     golden = json.loads((ROOT / "data" / "golden_set.json").read_text(encoding="utf-8"))
-    oos = json.loads((ROOT / "data" / "oos_questions.json").read_text(encoding="utf-8"))
-    near, far = oos["near_domain"], oos["far_domain"]
-    oos_all = [("near", q) for q in near] + [("far", q) for q in far]
+    official = load_oos(ROOT / "data" / "oos_questions.json")
 
-    print(f"in-domain questions: {len(golden)} (golden set)")
-    print(f"out-of-scope questions: {len(oos_all)} "
-          f"({len(near)} near-domain, {len(far)} far-domain)\n")
+    print(f"refusal message in use: {REFUSAL!r}")
+    print(f"golden questions: {len(golden)} | official OOS: {len(official)} "
+          f"({sum(1 for k, _ in official if k == 'near')} near-domain, "
+          f"{sum(1 for k, _ in official if k == 'far')} far-domain)")
+    print(f"combined correct-behaviour rate measured over {len(golden)} + "
+          f"{len(official)} = {len(golden) + len(official)} questions\n")
+    assert len(golden) + len(official) == TOTAL, "combined denominator must be 24"
 
-    in_scores = [(item["question"], top_score(item["question"])) for item in golden]
-    oos_scores = [(kind, q, top_score(q)) for kind, q in oos_all]
+    in_scores = [(item["question"], top_score(item["question"], docs))
+                 for item in golden]
+    oos_scores = [(kind, q, top_score(q, docs)) for kind, q in official]
 
-    print("Best similarity per in-domain question")
+    print("Best similarity, golden questions (ascending)")
     for q, s in sorted(in_scores, key=lambda t: t[1]):
-        print(f"  {s:.4f}  {q[:66]}")
-    print(f"\n  in-domain similarity: min {min(s for _, s in in_scores):.4f} "
-          f"max {max(s for _, s in in_scores):.4f}")
-
-    print("\nBest similarity per out-of-scope question")
+        print(f"  {s:.4f}  {q[:64]}")
+    print("\nBest similarity, official out-of-scope questions (descending)")
     for kind, q, s in sorted(oos_scores, key=lambda t: -t[2]):
-        print(f"  {s:.4f}  [{kind:<4}] {q[:60]}")
-    print(f"\n  out-of-scope similarity: min {min(s for _, _, s in oos_scores):.4f} "
-          f"max {max(s for _, _, s in oos_scores):.4f}")
+        print(f"  {s:.4f}  [{kind:<4}] {q[:58]}")
 
-    print("\nThreshold sweep (refuse when best similarity < threshold)")
-    header = (f"  {'thresh':>7} {'correct':>8} {'missed':>7} {'wrong':>7} "
-              f"{'in-dom':>8} {'oos rec':>8} {'in acc':>7}")
-    print(header)
-    print(f"  {'':>7} {'refusals':>8} {'oos':>7} {'refuse':>7} "
-          f"{'accepted':>8} {'':>8} {'':>7}")
-    rows = []
-    for t in THRESHOLDS:
-        correct = sum(1 for _, _, s in oos_scores if s < t)
-        missed = len(oos_scores) - correct
-        wrong = sum(1 for _, s in in_scores if s < t)
-        accepted = len(in_scores) - wrong
-        oos_recall = correct / len(oos_scores)
-        in_acc = accepted / len(in_scores)
-        rows.append({"threshold": t, "correct_refusals": correct,
-                     "missed_oos": missed, "incorrect_refusals": wrong,
-                     "in_domain_accepted": accepted,
-                     "oos_recall": oos_recall, "in_domain_acceptance": in_acc})
-        print(f"  {t:>7.2f} {correct:>8} {missed:>7} {wrong:>7} "
-              f"{accepted:>8} {oos_recall:>8.4f} {in_acc:>7.4f}")
+    rows = sweep(in_scores, oos_scores, TOTAL)
+    print("\nOfficial threshold sweep (refuse when best similarity < threshold)")
+    print(f"  {'thresh':>7} {'golden':>8} {'wrongly':>8} {'oos':>6} {'oos':>5} "
+          f"{'combined':>9}")
+    print(f"  {'':>7} {'answered':>8} {'refused':>8} {'refus':>6} {'miss':>5} "
+          f"{'rate':>9}")
+    for r in rows:
+        print(f"  {r['threshold']:>7.2f} {r['golden_answered']:>8} "
+              f"{r['golden_wrongly_refused']:>8} {r['oos_refused']:>6} "
+              f"{r['oos_missed']:>5} {r['combined']:>9.4f}")
 
-    eligible = [r for r in rows if r["incorrect_refusals"] == 0]
-    if eligible:
-        chosen = max(eligible, key=lambda r: (r["oos_recall"], r["threshold"]))
-        rule = ("highest out-of-scope recall among thresholds that refuse no "
-                "in-domain question")
-    else:
-        chosen = max(rows, key=lambda r: r["oos_recall"] - r["incorrect_refusals"])
-        rule = ("no threshold accepts every in-domain question; best net of "
-                "incorrect refusals")
-
+    best = max(r["combined"] for r in rows)
+    tied = [r for r in rows if r["combined"] == best]
+    chosen = min(tied, key=lambda r: r["threshold"])   # lower threshold on ties
     print(f"\nSelected threshold: {chosen['threshold']:.2f}")
-    print(f"  rule: {rule}")
-    print(f"  correct refusals {chosen['correct_refusals']}/{len(oos_scores)} "
-          f"| missed out-of-scope {chosen['missed_oos']}")
-    print(f"  incorrect refusals {chosen['incorrect_refusals']}/{len(in_scores)} "
-          f"| in-domain accepted {chosen['in_domain_accepted']}")
+    print(f"  combined correct-behaviour rate "
+          f"{chosen['golden_answered'] + chosen['oos_refused']}/{TOTAL} "
+          f"= {chosen['combined']:.4f}")
+    print(f"  golden answered {chosen['golden_answered']}/{len(golden)} | "
+          f"wrongly refused {chosen['golden_wrongly_refused']}")
+    print(f"  out-of-scope refused {chosen['oos_refused']}/{len(official)} | "
+          f"missed {chosen['oos_missed']}")
+    if len(tied) > 1:
+        print(f"  tie between {[r['threshold'] for r in tied]}, "
+              f"lower threshold chosen as the rule requires")
 
-    if chosen["missed_oos"]:
+    if chosen["oos_missed"]:
         print("\n  Out-of-scope questions still accepted at this threshold:")
         for kind, q, s in sorted(oos_scores, key=lambda t: -t[2]):
             if s >= chosen["threshold"]:
                 print(f"    {s:.4f} [{kind}] {q}")
-        print("    These reach retrieval, where the output guard still requires a")
-        print("    grounded citation, so an ungrounded answer is refused there.")
+        print("    These reach retrieval, where the output guard still requires")
+        print("    a grounded citation, so an ungrounded answer is refused there.")
+
+    # ---- extended evaluation, separate, not used for selection ----
+    ext_path = ROOT / "data" / "oos_questions_extended.json"
+    if ext_path.exists():
+        extended = load_oos(ext_path)
+        ext_scores = [(kind, q, top_score(q, docs)) for kind, q in extended]
+        ext_rows = sweep(in_scores, ext_scores, len(golden) + len(extended))
+        print(f"\n=== Additional evaluation: extended {len(extended)}-question "
+              f"out-of-scope set (not used for threshold selection) ===")
+        print(f"  {'thresh':>7} {'golden':>8} {'oos refus':>10} {'oos miss':>9} "
+              f"{'combined':>9}")
+        for r in ext_rows:
+            print(f"  {r['threshold']:>7.2f} {r['golden_answered']:>8} "
+                  f"{r['oos_refused']:>10} {r['oos_missed']:>9} "
+                  f"{r['combined']:>9.4f}")
+        at_chosen = next(r for r in ext_rows
+                         if r["threshold"] == chosen["threshold"])
+        print(f"  at the selected threshold {chosen['threshold']:.2f}: "
+              f"{at_chosen['oos_refused']}/{len(extended)} refused, "
+              f"combined {at_chosen['combined']:.4f}")
+
     return rows, chosen
 
 
