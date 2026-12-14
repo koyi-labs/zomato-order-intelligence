@@ -1425,3 +1425,166 @@ Rate@3 0.9375) but the answer cites correctly on 13. The gap is **rank-1
 selection**, not retrieval: for three questions the right policy is retrieved but
 a neighbouring one ranks first. That is the honest target for further work, and
 it is not addressable by tuning on these 16 questions.
+
+## Part D task 1: ticket triage with a local instruction model (14 December 2026)
+
+The brief's preferred free path is a small open-source instruction model, with
+the deterministic stub only as a fallback "if your machine cannot run it". Free
+memory was 1.93 GB, below the brief's 4 GB guideline, so the model was tested
+rather than assumed unusable - and it ran:
+
+```
+Qwen/Qwen2.5-0.5B-Instruct (494.0M parameters, CPU, bfloat16, greedy decoding)
+load 41.7s | generation 4.3s per call on the short prompt
+```
+
+The full run took about 50 minutes for 200 generations (two prompts, 100
+tickets each). It is CPU-only with no GPU, x86 does not accelerate bfloat16
+natively, and the model held 979 MB resident against 1.93 GB free. This is a
+one-time cost; the numbers below are recorded and need no re-run.
+
+### Official requirements, all asserted in the script
+
+```
+tickets 600 | evaluation sample 100 (tickets.sample(100, random_state=42))
+distinct texts in the whole file: 172 | distinct texts in the evaluation sample: 78
+
+few-shot examples: 6 (one per category)
+distinct unused texts available per category:
+  account 19 | delivery_delay 17 | food_quality 15
+  payment_failure 11 | refund 18 | wrong_item 14
+
+assertions passed: 6 examples, one per category, text-disjoint from the
+evaluation sample, at least 11 unused texts per category
+```
+
+The brief states there are "about 172 distinct texts" and "at least 11 distinct
+unused texts in every category". Both are reproduced exactly: 172, and a minimum
+of 11 for payment_failure. Disjointness is checked by text string, not
+ticket_id, as the brief requires.
+
+### Results
+
+| prompt | accuracy | invalid rate |
+| --- | ---: | ---: |
+| zero-shot | 0.7300 | 0.0000 |
+| few-shot (six examples) | 0.7400 | 0.0100 |
+
+Difference, few-shot minus zero-shot: **+0.0100**. The single invalid output was
+an unterminated JSON string, counted as an error rather than guessed at.
+
+### What the six examples changed
+
+The accuracy difference is one ticket, but the error structure changes
+completely, which matters more:
+
+* **Zero-shot** over-predicts `account`: precision 0.3514 with recall 1.0000, so
+  31 tickets were routed there when 13 belong. It badly under-detects
+  `wrong_item` (recall 0.2222, 11 of 18 misrouted to `account`).
+* **Few-shot** fixes `wrong_item` almost completely (recall 0.9444) and makes
+  `account` precise (1.0000), but moves the over-prediction to
+  `payment_failure` (precision 0.6053, recall 1.0000) and halves
+  `delivery_delay` recall from 0.6111 to 0.2778.
+
+So the examples did not make the model broadly better; they moved the confusion
+from one default class to another. With one example per category the model
+appears to anchor on surface similarity to the nearest demonstration rather than
+on the category definitions, which is consistent with a 0.5B model.
+
+### Comparison with the earlier deterministic stub
+
+The previous implementation used the stub and reported zero-shot 0.8900,
+few-shot 0.5600 with twelve examples. That stub scores **higher** than the real
+model on zero-shot, and it would be misleading to present that as the stub being
+better: its keyword rules were written against this synthetic ticket vocabulary,
+so they fit it almost exactly, whereas the language model has no such advantage.
+The local model is the brief's preferred path and is the evidence reported for
+this task; the stub figures are kept as a historical baseline and are explicitly
+labelled as rule-based, not model-based.
+
+### Full run output
+
+```
+tickets 600 | evaluation sample 100 (tickets.sample(100, random_state=42))
+distinct texts in the whole file: 172 | distinct texts in the evaluation sample: 78
+
+few-shot examples: 6 (one per category)
+  account          want to delete my account please help
+  delivery_delay   food arrived after an hour this is the third time
+  food_quality     biryani tasted bad and smelled off please help
+  payment_failure  money was deducted but order failed this is the third time
+  refund           how do I get a refund for cancelled order very disappointe
+  wrong_item       received a different dish
+
+  distinct unused texts available per category:
+    account          19
+    delivery_delay   17
+    food_quality     15
+    payment_failure  11
+    refund           18
+    wrong_item       14
+
+  assertions passed: 6 examples, one per category, text-disjoint from the evaluation sample, at least 11 unused texts per category
+
+prompts written: triage_zero_shot.txt (427 chars), triage_few_shot.txt (999 chars)
+
+model: Qwen/Qwen2.5-0.5B-Instruct (494.0M parameters, CPU, bfloat16, greedy decoding)
+
+### Zero-shot
+  accuracy 0.7300 (73/100)
+  invalid outputs 0/100 = 0.0000
+
+  Per-class metrics
+| category | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| account | 0.3514 | 1.0000 | 0.5200 | 13 |
+| delivery_delay | 1.0000 | 0.6111 | 0.7586 | 18 |
+| food_quality | 0.8333 | 1.0000 | 0.9091 | 15 |
+| payment_failure | 1.0000 | 0.7391 | 0.8500 | 23 |
+| refund | 1.0000 | 1.0000 | 1.0000 | 13 |
+| wrong_item | 1.0000 | 0.2222 | 0.3636 | 18 |
+
+  Confusion matrix (rows true, columns predicted; invalid outputs excluded)
+| true \ predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| account | 13 | 0 | 0 | 0 | 0 | 0 |
+| delivery_delay | 7 | 11 | 0 | 0 | 0 | 0 |
+| food_quality | 0 | 0 | 15 | 0 | 0 | 0 |
+| payment_failure | 6 | 0 | 0 | 17 | 0 | 0 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 11 | 0 | 3 | 0 | 0 | 4 |
+
+### Few-shot (six examples)
+  accuracy 0.7400 (74/100)
+  invalid outputs 1/100 = 0.0100
+    example invalid output: unparsable JSON: Unterminated string starting at: line 1 column 14 (char 13)
+
+  Per-class metrics
+| category | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| account | 1.0000 | 0.3846 | 0.5556 | 13 |
+| delivery_delay | 1.0000 | 0.2778 | 0.4348 | 18 |
+| food_quality | 1.0000 | 0.7333 | 0.8462 | 15 |
+| payment_failure | 0.6053 | 1.0000 | 0.7541 | 23 |
+| refund | 1.0000 | 1.0000 | 1.0000 | 13 |
+| wrong_item | 0.6296 | 0.9444 | 0.7556 | 18 |
+
+  Confusion matrix (rows true, columns predicted; invalid outputs excluded)
+| true \ predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| account | 5 | 0 | 0 | 5 | 0 | 3 |
+| delivery_delay | 0 | 5 | 0 | 10 | 0 | 3 |
+| food_quality | 0 | 0 | 11 | 0 | 0 | 4 |
+| payment_failure | 0 | 0 | 0 | 23 | 0 | 0 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 0 | 0 | 0 | 0 | 0 | 17 |
+
+### Summary
+| prompt | accuracy | invalid rate |
+| --- | ---: | ---: |
+| zero-shot | 0.7300 | 0.0000 |
+| few-shot (6 examples) | 0.7400 | 0.0100 |
+
+difference (few-shot minus zero-shot): +0.0100
+
+```
