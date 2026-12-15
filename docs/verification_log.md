@@ -1838,7 +1838,8 @@ cross-encoder. The overall tail is therefore the support path, not the models.
 The request mix (90 / 90 / 20) is stated in the script so the aggregate
 percentiles are interpretable rather than an artefact of an arbitrary blend.
 
-The gauge reads 0.1889: 17 of the last 100 cancel-risk predictions were flagged
+The gauge reads 0.1889: 17 of 90 cancel-risk predictions were flagged (the
+simulation sent 90, so the 100-slot window was not full; corrected 15 December)
 at the saved 0.10 threshold. That is higher than the 6.5 percent base rate, which
 is expected because the threshold is deliberately set below 0.5 to buy recall.
 
@@ -2019,13 +2020,10 @@ Delhi orders at 0.1511, a demographic parity difference of 0.0660.
 
 Two things have to be said together, and neither cancels the other.
 
-**The disparity is real in the model's behaviour.** A Mumbai customer is about
-1.44 times more likely to be flagged as a cancellation risk than a Delhi customer
-with otherwise comparable features, and the model never sees city as an input -
-it is reconstructing the effect from distance, rider load, weather and payment
-mode, which differ by city in the generator. Removing the protected attribute
-from the feature list did not remove the disparity, which is the standard result
-and the reason "we do not use city as a feature" is not a fairness defence.
+**Corrected on 15 December 2026.** An earlier version of this paragraph said the
+model never sees city. That was wrong. `city` is in `CATEGORICAL_FEATURES` and is
+a direct input to the saved pipeline. The measurements are in the section "Part E
+task 6(i) correction" below.
 
 **The per-city rates are statistically fragile.** Each city contributes only 25
 to 41 cancellations, so the 95 percent Wald intervals on the per-city TPR are
@@ -2036,23 +2034,150 @@ property of the model.
 
 ### Mitigation and its trade-off
 
-The mitigation that fits this system is a **per-city threshold** chosen on the
-training out-of-fold predictions to equalise selection rate, rather than a single
-global 0.10. The trade-off is direct and should be stated plainly: equalising
-selection rates means accepting a worse total business cost, because the global
-threshold was chosen to minimise expected cost and any constrained threshold is
-by construction at least as expensive. It also means treating two orders with
-identical features differently because of their city, which is itself a fairness
-objection - equal outcome and equal treatment cannot both be satisfied here.
-
-Given that the measured disparity is not statistically separable from noise, the
-recommendation is **not** to adjust thresholds yet, but to monitor the selection
-ratio per city as a standing metric and revisit once enough positives have
-accumulated to distinguish a real effect. Acting on a noisy estimate would be its
-own failure.
+Superseded by the correction below, which measures removing `city` from the model
+instead of setting a threshold per city.
 
 ### Scope limit
 
 This is synthetic data. City correlates with the generator's distance and weather
 parameters, not with any real population, so nothing here is evidence about real
 delivery operations or about any real city.
+
+## Part E task 4 update: gauge denominator, percentiles and confidence (15 December 2026)
+
+Three defects were found while reviewing the monitoring code.
+
+1. **Gauge wording.** The log said "17 of the last 100". Only 90 cancel-risk
+   requests were sent, so it was 17 of 90. `Monitor.summary()` now returns the
+   flagged count and the number of window slots in use.
+2. **Percentile rank.** The nearest-rank formula was one position too high for
+   some sample sizes. With 20 support requests the P95 returned the maximum. The
+   overall P50, P95 and P99 at n = 200 were not affected. It now uses
+   ceil(p * n / 100).
+3. **Missing confidence.** ETA lines logged `confidence: null`, but the brief asks
+   for a value on every prediction. `scripts/partE_eta_confidence.py` derives one
+   from training out-of-fold errors.
+
+```
+test rows with no missing model input: 2114 of 2392
+request mix: 90 ETA + 90 cancel-risk + 20 support = 200
+
+  eta      90 requests, all 200
+  cancel   90 requests, all 200
+  support  20 requests, all 200
+
+### Counters
+  total predictions : 200
+  total errors      : 0
+  by endpoint       : {'/predict/eta': 90, '/predict/cancel-risk': 90, '/support/ask': 20}
+
+### Gauge
+  flagged share of recent cancel-risk predictions: 0.1889 (17 of 90)
+  window: up to the last 100 cancel-risk predictions; 90 seen, so the denominator is 90
+
+### Latency (milliseconds, measured from the actual calls)
+| metric | value |
+| --- | ---: |
+| count | 200 |
+| p50 | 13.875 |
+| p95 | 167.546 |
+| p99 | 224.742 |
+| min | 11.344 |
+| max | 284.106 |
+
+### Latency by endpoint
+| endpoint | n | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| /predict/eta | 90 | 13.868 | 15.255 | 17.937 |
+| /predict/cancel-risk | 90 | 13.413 | 21.080 | 24.624 |
+| /support/ask | 20 | 167.546 | 230.580 | 284.106 |
+```
+
+Latency depends on the machine and its load, so it differs from the 14 December
+run (P50 19.031, P95 212.220, P99 284.768). The counters and gauge are identical.
+
+```
+### 20 sample log lines from logs/predictions.jsonl (200 written)
+{"timestamp": "2026-12-15T21:15:40.941+00:00", "request_id": "009f643f-02c1-4cad-aa57-70318c5385eb", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 49.698, "confidence": 0.7764, "latency_ms": 15.096}
+{"timestamp": "2026-12-15T21:15:40.967+00:00", "request_id": "3228fc2f-e536-45e6-9230-58503962633a", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 57.1119, "confidence": 0.7746, "latency_ms": 12.311}
+{"timestamp": "2026-12-15T21:15:40.983+00:00", "request_id": "1921dba0-8071-4ae5-8647-ed63f3e6b918", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.9496, "confidence": 0.7746, "latency_ms": 12.012}
+{"timestamp": "2026-12-15T21:15:40.998+00:00", "request_id": "863c628d-5015-4dff-a44a-5fda9b6b136d", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 35.2906, "confidence": 0.8452, "latency_ms": 11.936}
+{"timestamp": "2026-12-15T21:15:41.014+00:00", "request_id": "6c3441fa-ade2-4145-804c-66ab0a0ac6a1", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.507, "confidence": 0.7746, "latency_ms": 11.896}
+{"timestamp": "2026-12-15T21:15:41.031+00:00", "request_id": "6bbb91bc-3ef3-40f3-9fac-cfa9cd27384e", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 35.9772, "confidence": 0.8452, "latency_ms": 12.098}
+{"timestamp": "2026-12-15T21:15:41.047+00:00", "request_id": "837130e1-87ec-4312-b366-f8372ef7977b", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 56.9831, "confidence": 0.7746, "latency_ms": 12.784}
+{"timestamp": "2026-12-15T21:15:41.063+00:00", "request_id": "5579d854-749c-4722-b48b-69a2863aec6b", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 51.0394, "confidence": 0.7764, "latency_ms": 12.025}
+{"timestamp": "2026-12-15T21:15:42.574+00:00", "request_id": "cbb452d2-b193-496b-9a5e-5ecab8bf4f59", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.065565, "latency_ms": 13.834, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.591+00:00", "request_id": "bf5dd0c9-79d8-480b-9c43-a43ca3bf4d15", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.021813, "latency_ms": 13.15, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.623+00:00", "request_id": "054ccba6-b3fd-41b6-8701-b84ae6bd6391", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.020599, "latency_ms": 13.686, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.639+00:00", "request_id": "9d510c67-7bf0-47c2-86a7-2274bd51ee29", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.012902, "latency_ms": 13.148, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.656+00:00", "request_id": "b4f9f3a5-a311-4872-b927-e19cb31a49ff", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.008466, "latency_ms": 13.714, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.672+00:00", "request_id": "72a5e167-6b71-44e5-becb-0056530b8833", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.014791, "latency_ms": 13.287, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.688+00:00", "request_id": "5dc84d54-77cd-4b26-b2ac-d26601b6c2be", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.009872, "latency_ms": 14.271, "flagged": false}
+{"timestamp": "2026-12-15T21:15:42.704+00:00", "request_id": "91315bbb-d80d-4a18-8937-e49578d81951", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.039564, "latency_ms": 13.567, "flagged": false}
+{"timestamp": "2026-12-15T21:15:44.392+00:00", "request_id": "bb15e552-4de9-4566-ba97-916a41dee526", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.56166, "latency_ms": 178.993}
+{"timestamp": "2026-12-15T21:15:44.534+00:00", "request_id": "9d14b549-9b6d-409e-b934-fc9faf4b8989", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.516316, "latency_ms": 136.332}
+{"timestamp": "2026-12-15T21:15:44.704+00:00", "request_id": "b8a79de8-497f-48d3-b440-8f47b2735f4a", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.441433, "latency_ms": 160.014}
+{"timestamp": "2026-12-15T21:15:44.943+00:00", "request_id": "cd5cc6d9-e51e-4eb6-8a65-27a291af3bdf", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.39124, "latency_ms": 230.58}
+
+privacy check: forbidden fields present in any log line: none
+log fields actually used: ['confidence', 'endpoint', 'flagged', 'latency_ms', 'model_version', 'prediction', 'request_id', 'timestamp']
+```
+
+`tests/api_checks.py` after these changes: exit code 0, "All 29 checks passed." The pytest
+suite also passes (23 tests).
+
+## Part E task 6(i) correction: city is a model input (15 December 2026)
+
+```
+PYTHONPATH=. python scripts/partE_fairness.py
+
+### Is city a model input?
+  city_Delhi       -0.1070 log-odds against Bengaluru
+  city_Hyderabad   +0.0163 log-odds against Bengaluru
+  city_Mumbai      +0.2324 log-odds against Bengaluru
+  city_Pune        -0.0770 log-odds against Bengaluru
+
+### Same test orders, only the city value changed
+| every order relabelled as | selection rate |
+| --- | ---: |
+| Bengaluru | 0.1810 |
+| Delhi | 0.1576 |
+| Hyderabad | 0.1835 |
+| Mumbai | 0.2304 |
+| Pune | 0.1622 |
+
+### Mitigation measured: model refitted without city
+| model | CV PR-AUC | OOF cost per 1,000 | test PR-AUC | test cost per 1,000 | selection ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| saved (with city) | 0.2626 | 5676.73 | 0.3387 | 5280.10 | 0.6959 |
+| without city | 0.2630 | 5599.92 | 0.3439 | 5361.62 | 0.9209 |
+```
+
+The generator's cancellation formula uses distance, rider load, heavy rain, cash
+on delivery, order value and promotion use. It has no city term, so the city
+coefficients are fitted noise. The saved model is unchanged.
+
+## Part E task 6(ii) and 6(iv): privacy and oversight (15 December 2026)
+
+`scripts/partE_privacy.py` exits 0 after checking that every field in the eight
+generated files is classified: 6 direct identifier, 13 quasi-identifier, 19 non-identifying
+
+```
+PYTHONPATH=. python scripts/partE_oversight.py
+
+lower edge 0.10: minimum of the sweep, INR 5676.73 per 1,000 orders
+upper edge 0.26: first threshold with out-of-fold precision >= 0.375 (INR 45 / 120)
+
+| band | probability | action | orders per 1,000 | cancellations per 1,000 | cancel rate | action cost INR per 1,000 | loss at stake INR per 1,000 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| low | p < 0.10 | no action | 819.4 | 26.3 | 0.0321 | 0 | 3161 |
+| medium | 0.10 <= p < 0.26 | proactive confirmation message | 136.3 | 20.9 | 0.1534 | 2044 | 2508 |
+| high | p >= 0.26 | human support call | 44.3 | 18.4 | 0.4151 | 1994 | 2207 |
+
+Sensitivity of the upper edge to the assumed call cost
+| assumed call cost INR | upper edge | calls per 1,000 test orders |
+| ---: | ---: | ---: |
+| 30 | 0.15 | 100.8 |
+| 45 | 0.26 | 44.3 |
+| 60 | 0.44 | 14.2 |
+```

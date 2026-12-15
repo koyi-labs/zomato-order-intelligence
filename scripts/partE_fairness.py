@@ -24,6 +24,9 @@ sys.path.insert(0, str(ROOT))
 import joblib                      # noqa: E402
 import numpy as np                # noqa: E402
 import pandas as pd               # noqa: E402
+from sklearn.base import clone    # noqa: E402
+from sklearn.metrics import average_precision_score               # noqa: E402
+from sklearn.model_selection import StratifiedKFold, cross_val_predict  # noqa: E402
 
 CITIES = ["Bengaluru", "Delhi", "Hyderabad", "Mumbai", "Pune"]
 RATIO_FLAG = 0.80
@@ -54,7 +57,8 @@ def main():
         (ROOT / "models" / "cancel_threshold.json").read_text(encoding="utf-8")
     )["threshold"]
     model = joblib.load(ROOT / "models" / "cancel_pipeline.joblib")
-    test = pd.read_csv(ROOT / "data" / "test.csv", parse_dates=["order_ts"])
+    train, test = (pd.read_csv(ROOT / "data" / f"{n}.csv", parse_dates=["order_ts"])
+                   for n in ("train", "test"))
 
     proba = model.predict_proba(test)[:, 1]
     flag = (proba >= threshold).astype(int)
@@ -109,7 +113,56 @@ def main():
     print("  A difference of one or two cancelled orders moves a city's TPR by "
           "several percentage points, so the equal-opportunity difference above "
           "should not be read as a stable property of the model.")
+    city_effect(model, train, test, threshold)
     return rows, {"dpd": dpd, "eod": eod, "ratio": ratio}
+
+
+def city_effect(model, train, test, threshold):
+    """Where the disparity comes from, and what dropping city would change.
+
+    `city` is a direct input to the saved model. Nothing here is saved: the
+    refit exists only to measure the mitigation.
+    """
+    names = model[1].get_feature_names_out()
+    print("\n### Is city a model input?")
+    for name, coef in zip(names, model[-1].coef_.ravel()):
+        if "city" in name:
+            print(f"  {name.replace('cat__', ''):<16} {coef:+.4f} log-odds "
+                  "against Bengaluru")
+
+    print("\n### Same test orders, only the city value changed")
+    print("| every order relabelled as | selection rate |")
+    print("| --- | ---: |")
+    for city in CITIES:
+        rate = (model.predict_proba(test.assign(city=city))[:, 1]
+                >= threshold).mean()
+        print(f"| {city} | {rate:.4f} |")
+
+    # Constant city in fit and predict removes its information entirely.
+    y, yt = train["cancelled"].to_numpy(), test["cancelled"].to_numpy()
+    folds = StratifiedKFold(5, shuffle=True, random_state=42)
+    print("\n### Mitigation measured: model refitted without city")
+    print("| model | CV PR-AUC | OOF cost per 1,000 | test PR-AUC | test cost "
+          "per 1,000 | selection ratio |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: |")
+    blind_tr, blind_te = (d.assign(city="Bengaluru") for d in (train, test))
+    for label, tr, te in (("saved (with city)", train, test),
+                          ("without city", blind_tr, blind_te)):
+        oof = cross_val_predict(clone(model), tr, y, cv=folds,
+                                method="predict_proba")[:, 1]
+        cv_ap = np.mean([average_precision_score(y[i], oof[i])
+                         for _, i in folds.split(tr, y)])
+        p = clone(model).fit(tr, y).predict_proba(te)[:, 1]
+        rates = [(p[(test["city"] == c).to_numpy()] >= threshold).mean()
+                 for c in CITIES]
+        print(f"| {label} | {cv_ap:.4f} | {cost(y, oof, threshold):.2f} | "
+              f"{average_precision_score(yt, p):.4f} | "
+              f"{cost(yt, p, threshold):.2f} | {min(rates) / max(rates):.4f} |")
+
+
+def cost(y, proba, threshold):
+    f = proba >= threshold
+    return (120 * (~f & (y == 1)).sum() + 15 * (f & (y == 0)).sum()) / len(y) * 1000
 
 
 if __name__ == "__main__":
