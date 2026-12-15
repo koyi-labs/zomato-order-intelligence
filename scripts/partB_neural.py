@@ -25,9 +25,9 @@ Protocol (fixed before looking at the test set):
     restored;
   * state_dict saved to models/cancel_mlp.pt, reloaded into a fresh
     model, validation logits asserted to match within 1e-6;
-  * final comparison on the test set against the Stage 2 pipeline at
-    the Stage 2 threshold (0.10): PR-AUC, precision, recall, business
-    cost per 1,000 orders (FN INR 120, FP INR 15).
+  * final comparison on the test set against the Stage 2 pipeline, each
+    model at the threshold its own held-out predictions make cheapest:
+    PR-AUC, precision, recall, cost per 1,000 orders (FN INR 120, FP INR 15).
 
 Every number in the report is computed by this script. All seeds 42.
 The test set is evaluated once, after training choices are fixed.
@@ -171,6 +171,13 @@ def metrics_at_threshold(y_true, y_proba, threshold):
     }
 
 
+def cheapest_threshold(y_true, y_proba):
+    """The Stage 2 rule: lowest cost over 0.05 to 0.95 in steps of 0.01."""
+    grid = [round(0.05 + 0.01 * i, 2) for i in range(91)]
+    return min(grid, key=lambda t: metrics_at_threshold(
+        y_true, y_proba, t)["cost_per_1000"])
+
+
 def main():
     random.seed(SEED)
     np.random.seed(SEED)
@@ -300,12 +307,15 @@ def main():
           f"{max_logit_diff:.3e} (asserted < 1e-6)")
     assert max_logit_diff < 1e-6
 
-    # Final comparison on the test set at the Stage 2 threshold.
+    # Final comparison: same threshold rule, each model on its own scale.
     threshold = json.loads(THRESHOLD_PATH.read_text(encoding="utf-8"))["threshold"]
     mlp_test_logits = evaluate_logits(fresh_model, X_test_t)
     mlp_test_proba = 1.0 / (1.0 + np.exp(-mlp_test_logits))
     mlp_pr_auc = float(average_precision_score(y_test, mlp_test_proba))
-    mlp_metrics = metrics_at_threshold(y_test, mlp_test_proba, threshold)
+    val_proba = 1.0 / (1.0 + np.exp(-val_logits_after))
+    mlp_threshold = cheapest_threshold(y_val, val_proba)
+    mlp_metrics = metrics_at_threshold(y_test, mlp_test_proba, mlp_threshold)
+    mlp_at_lr = metrics_at_threshold(y_test, mlp_test_proba, threshold)
 
     stage2_pipeline = joblib.load(STAGE2_MODEL_PATH)
     lr_test_proba = stage2_pipeline.predict_proba(test)[:, 1]
@@ -313,8 +323,9 @@ def main():
     lr_metrics = metrics_at_threshold(y_test, lr_test_proba, threshold)
 
     no_skill_pr_auc = float(y_test.mean())
-    print(f"Test comparison at threshold {threshold:.2f} "
-          f"(no-skill PR-AUC {no_skill_pr_auc:.4f}):")
+    print(f"Test comparison, MLP threshold {mlp_threshold:.2f} (validation), "
+          f"LR threshold {threshold:.2f} (training out-of-fold), "
+          f"no-skill PR-AUC {no_skill_pr_auc:.4f}:")
     print(f"  MLP: PR-AUC {mlp_pr_auc:.4f}, "
           f"precision {mlp_metrics['precision']:.4f}, "
           f"recall {mlp_metrics['recall']:.4f}, "
@@ -336,6 +347,7 @@ def main():
         size_kb=size_kb, max_logit_diff=max_logit_diff,
         threshold=threshold, no_skill_pr_auc=no_skill_pr_auc,
         mlp_pr_auc=mlp_pr_auc, mlp_metrics=mlp_metrics,
+        mlp_threshold=mlp_threshold, mlp_at_lr=mlp_at_lr,
         lr_pr_auc=lr_pr_auc, lr_metrics=lr_metrics,
     )
     print(f"Report written: {REPORT_PATH}")
@@ -349,7 +361,7 @@ def write_report(**r):
     mlp, lr = r["mlp_metrics"], r["lr_metrics"]
     if mlp["cost_per_1000"] < lr["cost_per_1000"]:
         verdict = (
-            "The MLP is cheaper at the Stage 2 threshold on this test "
+            "The MLP is cheaper under the same threshold rule on this test "
             "set. Even so, one test set of 157 cancellations is a noisy "
             "basis for replacing a calibrated, interpretable logistic "
             "regression: the MLP was trained on 80% of the training "
@@ -363,14 +375,13 @@ def write_report(**r):
     else:
         verdict = (
             "Keep the Stage 2 logistic regression. The MLP does not beat "
-            "it on business cost at the Stage 2 threshold, it was "
+            "it on business cost under the same threshold rule, it was "
             "trained on only 80% of the training data, its probabilities "
             "are shifted by the positive-class weighting, and it offers "
             "no coefficients to audit. The cancellation signal in this "
             "data is mostly linear, so the extra capacity buys nothing. "
-            "Revisit a neural model only with materially more data, "
-            "richer features, and a threshold re-chosen for its own "
-            "probability scale."
+            "Revisit a neural model only with materially more data and "
+            "richer features."
         )
     assert len(verdict.split()) <= 150
 
@@ -453,11 +464,13 @@ to match: max absolute difference {r['max_logit_diff']:.3e}, under the
 1e-6 tolerance. Because BatchNorm running statistics live in the
 state_dict, eval-mode predictions reproduce exactly after reload.
 
-## 7. Test comparison at the Stage 2 threshold
+## 7. Test comparison under the Stage 2 threshold rule
 
-Both models are scored on the test set at threshold
-{r['threshold']:.2f}. No-skill PR-AUC (the positive rate) is
-{r['no_skill_pr_auc']:.4f}.
+The rule picks the cheapest threshold on predictions the model was not
+trained on. For logistic regression that is {r['threshold']:.2f}, from training
+out-of-fold predictions. For the MLP it is {r['mlp_threshold']:.2f}, from its
+validation set. The test set played no part in either choice. No-skill
+PR-AUC (the positive rate) is {r['no_skill_pr_auc']:.4f}.
 
 | Model | PR-AUC | Precision | Recall | Cost INR/1,000 |
 |---|---|---|---|---|
@@ -466,11 +479,10 @@ Both models are scored on the test set at threshold
 
 Confusion counts at the threshold, MLP: TP {mlp['tp']}, FP {mlp['fp']},
 FN {mlp['fn']}, TN {mlp['tn']}. Logistic regression: TP {lr['tp']},
-FP {lr['fp']}, FN {lr['fn']}, TN {lr['tn']}. One honest caveat: the
-MLP's positive-class weighting shifts its probability scale upward, so
-applying Stage 2's 0.10 threshold to it is a stricter test than
-applying a threshold chosen for the MLP itself. That is the comparison
-the brief asks for, and it is reported as-is.
+FP {lr['fp']}, FN {lr['fn']}, TN {lr['tn']}. The MLP's
+positive-class weighting shifts its probabilities upward, so the two
+thresholds are not interchangeable: at {r['threshold']:.2f} the MLP would flag almost
+every order and cost INR {r['mlp_at_lr']['cost_per_1000']:.2f}.
 
 ## 8. Recommendation
 

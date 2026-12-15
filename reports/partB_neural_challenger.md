@@ -97,28 +97,29 @@ to match: max absolute difference 0.000e+00, under the
 1e-6 tolerance. Because BatchNorm running statistics live in the
 state_dict, eval-mode predictions reproduce exactly after reload.
 
-## 7. Test comparison at the Stage 2 threshold
+## 7. Test comparison under the Stage 2 threshold rule
 
-Both models are scored on the test set at threshold
-0.10. No-skill PR-AUC (the positive rate) is
-0.0656.
+The rule picks the cheapest threshold on predictions the model was not
+trained on. For logistic regression that is 0.10, from training
+out-of-fold predictions. For the MLP it is 0.58, from its
+validation set. The test set played no part in either choice. No-skill
+PR-AUC (the positive rate) is 0.0656.
 
 | Model | PR-AUC | Precision | Recall | Cost INR/1,000 |
 |---|---|---|---|---|
-| MLP (Stage 3) | 0.2677 | 0.0725 | 0.9745 | 12466.56 |
+| MLP (Stage 3) | 0.2677 | 0.1955 | 0.5541 | 5756.69 |
 | Logistic regression (Stage 2) | 0.3387 | 0.2176 | 0.5987 | 5280.10 |
 
-Confusion counts at the threshold, MLP: TP 153, FP 1956,
-FN 4, TN 279. Logistic regression: TP 94,
-FP 338, FN 63, TN 1897. One honest caveat: the
-MLP's positive-class weighting shifts its probability scale upward, so
-applying Stage 2's 0.10 threshold to it is a stricter test than
-applying a threshold chosen for the MLP itself. That is the comparison
-the brief asks for, and it is reported as-is.
+Confusion counts at the threshold, MLP: TP 87, FP 358,
+FN 70, TN 1877. Logistic regression: TP 94,
+FP 338, FN 63, TN 1897. The MLP's
+positive-class weighting shifts its probabilities upward, so the two
+thresholds are not interchangeable: at 0.10 the MLP would flag almost
+every order and cost INR 12466.56.
 
 ## 8. Recommendation
 
-Keep the Stage 2 logistic regression. The MLP does not beat it on business cost at the Stage 2 threshold, it was trained on only 80% of the training data, its probabilities are shifted by the positive-class weighting, and it offers no coefficients to audit. The cancellation signal in this data is mostly linear, so the extra capacity buys nothing. Revisit a neural model only with materially more data, richer features, and a threshold re-chosen for its own probability scale.
+Keep the Stage 2 logistic regression. The MLP does not beat it on business cost under the same threshold rule, it was trained on only 80% of the training data, its probabilities are shifted by the positive-class weighting, and it offers no coefficients to audit. The cancellation signal in this data is mostly linear, so the extra capacity buys nothing. Revisit a neural model only with materially more data and richer features.
 
 ## 9. Limitations
 

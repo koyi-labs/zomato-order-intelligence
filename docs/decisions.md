@@ -18,9 +18,9 @@ sweep must be run again.
 
 **Context.** An MLP was trained as a challenger on the same split.
 
-**Decision.** Keep logistic regression. At threshold 0.10 the MLP cost INR
-12,466.56 per 1,000 test orders against INR 5,280.10, with PR-AUC 0.2677 against
-0.3387.
+**Decision.** Keep logistic regression. With each model at its own cheapest
+threshold, the MLP cost INR 5,756.69 per 1,000 test orders against INR 5,280.10,
+with PR-AUC 0.2677 against 0.3387.
 
 **Consequence.** The served model is 3.5 KB, fast and easy to inspect. It cannot
 learn interactions that are not supplied as features.
