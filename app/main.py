@@ -124,7 +124,7 @@ def predict_eta(features: OrderFeatures):
             error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="prediction failed")
     monitor.log_prediction(
-        "/predict/eta", round(eta, 4), None,
+        "/predict/eta", round(eta, 4), b.eta_confidence(eta),
         (time.perf_counter() - started) * 1000, b.eta_version)
     return {"eta_minutes": eta, "model_version": b.eta_version}
 

@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ETA_PATH = ROOT / "models" / "eta_pipeline.joblib"
 CANCEL_PATH = ROOT / "models" / "cancel_pipeline.joblib"
 THRESHOLD_PATH = ROOT / "models" / "cancel_threshold.json"
+ETA_CONFIDENCE_PATH = ROOT / "models" / "eta_confidence.json"
 TRAIN_PATH = ROOT / "data" / "train.csv"
 
 # Columns the saved pipelines expect; build_features drops what it does not use.
@@ -60,6 +61,8 @@ class ModelBundle:
         threshold_doc = json.loads(THRESHOLD_PATH.read_text(encoding="utf-8"))
         self.threshold = float(threshold_doc["threshold"])
         self.threshold_doc = threshold_doc
+        self.eta_confidence_bands = json.loads(
+            ETA_CONFIDENCE_PATH.read_text(encoding="utf-8"))["bands"]
         self.eta_version = _sha256(ETA_PATH, 12)
         self.cancel_version = _sha256(CANCEL_PATH, 12)
         self.data_version = _sha256(TRAIN_PATH)
@@ -104,6 +107,16 @@ class ModelBundle:
 
     def predict_eta(self, features):
         return float(self.eta.predict(self.to_frame(features))[0])
+
+    def eta_confidence(self, eta):
+        """Out-of-fold share of similar training ETAs within the tolerance.
+
+        Monitoring only: it is logged, never returned or used to change the
+        prediction. Built by scripts/partE_eta_confidence.py.
+        """
+        for band in self.eta_confidence_bands:
+            if band["upper_eta"] is None or eta <= band["upper_eta"]:
+                return band["confidence"]
 
     def predict_cancel(self, features):
         proba = float(self.cancel.predict_proba(self.to_frame(features))[:, 1][0])

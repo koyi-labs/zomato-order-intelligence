@@ -25,7 +25,7 @@ import pandas as pd  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
-from mlops.monitoring import LOG_PATH, monitor  # noqa: E402
+from mlops.monitoring import LOG_PATH, monitor, nearest_rank  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 N_ETA = 90
@@ -98,8 +98,14 @@ def main():
 
     gauge = summary["flagged_rate_last_100"]
     print("\n### Gauge")
-    print(f"  flagged share of the last 100 cancel-risk predictions: "
-          f"{gauge:.4f}" if gauge is not None else "  no cancel-risk predictions")
+    filled, size = summary["gauge_window_filled"], summary["gauge_window_size"]
+    if gauge is None:
+        print("  no cancel-risk predictions")
+    else:
+        print(f"  flagged share of recent cancel-risk predictions: {gauge:.4f} "
+              f"({summary['flagged_in_window']} of {filled})")
+        print(f"  window: up to the last {size} cancel-risk predictions; "
+              f"{filled} seen, so the denominator is {filled}")
 
     lat = summary["latency_ms"]
     print("\n### Latency (milliseconds, measured from the actual calls)")
@@ -120,13 +126,9 @@ def main():
         values = sorted(r["latency_ms"] for r in lines if r["endpoint"] == endpoint)
         if not values:
             continue
-
-        def pct(p, v=values):
-            rank = max(1, min(len(v), int(round(p / 100.0 * len(v) + 0.5))))
-            return v[rank - 1]
-
-        print(f"| {endpoint} | {len(values)} | {pct(50):.3f} | {pct(95):.3f} | "
-              f"{pct(99):.3f} |")
+        p50, p95, p99 = (nearest_rank(values, p) for p in (50, 95, 99))
+        print(f"| {endpoint} | {len(values)} | {p50:.3f} | {p95:.3f} | "
+              f"{p99:.3f} |")
 
     print("\nWhy P99 matters more than the average: the average is dominated by "
           "the many fast requests and hides the tail, but every customer in that "
@@ -136,8 +138,13 @@ def main():
 
     print(f"\n### 20 sample log lines from logs/predictions.jsonl "
           f"({len(lines)} written)")
-    for record in lines[:20]:
-        print(json.dumps(record))
+    # 8 ETA, 8 cancel-risk and 4 support lines, so every endpoint is visible.
+    for endpoint, count in (("/predict/eta", 8), ("/predict/cancel-risk", 8),
+                            ("/support/ask", 4)):
+        for record in [r for r in lines if r["endpoint"] == endpoint][:count]:
+            print(json.dumps(record))
+    assert all(r.get("confidence") is not None for r in lines
+               if r["endpoint"].startswith("/predict/")), "missing confidence"
 
     forbidden = {"customer_id", "restaurant_id", "order_id", "city", "question",
                  "answer", "body", "payload"}

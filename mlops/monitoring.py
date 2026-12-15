@@ -17,11 +17,14 @@ UUID is generated here and is not derived from any input field.
 Metrics held in memory for the life of the process:
 
 * counters - total predictions and total errors
-* gauge    - share of the last 100 cancel-risk predictions that were flagged
+* gauge    - share of the last 100 cancel-risk predictions that were flagged;
+             until 100 have been seen the denominator is the number seen so far,
+             and `gauge_window_filled` reports it so the two cannot be confused
 * latency  - full distribution, from which P50, P95 and P99 are computed
 """
 
 import json
+import math
 import threading
 import uuid
 from collections import deque
@@ -39,6 +42,16 @@ FORBIDDEN_KEYS = {
     "request_body", "body", "payload", "question", "answer", "api_key",
     "token", "password", "secret", "authorization",
 }
+
+
+def nearest_rank(values, p):
+    """Nearest-rank percentile: the value at rank ceil(p * n / 100)."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    # p * n / 100 rather than p / 100 * n: integer p and n keep this exact.
+    rank = max(1, math.ceil(p * len(ordered) / 100))
+    return ordered[rank - 1]
 
 
 class Monitor:
@@ -100,19 +113,22 @@ class Monitor:
 
     @property
     def flagged_rate_last_100(self):
-        """Gauge: share of the last 100 cancel-risk predictions flagged."""
+        """Gauge: share of the last 100 cancel-risk predictions flagged.
+
+        The denominator is min(100, cancel-risk predictions seen so far).
+        """
         if not self.recent_flags:
             return None
         return sum(self.recent_flags) / len(self.recent_flags)
 
+    @property
+    def gauge_window_filled(self):
+        """Gauge denominator: how many of the 100 window slots are in use."""
+        return len(self.recent_flags)
+
     def percentile(self, p):
         """Nearest-rank percentile of the observed latencies, in milliseconds."""
-        if not self.latencies_ms:
-            return None
-        ordered = sorted(self.latencies_ms)
-        # Nearest-rank: the smallest value at or above p percent of the data.
-        rank = max(1, min(len(ordered), int(round(p / 100.0 * len(ordered) + 0.5))))
-        return ordered[rank - 1]
+        return nearest_rank(self.latencies_ms, p)
 
     def summary(self):
         return {
@@ -120,6 +136,9 @@ class Monitor:
             "total_errors": self.total_errors,
             "by_endpoint": dict(self.by_endpoint),
             "flagged_rate_last_100": self.flagged_rate_last_100,
+            "flagged_in_window": sum(self.recent_flags),
+            "gauge_window_filled": self.gauge_window_filled,
+            "gauge_window_size": GAUGE_WINDOW,
             "latency_ms": {
                 "count": len(self.latencies_ms),
                 "p50": self.percentile(50),
