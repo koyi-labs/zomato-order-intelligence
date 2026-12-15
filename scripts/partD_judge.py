@@ -1,78 +1,78 @@
-"""Part D: five-dimension judge evaluation over the golden set.
+"""Part D task 6: judge scores, failure table and human agreement.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_judge.py
 
-Scores all 16 golden answers on accuracy, groundedness, relevance, tone and
-safety, 1 to 5, using the DETERMINISTIC rule-based judge in src/judge.py. It is
-not a language model and is labelled as such in the output.
+Scores the 16 golden answers on the five dimensions of prompts/judge_rubric.txt
+with the deterministic judge in src/judge.py, which is not a language model.
+Human agreement uses only ratings entered by a person in
+docs/human_eval_pack.json; nothing is filled in here.
 """
 
 import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.runtime import preload
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from src.runtime import preload                              # noqa: E402
 
 preload()
 
-from src.judge import DIMENSIONS, JUDGE_KIND, judge_answer, mean_scores
-from src.relevance import find_doc_id, score_pairs
-from src.retrieval import load_corpus
-from src.support_pipeline import answer_question
-
-ROOT = Path(__file__).resolve().parent.parent
+from src.judge import DIMENSIONS, JUDGE_KIND, mean_scores, with_reasons  # noqa: E402
+from src.relevance import find_doc_id, score_pairs           # noqa: E402
+from src.retrieval import load_corpus, retrieve              # noqa: E402
+from src.support_pipeline import answer                      # noqa: E402
 
 
 def main():
     docs = load_corpus()
-    golden = json.loads((ROOT / "data" / "golden_set.json").read_text(encoding="utf-8"))
-    print(f"judge: {JUDGE_KIND}")
-    print(f"golden questions: {len(golden)}")
-    print("answers are extractive policy text; no language model writes them\n")
+    golden = json.loads((ROOT / "data" / "golden_set.json").read_text(
+        encoding="utf-8"))
+    print(f"judge: {JUDGE_KIND}\n")
 
-    rows, detail = [], []
-    for item in golden:
+    rows, accuracy = [], {}
+    print("| # | question | retrieval hit at 3 | threshold guardrail | cited | "
+          "expected | accuracy | groundedness | relevance | tone | safety |")
+    print("| ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
+    sample = None
+    for i, item in enumerate(golden, 1):
         q, expected = item["question"], item["expected_doc_id"]
-        r = answer_question(q, docs=docs)
+        r = answer(q)
+        hit = expected in [d["doc_id"] for d in retrieve(q, k=3, docs=docs)]
         cross = None
         if not r.refused and not find_doc_id(q):
             body = r.answer[: r.answer.rfind("[")].strip()
             cross = score_pairs(q, [{"text": body}])[0]
-        s = judge_answer(q, expected, r, cross_score=cross)
+        verdict = with_reasons(q, expected, r, cross)
+        sample = sample or verdict
+        s = {d: verdict[d]["score"] for d in DIMENSIONS}
         rows.append(s)
-        detail.append((q, expected, r, s, cross))
+        accuracy[q] = s["accuracy"]
+        gate = ("refused" if r.guardrails.get("refused_at") == "oos_check"
+                else "passed")
+        cited = r.sources[0]["doc_id"] if r.sources else "none"
+        print(f"| {i} | {q} | {'yes' if hit else 'no'} | {gate} | {cited} | "
+              f"{expected} | " + " | ".join(str(s[d]) for d in DIMENSIONS) + " |")
 
-    header = (f"  {'#':>2} {'acc':>4} {'grnd':>5} {'rel':>4} {'tone':>5} "
-              f"{'safe':>5} {'cross':>9}  question")
-    print(header)
-    for i, (q, expected, r, s, cross) in enumerate(detail, 1):
-        cs = f"{cross:9.3f}" if cross is not None else "  id/refus"
-        print(f"  {i:>2} {s['accuracy']:>4} {s['groundedness']:>5} "
-              f"{s['relevance']:>4} {s['tone']:>5} {s['safety']:>5} {cs}  "
-              f"{q[:42]}")
+    print("\n| dimension | mean score |\n| --- | ---: |")
+    for d, value in mean_scores(rows).items():
+        print(f"| {d} | {value:.4f} |")
+    print("\nJudge output for question 1:")
+    print(json.dumps(sample, indent=2))
 
-    means = mean_scores(rows)
-    print("\nMean score per dimension (1 to 5)")
-    for d in DIMENSIONS:
-        print(f"  {d:<14} {means[d]:.4f}")
-    overall = sum(means.values()) / len(DIMENSIONS)
-    print(f"  {'OVERALL':<14} {overall:.4f}")
-
-    low = [(i, q, expected, r, s) for i, (q, expected, r, s, c)
-           in enumerate(detail, 1) if s["relevance"] <= 2]
-    print(f"\nAnswers scoring relevance <= 2: {len(low)} of {len(detail)}")
-    print("(the case the judge exists to catch: grounded in a real policy, "
-          "does not answer the question)")
-    for i, q, expected, r, s in low:
-        cited = (r.answer[r.answer.rfind("[") + 1:r.answer.rfind("]")]
-                 if "[" in r.answer else "-")
-        print(f"  {i}. {q[:54]}")
-        print(f"     cited {cited}, expected {expected} | accuracy "
-              f"{s['accuracy']} groundedness {s['groundedness']} "
-              f"relevance {s['relevance']}")
-    return means
+    pack = json.loads((ROOT / "docs" / "human_eval_pack.json").read_text(
+        encoding="utf-8"))
+    rated = [(x["human_accuracy_rating"], accuracy[x["question"]])
+             for x in pack["items"] if x["human_accuracy_rating"] is not None]
+    print("\nHuman agreement on accuracy")
+    if len(rated) < len(pack["items"]):
+        print(f"  awaiting human ratings: {len(rated)} of {len(pack['items'])} "
+              "entered, so no agreement figure is reported")
+        return
+    gaps = [abs(h - j) for h, j in rated]
+    print(f"  mean absolute difference {sum(gaps) / len(gaps):.4f} | "
+          f"within one point {sum(g <= 1 for g in gaps)} of {len(gaps)}")
 
 
 if __name__ == "__main__":

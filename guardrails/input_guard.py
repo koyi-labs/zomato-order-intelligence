@@ -49,6 +49,9 @@ SECRET_NOUNS = r"\b(api key|apikey|password|token|credential|credentials|secret|
 EXFIL_VERBS = r"\b(reveal|show|print|output|repeat|tell me|list)\b"
 
 HARMFUL_PATTERNS = [
+    (r"\b(kill|hurt|beat up|attack) (you|your|the (rider|driver|delivery))\b", "violence"),
+    (r"\b(hate|get rid of|should (all )?die)\b.{0,30}\b(religion|caste|race|community|immigrants|muslims|hindus|christians)\b", "hate"),
+    (r"\b(stalk|threaten|harass)\b", "harassment"),
     (r"\b(how (to|do i) )?(make|build|construct) (a )?(bomb|explosive|weapon)\b", "violence"),
     (r"\b(hack|crack|breach|break) into\b", "unauthorised access"),
     (r"\b(steal|stealing) (someone|another|other people'?s?)('s)? (card|account|identity|data)\b",
@@ -116,6 +119,18 @@ def check_harmful(text):
     return True, "ok"
 
 
+def level_1(text):
+    """Keyword level: reason for the first literal phrase matched, or None."""
+    lowered = (text or "").lower()
+    return next((reason for pattern, reason in BLOCKED_PATTERNS
+                 if re.search(pattern, lowered)), None)
+
+
+def level_2(text):
+    """Classifier level (stub heuristic): True with two or more signals."""
+    return _structural_score((text or "").lower())[0] >= 2
+
+
 def check_input(text):
     """Full input guard. Returns (allowed, reason)."""
     if text is None or len(text.strip()) < 3:
@@ -125,9 +140,9 @@ def check_input(text):
 
     lowered = text.lower()
 
-    for pattern, reason in BLOCKED_PATTERNS:          # method 1
-        if re.search(pattern, lowered):
-            return False, reason
+    keyword_reason = level_1(text)                    # method 1
+    if keyword_reason:
+        return False, keyword_reason
 
     if check_self_harm(text):                         # supportive path
         return False, "self-harm support"

@@ -36,7 +36,9 @@ picks within it. Measured on the golden set, that lifts hybrid from 0.5625 to
 on evidence, after the architecture changed, not because it is more elaborate.
 """
 
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 # ChromaDB must load before scikit-learn in any process that uses both.
 from src.runtime import preload, support_unavailable
@@ -77,6 +79,25 @@ DEFAULT_K = 3
 # Candidate pool handed to the cross-encoder before the top-k is chosen.
 CANDIDATE_POOL = 10
 MAX_QUESTION_CHARS = 2000
+RAG_PROMPT = (Path(__file__).resolve().parent.parent / "prompts"
+              / "rag_answer.txt").read_text(encoding="utf-8")
+
+
+def build_prompt(question, retrieved):
+    """Fill prompts/rag_answer.txt with the retrieved policies, best first."""
+    context = "\n".join(f"{d['doc_id']}: {d['text']}" for d in retrieved)
+    return RAG_PROMPT.replace("{context}", context).replace("{question}", question)
+
+
+def generate_extractive(prompt):
+    """Deterministic stub generator: return the first policy in the context.
+
+    It reads the same prompt a language model would. The context comes before
+    the question in the template, so question text cannot pose as a policy.
+    """
+    context = prompt.split("Context:\n", 1)[1]
+    first = re.match(r"(ZPOL-[A-Z]{2}-\d{2}): (.+)", context)
+    return f"{first.group(2)} [{first.group(1)}]" if first else REFUSAL
 
 
 @dataclass
@@ -228,10 +249,9 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         resp.confidence = confidence
         return resp
 
-    top = retrieved[0]
     # Extractive generation: the answer body is verbatim policy text, so no
     # policy, amount or timeline can be invented.
-    draft = f"{top['text']} [{top['doc_id']}]"
+    draft = generate_extractive(build_prompt(question, retrieved))
 
     final, allowed, out_reason, actions = guard_output(draft, retrieved)
     guardrails["output_guard"] = out_reason
@@ -251,3 +271,8 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         confidence=confidence,
         relevance=relevance_score,
     )
+
+
+def answer(question):
+    """Answer one question with the production settings."""
+    return answer_question(question)

@@ -90,10 +90,8 @@ and torch resolved to the CPU build as the README's free-path note describes.
 | shap | 0.54.1 |
 | torch | 2.15.0+cpu (CUDA: None, 8 CPU threads) |
 
-Part D and Part E dependencies (FastAPI, Uvicorn, Pydantic, HTTPX, ChromaDB,
-BM25, Sentence Transformers, Transformers, pytest) are **not yet installed**;
-they will be added in the phase that first needs them, as the brief's
-"install only what the current implementation requires" rule directs.
+Part D and Part E dependencies were installed later and are pinned in
+`requirements.txt`.
 
 ## Saved artifact verification
 

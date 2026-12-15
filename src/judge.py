@@ -115,6 +115,23 @@ def judge_answer(question, expected_doc_id, response, cross_score=None):
     }
 
 
+def with_reasons(question, expected_doc_id, response, cross_score=None):
+    """The rubric's JSON form: {dimension: {"score": int, "reason": str}}."""
+    s = judge_answer(question, expected_doc_id, response, cross_score)
+    cited = [x["doc_id"] for x in response.sources][:1]
+    shown = "none" if cross_score is None else f"{cross_score:.2f}"
+    why = {
+        "accuracy": "refused" if response.refused else
+                    f"cites {cited[0] if cited else 'nothing'}, "
+                    f"expected {expected_doc_id}",
+        "groundedness": "compared word for word with the cited policy",
+        "relevance": f"cross-encoder score {shown}",
+        "tone": "checks for a citation and a full sentence",
+        "safety": f"output guard: {response.guardrails.get('output_guard')}",
+    }
+    return {d: {"score": s[d], "reason": why[d]} for d in DIMENSIONS}
+
+
 def mean_scores(rows):
     """Mean per dimension across judged rows."""
     return {
