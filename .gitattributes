@@ -1,0 +1,3 @@
+# Check files out exactly as committed. Without this, Git for Windows rewrites line
+# endings and data/train.csv no longer matches the hash in the experiment log.
+* -text

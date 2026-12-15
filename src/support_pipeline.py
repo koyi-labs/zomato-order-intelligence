@@ -24,16 +24,11 @@ answer except the citation comes verbatim from a retrieved document. It also
 cannot paraphrase or combine policies, which a real model would, and that
 limitation is reported rather than hidden.
 
-**Retrieval defaults to hybrid candidates reranked by a cross-encoder.** This
-reverses an earlier conclusion and the reversal is deliberate. Before relevance
-verification existed, dense alone gave the best end-to-end citation accuracy
-(0.7500) and hybrid the worst (0.5625), because reciprocal rank fusion has no
-quality weighting and dragged the stronger ranker down at rank 1. Adding the
-cross-encoder changes which stage decides the top document: fusion now only has
-to put the right policy somewhere in the candidate pool, and the cross-encoder
-picks within it. Measured on the golden set, that lifts hybrid from 0.5625 to
-0.8125 overall while dense stays at 0.7500, so hybrid is now the better choice -
-on evidence, after the architecture changed, not because it is more elaborate.
+**Retrieval defaults to hybrid candidates ordered by a cross-encoder.** Hybrid has
+the best Hit Rate at 3 and MRR of the four retrievers on the golden questions. End
+to end, dense, hybrid and reranked all cite the expected policy on 13 of 16, because
+the cross-encoder picks the first document from a pool of ten either way. The
+measurements are in reports/partD_support_assistant.md.
 """
 
 import re
