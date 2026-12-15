@@ -92,7 +92,7 @@ anomaly rate (120 of 11960) and lands near-perfect.
 | 0.01 | 120 | 117 | 0.9750 | 0.9750 | 0.9750 |
 | 0.02 | 240 | 120 | 0.5000 | 1.0000 | 0.6667 |
 
-Deployment note: Deploy the isolation forest, not the z-score rule. A z-score detector fails when anomalies inflate the mean and standard deviation it is judged against (masking), when the underlying distribution is heavy-tailed rather than normal, and when abnormality lives in feature combinations rather than one column. Those conditions are present here: order value is strongly right-skewed (Part A skew 10.58) and its standard deviation is inflated by the injected extremes. The z-score rule still caught everything only because the injected values sit far beyond mean + 3 sigma; subtler production fraud would slip under the raised threshold. Monitor flagged rate and precision weekly and retune contamination deliberately.
+Deployment note: Deploy the z-score rule: it has the best F1 in the table (1.0000 against 0.9750) and is the easiest to explain. A z-score rule fails under strong skew and when many extreme values inflate the mean and standard deviation that they are judged against (masking). Both conditions are present here: order value has a skewness of 10.58 and its standard deviation, INR 2,721, is inflated by the injected baskets. The rule still works only because those baskets sit far above its cut-off of about INR 9,184; a fraudulent INR 6,000 basket would pass. Run the isolation forest beside it as a weekly review list, and switch if smaller abnormal baskets appear.
 
 ## 4. Restaurant recommender
 
