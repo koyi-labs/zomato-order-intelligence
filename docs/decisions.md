@@ -60,14 +60,25 @@ Start-up previously failed, which took down the prediction endpoints as well.
 reports that the process is alive, not that the assistant is ready; the refusal
 reason `knowledge index unavailable` shows that state.
 
+## Decision 6: keep the served cancellation model for this release
+
+**Context.** Removing `city` improves the selection ratio from 0.696 to 0.921 at a
+test cost 1.5 percent higher (`reports/scientific_experiments.md`).
+
+**Decision.** Record the result and keep the current model, so that every reported
+figure refers to the model that is served.
+
+**Consequence.** The fairness flag stays open in this release and is listed as a
+known problem. People, not the model, decide on high-risk orders.
+
 ## Risk register
 
 | Risk | Likelihood | Impact | Current control | Remaining action |
 | --- | --- | --- | --- | --- |
 | Assistant quotes a real but wrong policy | High (3 of 16) | High | Citation shown, similarity threshold | Human ratings, then better first-rank selection |
-| City bias in cancellation flags | High (ratio 0.6959) | Medium | Reported per city, people decide in the top band | Retrain without `city` after approval |
+| City bias in cancellation flags | High (ratio 0.6959) | Medium | Reported per city, people decide in the top band | Drop `city` in a future version |
 | Input data breaks upstream | Medium | High | Data-quality gate, KS and PSI checks | Run the drift check daily |
-| Costs behind the threshold are wrong | Medium | Medium | Costs stated, sweep is repeatable | Confirm costs with operations |
+| Costs behind the threshold are wrong | Medium | High | Costs stated, sweep is repeatable | Confirm costs with operations; experiment 3 shows up to 73% extra cost |
 | Prompt injection reworded past the filter | Medium (2 of 10 missed) | Low | Two-level input guard, answers limited to policy text | Extend the test set with new rewordings |
 | Tampered model file runs code on load | Low | High | SHA-256 recorded for each artefact | Check the hash before loading |
 | Personal data reaches a log | Low | High | Forbidden-key check on every write | Keep the check in the release tests |

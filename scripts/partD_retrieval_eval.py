@@ -18,8 +18,8 @@ expected_doc_id appears, or "miss" when it is absent from the top 10; Hit Rate
 at 3 and Mean Reciprocal Rank are computed from that table, with a miss scoring
 0 in the MRR.
 
-The earlier TF-IDF variant in scripts/partD_retrieval.py is kept as a baseline
-and is not replaced by this script.
+The first TF-IDF version was removed; its results are in the verification log
+and in Git history.
 """
 
 import json

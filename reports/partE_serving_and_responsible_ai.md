@@ -27,8 +27,13 @@ offline predictions for five test orders (largest difference 0, limit 1e-9).
 `python:3.12-slim`, installs requirements before copying code, and starts Uvicorn
 on 0.0.0.0:8000. It installs the CPU build of torch to keep the image small. The
 Chroma store is not in the build context, so `/support/ask` in a new container
-returns the refusal text with `refused` true while the other endpoints work. The
-verification log records whether the image has been built and run.
+returns the refusal text with `refused` true while the other endpoints work.
+
+The image build was not executed. Docker is not installed on Windows here, and the
+only Docker Engine on the computer is in a Linux environment reserved for other
+work. The assignment's alternative was used: the same API was run with Uvicorn, and
+the verification log has the commands and the `/health` result. The `Dockerfile` is
+therefore untested.
 
 ## 3. Release gates
 
@@ -155,7 +160,8 @@ Ranking quality is unchanged in cross-validation and the ratio rises above 0.80.
 The trade-off is a test cost INR 81.52 higher per 1,000 orders (1.5 percent),
 although the out-of-fold training cost is INR 76.81 lower. On real data, where
 cities may truly differ, the loss could be larger. The served model has not been
-changed; the recommendation is to adopt this in the next version.
+changed; the recommendation is to adopt this in a future version. Repeated
+cross-validation and intervals are in `reports/scientific_experiments.md`.
 
 ### Privacy
 
@@ -244,4 +250,4 @@ automatically.
 ### Documentation
 
 `docs/model_card_eta.md`, `docs/model_card_cancel_risk.md`, and
-`docs/decisions.md`, which holds five decision records and the risk register.
+`docs/decisions.md`, which holds six decision records and the risk register.

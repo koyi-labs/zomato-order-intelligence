@@ -23,6 +23,10 @@ All figures are on held-out data unless stated otherwise.
 | D. Assistant | 13 of 16 golden questions cite the right policy; ticket triage accuracy 0.74 | `reports/partD_support_assistant.md` |
 | E. Service | API matches offline predictions; release gates pass; fairness check flagged | `reports/partE_serving_and_responsible_ai.md` |
 
+Beyond the assignment, `reports/scientific_experiments.md` describes four further
+experiments, and `reports/operational_scenarios.md` tests how the service behaves
+when something goes wrong.
+
 ## Known problems
 
 - The cancellation model uses `city`, and its selection ratio across cities is
@@ -46,9 +50,10 @@ All figures are on held-out data unless stated otherwise.
 | `mlops/` | Release gates, monitoring and drift |
 | `models/` | Saved models, threshold and ETA confidence bands |
 | `prompts/` | Triage, answer, judge and security prompts |
-| `experiments/` | Experiment log |
+| `experiments/` | Experiment logs |
 | `tests/` | API checks |
-| `reports/` | One report per Part or stage |
+| `reports/` | One report per Part or stage, plus experiments and scenarios |
+| `reports/metrics/` | Printed output of each evaluation script |
 | `docs/` | Verification log, model cards, decisions, rubric matrix |
 
 `logs/` and `chroma_store/` are created locally and are not committed.
@@ -120,6 +125,8 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/partE_fairness.py` | `selection ratio below 0.80: YES - FLAGGED` |
 | `scripts/partE_privacy.py` | `38 fields in 8 files` |
 | `scripts/partE_oversight.py` | `upper edge 0.26` |
+| `scripts/research_experiments.py` | `Rule met: yes` for experiment 1 |
+| `scripts/operational_scenarios.py` | `6 of 7 scenarios handled` |
 
 Seeds are fixed at 42, except in the generator, which uses its own seed, 2026. On
 Windows the generator writes different line endings; the values are the same.
@@ -133,7 +140,9 @@ Neural network figures can differ in the fourth decimal place between machines.
 - **Embeddings:** all-MiniLM-L6-v2, stored in ChromaDB, with a local cross-encoder.
 - **SHAP values:** XGBoost's built-in TreeSHAP, because no `shap` release supports
   both pinned NumPy and XGBoost versions (`docs/environment.md`).
-- **Docker:** the verification log records whether the image was built.
+- **Docker:** the image has not been built. Docker is not installed on Windows here,
+  and the only Docker Engine on the computer is reserved for other work. The API
+  was checked with Uvicorn instead.
 
 ## Data dictionary
 

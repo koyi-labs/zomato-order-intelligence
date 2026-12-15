@@ -28,7 +28,7 @@ installation is untouched:
 ```
 uv python install 3.12
 -> Installed Python 3.12.16
-C:\Users\Srina\AppData\Roaming\uv\python\cpython-3.12.16-windows-x86_64-none\python.exe
+<user profile>\uv\python\cpython-3.12.16-windows-x86_64-none\python.exe
 ```
 
 The project virtual environment is `.venv/` in the repository root (gitignored):
