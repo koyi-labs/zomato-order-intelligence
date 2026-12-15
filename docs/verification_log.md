@@ -281,7 +281,7 @@ Interactions 19694 ratings, 2996 users, 80 restaurants, sparsity 0.9178
 Holdout 15755 train / 3939 test; global-mean RMSE 1.1751, item-based RMSE 1.0055
 ```
 
-Verified against the master prompt's Part C checklist: feature construction and
+Verified against the Part C requirements: feature construction and
 scaling, K-Means over K=2..7, WCSS elbow, Dunn index computed from its definition,
 K selection by both criteria agreeing on K=3, named segment profiles with one
 action each, PCA explained variance and centroids, all three anomaly detectors,
@@ -2290,3 +2290,29 @@ reproduced the four split files and both reports exactly.
 The Part C recommendation was then changed from the isolation forest to the
 z-score rule. The assignment asks for a method the table supports, and the z-score
 rule has the higher F1 (1.0000 against 0.9750). No measured value changed.
+
+## Part E task 2: Docker statement (15 December 2026)
+
+The image build could not be executed, so neither `docker build` nor `docker run` has
+been tested. Docker is not installed on Windows on this computer, and the Linux
+environment that has Docker Engine is reserved for other work. The assignment's
+alternative applies: the same API was run locally with Uvicorn ("Live Uvicorn
+verification" above, `GET /health -> 200 {"status":"ok"}`). The commands that would
+be used are:
+
+```
+docker build -t zomato-order-intelligence .
+docker run --rm -p 8000:8000 zomato-order-intelligence
+curl http://localhost:8000/health
+```
+
+The Chroma store is not in the build context, so `/support/ask` in a container would
+return the refusal text with `refused` true.
+
+## Supplementary experiments and scenarios (15 December 2026)
+
+`scripts/research_experiments.py`, `scripts/research_generation.py` and
+`scripts/operational_scenarios.py` exited 0. Adding experiments 5 to 7 left all 58
+earlier values of experiments 1 to 4 unchanged. Ten of 12 scenarios are handled; the
+two known gaps are a wrong policy for a missing item and near-domain questions that
+no policy covers.

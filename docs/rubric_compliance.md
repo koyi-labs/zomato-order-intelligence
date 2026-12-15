@@ -87,14 +87,16 @@ Evidence is in the named report and in `docs/verification_log.md` (VL).
 | Task | Marks | Requirement | Evidence | Status |
 | --- | ---: | --- | --- | --- |
 | E1 | 3.5 | Six endpoints, parity within 1e-9, 422, refused injection | 29 checks, difference 0 | PASS |
-| E2 | 1.5 | Pinned requirements, ignore files, Dockerfile, build and run | Files written; image not built | PARTIAL |
+| E2 | 1.5 | Pinned requirements, ignore files, Dockerfile, build and run | Files written; image not built, so the Uvicorn alternative is recorded in VL | PASS by the stated alternative |
 | E3 | 2.5 | Three gates, one passing and one failing run | Exit codes 0 and 1, named reasons | PASS |
 | E4 | 2 | JSON logs, three metric types, 200 requests | 0 errors; percentiles and 20 lines in VL | PASS |
 | E5 | 2 | KS and PSI, shifted set, retraining rule | Reference counts reproduced | PASS |
 | E6 | 3 | Fairness, privacy, model cards, decisions, oversight | Part E report section 6 | PASS |
 | E7 | 1.5 | 12 commits on 8 days on `main`, README | 5 days so far; not merged | PARTIAL |
 
-**Gap in E2.** Build and run the image and record the `/health` result.
+**Note on E2.** The assignment allows a Uvicorn run when Docker cannot be used. Docker is
+not installed on Windows here and the Linux environment is reserved for other work. The
+`Dockerfile` has therefore been read but never built.
 
 **Gap in E7.** Commits are needed on three more days between 16 and 20 December,
 followed by the merge to `main`.

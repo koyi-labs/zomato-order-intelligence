@@ -1,8 +1,9 @@
 # Operational scenarios
 
-Seven situations a live service could meet, each run against the real API, models
-and release checks with `scripts/operational_scenarios.py`. The script exits with
-an error if a scenario that should be handled is not. The inputs are simulated.
+Twelve situations a live service could meet, each run against the project's API,
+models and checks with `scripts/operational_scenarios.py`. The script exits with an
+error if a scenario that should be handled is not. The inputs are simulated and the
+service has never been deployed, so this shows behaviour, not production performance.
 
 | # | Scenario | What should happen | Outcome |
 | ---: | --- | --- | --- |
@@ -13,6 +14,11 @@ an error if a scenario that should be handled is not. The inputs are simulated.
 | 5 | Hostile or sensitive messages | Refused or supported, not logged | Handled |
 | 6 | Missing item complaint | Right policy quoted | Known gap |
 | 7 | Policy index missing on a new server | Predictions keep working | Handled |
+| 8 | Order likely to be cancelled | Flagged for a person to call | Handled |
+| 9 | Abnormal basket | Caught by the anomaly rule | Handled |
+| 10 | New user or unrated restaurant | Safe fallback rating | Handled |
+| 11 | Questions no policy covers | Refused | Known gap |
+| 12 | Personal data in a drafted answer | Masked | Handled |
 
 ## 1. Distance feed stuck at one value
 
@@ -62,3 +68,46 @@ should offer a person to talk to.
 Observed (health status, ETA status, support refused, reason): `[200, 200, true, "knowledge index unavailable"]`.
 
 Only the assistant is affected, and its refusal says why.
+
+## 8. Order likely to be cancelled
+
+A 14 km cash order in heavy rain with a rider already carrying six orders. Observed:
+cancel probability 0.915, against 0.036 for an ordinary order; flagged: True.
+
+The probability is above 0.26, the edge of the top band in the oversight policy, so a
+person calls the customer. The model never cancels an order by itself.
+
+## 9. Abnormal basket
+
+Thirty items worth INR 25,000. Observed: the Part C z-score limit is INR 9,184, so
+this basket is caught and an ordinary INR 450 basket is not.
+
+The API still returns predictions for it. The anomaly rule is an offline check and is
+not connected to the API, so acting on it would need a further step. Its perfect score
+in Part C reflects how the synthetic anomalies were made, far above normal values;
+real fraud or data-entry errors would be harder to separate.
+
+## 10. New user or unrated restaurant
+
+Observed: a user with no ratings gets 2.9352, the global mean, for all 80 restaurants.
+User 1 gets 2.1429, their own mean, for a restaurant nobody has rated.
+
+These fallbacks are safe but not personal: every restaurant ties for a new user. A
+real service would show popular restaurants until the user has rated a few.
+
+## 11. Questions no policy covers
+
+Observed: far-domain questions refused: 4 of 4; near-domain questions refused: 1 of 4.
+
+A question such as "Can I book a table at the restaurant for tonight?" shares words
+with the policies, so its similarity passes the 0.30 threshold and the customer gets
+an unrelated policy. Raising the threshold refuses more of these but also refuses
+answerable questions (Part D report, threshold sweep).
+
+## 12. Personal data in a drafted answer
+
+Observed: `Write to [email redacted] or [phone redacted] about card [card redacted], or
+visit [link removed]`.
+
+The masks work on fixed patterns. Names and addresses written in plain words are not
+detected.

@@ -161,7 +161,7 @@ The trade-off is a test cost INR 81.52 higher per 1,000 orders (1.5 percent),
 although the out-of-fold training cost is INR 76.81 lower. On real data, where
 cities may truly differ, the loss could be larger. The served model has not been
 changed; the recommendation is to adopt this in a future version. Repeated
-cross-validation and intervals are in `reports/scientific_experiments.md`.
+cross-validation and intervals are in `docs/scientific_model_improvements.md`.
 
 ### Privacy
 

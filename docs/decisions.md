@@ -63,7 +63,7 @@ reason `knowledge index unavailable` shows that state.
 ## Decision 6: keep the served cancellation model for this release
 
 **Context.** Removing `city` improves the selection ratio from 0.696 to 0.921 at a
-test cost 1.5 percent higher (`reports/scientific_experiments.md`).
+test cost 1.5 percent higher (`docs/scientific_model_improvements.md`).
 
 **Decision.** Record the result and keep the current model, so that every reported
 figure refers to the model that is served.

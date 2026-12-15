@@ -3,11 +3,12 @@
 Run from the repository root (the policy index must exist):
     PYTHONPATH=. python scripts/research_experiments.py
 
-Each experiment states its decision rule in RULES. The rules for E2 to E4 were
+Each experiment states its decision rule in RULES. The rules for E2 to E6 were
 written before their results were seen. E1 follows up the Part E fairness finding,
 so its main result was already known. Choices use training or development data;
-the test set and the golden questions only report. One row per result goes to experiments/research_log.csv,
-which is rewritten on every run.
+the test set and the golden questions only report. One row per result goes to
+experiments/betterment_experiments.csv. Rows E1 to E6 are rewritten on every run;
+rows E7 belong to scripts/research_generation.py and are kept.
 """
 
 import csv
@@ -25,9 +26,12 @@ import joblib                                                 # noqa: E402
 import numpy as np                                            # noqa: E402
 import pandas as pd                                           # noqa: E402
 from sklearn.base import clone                                # noqa: E402
-from sklearn.metrics import average_precision_score           # noqa: E402
+from sklearn.calibration import CalibratedClassifierCV        # noqa: E402
+from sklearn.metrics import (                                 # noqa: E402
+    average_precision_score, brier_score_loss, log_loss,
+)
 from sklearn.model_selection import (                         # noqa: E402
-    KFold, StratifiedKFold, cross_val_predict,
+    KFold, StratifiedKFold, cross_val_predict, train_test_split,
 )
 
 from src.relevance import find_doc_id, rerank                 # noqa: E402
@@ -46,6 +50,11 @@ RULES = {
           "more than re-tuning, for every cost pair tried.",
     "E4": "Recommend the ordering with the most correct first documents on the "
           "development questions; keep the current one on a tie.",
+    "E5": "Recommend a calibrated variant only if it lowers both Brier score and "
+          "log loss on out-of-fold training predictions and does not raise "
+          "out-of-fold cost at its own tuned threshold.",
+    "E6": "Call the windows valid if test coverage is within 2 points of nominal "
+          "at 80, 90 and 95 percent.",
 }
 LOG = []
 
@@ -120,6 +129,17 @@ def city_exclusion(train, test, model):
     print(f"\nRule met: {'yes' if ok else 'no'}. The served model is unchanged.\n")
 
 
+def bands(df):
+    b = pd.cut(df["distance_km"], [-np.inf, 3, 7, np.inf],
+               labels=["short", "medium", "long"]).astype(object)
+    return b.fillna("missing").to_numpy()
+
+
+def width(err, level=0.9):    # conformal quantile with the finite-sample step
+    k = min(len(err), int(np.ceil(level * (len(err) + 1))))
+    return np.sort(err)[k - 1]
+
+
 def eta_intervals(train, test, model):
     print(f"## E2. Delivery windows with 90 percent coverage\nRule: {RULES['E2']}\n")
     y = train["delivery_time_min"].to_numpy()
@@ -127,15 +147,6 @@ def eta_intervals(train, test, model):
                             cv=KFold(5, shuffle=True, random_state=SEED))
     err = np.abs(y - oof)
     terr = np.abs(test["delivery_time_min"].to_numpy() - model.predict(test))
-
-    def bands(df):
-        b = pd.cut(df["distance_km"], [-np.inf, 3, 7, np.inf],
-                   labels=["short", "medium", "long"]).astype(object)
-        return b.fillna("missing").to_numpy()
-
-    def width(e):              # conformal quantile with the finite-sample step
-        k = min(len(e), int(np.ceil(0.9 * (len(e) + 1))))
-        return np.sort(e)[k - 1]
 
     trb, teb = bands(train), bands(test)
     single = width(err)
@@ -223,6 +234,100 @@ def first_document():
     print(f"\nChosen on development questions: {best}.")
 
 
+def calibration(train, test, model):
+    print(f"\n## E5. Calibrating the cancellation probability\nRule: {RULES['E5']}\n")
+    y, yt = train["cancelled"].to_numpy(), test["cancelled"].to_numpy()
+    inner = StratifiedKFold(5, shuffle=True, random_state=SEED + 1)
+    outer = StratifiedKFold(5, shuffle=True, random_state=SEED)
+    weighted = clone(model).set_params(model__class_weight="balanced")
+    wrap = lambda m, how: CalibratedClassifierCV(clone(m), method=how, cv=inner)
+    variants = {"served": clone(model), "served, sigmoid": wrap(model, "sigmoid"),
+                "served, isotonic": wrap(model, "isotonic"),
+                "class-weighted": weighted,
+                "class-weighted, sigmoid": wrap(weighted, "sigmoid")}
+
+    def gap(truth, p):        # mean |observed - predicted| over ten equal-count bins
+        parts = np.array_split(np.argsort(p, kind="stable"), 10)
+        return sum(len(i) * abs(truth[i].mean() - p[i].mean()) for i in parts) / len(p)
+
+    out, proba = {}, {}
+    for name, m in variants.items():
+        oof = cross_val_predict(m, train, y, cv=outer, method="predict_proba")[:, 1]
+        p = proba[name] = clone(m).fit(train, y).predict_proba(test)[:, 1]
+        t = min(GRID, key=lambda g: cost(y, oof >= g))
+        out[name] = {
+            "training Brier score": brier_score_loss(y, oof),
+            "training log loss": log_loss(y, oof),
+            "training calibration gap": gap(y, oof),
+            "training PR-AUC": average_precision_score(y, oof),
+            "tuned threshold": t, "training cost per 1,000": cost(y, oof >= t),
+            "test Brier score": brier_score_loss(yt, p),
+            "test log loss": log_loss(yt, p), "test calibration gap": gap(yt, p),
+            "test PR-AUC": average_precision_score(yt, p),
+            "test mean prediction": p.mean(),
+            "test cost, tuned threshold": cost(yt, p >= t),
+            "test cost, threshold 0.10": cost(yt, p >= THRESHOLD)}
+    print("| measure | " + " | ".join(out) + " |\n| --- |" + " ---: |" * len(out))
+    for m in out["served"]:
+        print(f"| {m} | " + " | ".join(f"{out[v][m]:.4f}" for v in out) + " |")
+        for v in out:
+            record("E5", v, m, out[v][m])
+    base, met = out["served"], []
+    for v in ("served, sigmoid", "served, isotonic", "class-weighted, sigmoid"):
+        if (out[v]["training Brier score"] < base["training Brier score"]
+                and out[v]["training log loss"] < base["training log loss"]
+                and out[v]["training cost per 1,000"]
+                <= base["training cost per 1,000"]):
+            met.append(v)
+    rng, d = np.random.default_rng(SEED), []
+    loss = {v: (proba[v] - yt) ** 2 for v in ("served", "served, sigmoid")}
+    for _ in range(2000):
+        i = rng.integers(0, len(yt), len(yt))
+        d.append((loss["served, sigmoid"][i] - loss["served"][i]).mean())
+    lo, hi = np.percentile(d, [2.5, 97.5])
+    print(f"\nRule met by: {', '.join(met) or 'none'}. Test Brier change from sigmoid "
+          f"calibration, 95 percent interval: {lo:+.6f} to {hi:+.6f}.")
+
+
+def split_conformal(train, test, model):
+    print(f"\n## E6. Windows from a separate calibration set\nRule: {RULES['E6']}\n")
+
+    def errors(seed):
+        proper, cal = train_test_split(train, test_size=0.25, random_state=seed)
+        # Restaurant counts are relearned too, so nothing has seen the calibration rows.
+        m = clone(model).set_params(features__kw_args={
+            "freq_counts": proper["restaurant_id"].value_counts().to_dict()})
+        m.fit(proper, proper["delivery_time_min"])
+        return proper, cal, *(np.abs(d["delivery_time_min"].to_numpy() - m.predict(d))
+                              for d in (cal, test))
+
+    proper, cal, err, terr = errors(SEED)
+    print(f"Fitted on {len(proper)} orders, calibrated on {len(cal)}, "
+          f"tested on {len(terr)}.\n")
+    cb, tb, ok = bands(cal), bands(test), True
+    print("| nominal | single window | coverage | band windows, mean | coverage |\n"
+          "| ---: | ---: | ---: | ---: | ---: |")
+    for level in (0.80, 0.90, 0.95):
+        one = width(err, level)
+        own = {b: width(err[cb == b], level) for b in set(cb)}
+        each = np.array([own[b] for b in tb])
+        c1, c2 = (terr <= one).mean(), (terr <= each).mean()
+        ok &= abs(c1 - level) <= 0.02 and abs(c2 - level) <= 0.02
+        print(f"| {level:.0%} | +/- {one:.2f} min | {c1:.4f} | "
+              f"+/- {each.mean():.2f} min | {c2:.4f} |")
+        for v, w, c in (("single", one, c1), ("by band", each.mean(), c2)):
+            record("E6", f"{v}, {level:.0%}", "half width min", w)
+            record("E6", f"{v}, {level:.0%}", "coverage", c)
+    cover = []
+    for seed in range(20):
+        _, _, e, te = errors(seed)
+        cover.append((te <= width(e)).mean())
+    record("E6", "single, 90%, 20 splits", "mean coverage", np.mean(cover))
+    print(f"\nOver 20 random splits the 90 percent window covers "
+          f"{np.mean(cover):.4f} on average ({min(cover):.4f} to {max(cover):.4f}).")
+    print(f"Rule met: {'yes' if ok else 'no'}.")
+
+
 def main():
     train, test = (pd.read_csv(ROOT / "data" / f"{n}.csv",
                                parse_dates=["order_ts"]) for n in ("train", "test"))
@@ -232,8 +337,13 @@ def main():
     eta_intervals(train, test, eta)
     cost_sensitivity(train, test, cancel)
     first_document()
-    with open(ROOT / "experiments" / "research_log.csv", "w", newline="",
-              encoding="utf-8") as fh:
+    calibration(train, test, cancel)
+    split_conformal(train, test, eta)
+    path = ROOT / "experiments" / "betterment_experiments.csv"
+    if path.exists():
+        with open(path, newline="", encoding="utf-8") as fh:
+            LOG.extend(r for r in csv.reader(fh) if r and r[0] == "E7")
+    with open(path, "w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["experiment", "variant", "metric", "value"])
         writer.writerows(LOG)

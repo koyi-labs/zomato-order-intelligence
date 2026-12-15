@@ -23,9 +23,9 @@ All figures are on held-out data unless stated otherwise.
 | D. Assistant | 13 of 16 golden questions cite the right policy; ticket triage accuracy 0.74 | `reports/partD_support_assistant.md` |
 | E. Service | API matches offline predictions; release gates pass; fairness check flagged | `reports/partE_serving_and_responsible_ai.md` |
 
-Beyond the assignment, `reports/scientific_experiments.md` describes four further
-experiments, and `reports/operational_scenarios.md` tests how the service behaves
-when something goes wrong.
+Beyond the assignment, `docs/scientific_model_improvements.md` describes seven further
+experiments, and `docs/real_world_operational_scenarios.md` tests twelve simulated
+situations, such as heavy rain, broken requests and a failed release check.
 
 ## Known problems
 
@@ -33,6 +33,8 @@ when something goes wrong.
   0.696, below the 0.80 guideline. Removing `city` raises it to 0.921. The served
   model still includes it.
 - Three of 16 golden questions receive a real policy that does not answer them.
+- The assistant refuses only 1 of 4 test questions that sound like food delivery but
+  are not covered by any policy.
 - Delivery estimates for orders with no recorded distance are poor (RMSE 13.8
   minutes). The API requires a distance.
 - The simulated data is simpler than real orders, so none of these results would
@@ -52,9 +54,9 @@ when something goes wrong.
 | `prompts/` | Triage, answer, judge and security prompts |
 | `experiments/` | Experiment logs |
 | `tests/` | API checks |
-| `reports/` | One report per Part or stage, plus experiments and scenarios |
+| `reports/` | One report per Part or stage |
 | `reports/metrics/` | Printed output of each evaluation script |
-| `docs/` | Verification log, model cards, decisions, rubric matrix |
+| `docs/` | Verification log, model cards, decisions, rubric matrix, further experiments and scenarios |
 
 `logs/` and `chroma_store/` are created locally and are not committed.
 
@@ -125,8 +127,9 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/partE_fairness.py` | `selection ratio below 0.80: YES - FLAGGED` |
 | `scripts/partE_privacy.py` | `38 fields in 8 files` |
 | `scripts/partE_oversight.py` | `upper edge 0.26` |
-| `scripts/research_experiments.py` | `Rule met: yes` for experiment 1 |
-| `scripts/operational_scenarios.py` | `6 of 7 scenarios handled` |
+| `scripts/research_experiments.py` | `Rule met: yes` for experiments 1, 2 and 6 |
+| `scripts/research_generation.py` | `Rule met: no` (about 10 minutes on CPU) |
+| `scripts/operational_scenarios.py` | `10 of 12 scenarios handled` |
 
 Seeds are fixed at 42, except in the generator, which uses its own seed, 2026. On
 Windows the generator writes different line endings; the values are the same.
@@ -137,7 +140,8 @@ Neural network figures can differ in the fourth decimal place between machines.
 - **Ticket triage:** a local Qwen 2.5 0.5B Instruct model.
 - **Assistant answers and judge scores:** deterministic stubs. Answers are policy
   text copied word for word.
-- **Embeddings:** all-MiniLM-L6-v2, stored in ChromaDB, with a local cross-encoder.
+- **Embeddings:** all-MiniLM-L6-v2, stored in ChromaDB.
+- **Re-ranking:** the local cross-encoder ms-marco-MiniLM-L-6-v2.
 - **SHAP values:** XGBoost's built-in TreeSHAP, because no `shap` release supports
   both pinned NumPy and XGBoost versions (`docs/environment.md`).
 - **Docker:** the image has not been built. Docker is not installed on Windows here,
@@ -177,3 +181,7 @@ Neural network figures can differ in the fourth decimal place between machines.
 - `anomaly_truth.csv`: order_id of the 120 orders into which an abnormal basket (25-39 items, INR 14,000-40,000) was injected. Used only to score anomaly detectors in Part C.
 - `train.csv` / `test.csv`: Part A 80/20 split (seed 42, stratified on cancelled), including the `is_value_outlier` flag; missing values kept.
 - `train_imputed.csv` / `test_imputed.csv`: same split with training only median/mode imputation applied; zero missing values.
+
+## Author
+
+Srinath Koyi. Submitted as an individual AI/ML capstone project, December 2026.

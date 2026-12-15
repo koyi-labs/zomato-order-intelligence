@@ -1,0 +1,165 @@
+experiment,variant,metric,value
+E1,with city (served),"mean PR-AUC, 25 folds",0.2608
+E1,without city,"mean PR-AUC, 25 folds",0.2604
+E1,with city (served),training selection ratio,0.638
+E1,without city,training selection ratio,0.8889
+E1,with city (served),"training cost per 1,000",5676.7349
+E1,without city,"training cost per 1,000",5599.9164
+E1,with city (served),test PR-AUC,0.3387
+E1,without city,test PR-AUC,0.3439
+E1,with city (served),test recall,0.5987
+E1,without city,test recall,0.5987
+E1,with city (served),test precision,0.2176
+E1,without city,test precision,0.2112
+E1,with city (served),"test cost per 1,000",5280.1003
+E1,without city,"test cost per 1,000",5361.6221
+E1,with city (served),test selection ratio,0.6959
+E1,without city,test selection ratio,0.9209
+E1,"selection ratio, with city (served)",ci low,0.5192
+E1,"selection ratio, with city (served)",ci high,0.826
+E1,"selection ratio, without city",ci low,0.6434
+E1,"selection ratio, without city",ci high,0.9227
+E1,"cost change per 1,000",ci low,-75.4076
+E1,"cost change per 1,000",ci high,244.722
+E2,"single, short",coverage,0.9547
+E2,"own, short",coverage,0.9158
+E2,"own, short",half width min,6.0534
+E2,"single, medium",coverage,0.9226
+E2,"own, medium",coverage,0.9089
+E2,"own, medium",half width min,7.1175
+E2,"single, long",coverage,0.8303
+E2,"own, long",coverage,0.8697
+E2,"own, long",half width min,8.4205
+E2,"single, missing",coverage,0.4396
+E2,"own, missing",coverage,0.9011
+E2,"own, missing",half width min,17.9416
+E3,"miss 60, flag 10",threshold,0.13
+E3,"miss 60, flag 10",extra share,0.0407
+E3,"miss 60, flag 15",threshold,0.19
+E3,"miss 60, flag 15",extra share,0.2041
+E3,"miss 60, flag 30",threshold,0.31
+E3,"miss 60, flag 30",extra share,0.7249
+E3,"miss 120, flag 10",threshold,0.09
+E3,"miss 120, flag 10",extra share,-0.0241
+E3,"miss 120, flag 15",threshold,0.1
+E3,"miss 120, flag 15",extra share,0.0
+E3,"miss 120, flag 30",threshold,0.19
+E3,"miss 120, flag 30",extra share,0.2041
+E3,"miss 240, flag 10",threshold,0.05
+E3,"miss 240, flag 10",extra share,0.1628
+E3,"miss 240, flag 15",threshold,0.06
+E3,"miss 240, flag 15",extra share,0.0934
+E3,"miss 240, flag 30",threshold,0.1
+E3,"miss 240, flag 30",extra share,0.0
+E4,cross-encoder order (served),development correct first,9.0
+E4,cross-encoder order (served),golden correct first,13.0
+E4,hybrid order,development correct first,6.0
+E4,hybrid order,golden correct first,13.0
+E4,"both, fused",development correct first,6.0
+E4,"both, fused",golden correct first,13.0
+E5,served,training Brier score,0.055
+E5,"served, sigmoid",training Brier score,0.0549
+E5,"served, isotonic",training Brier score,0.0551
+E5,class-weighted,training Brier score,0.1838
+E5,"class-weighted, sigmoid",training Brier score,0.0553
+E5,served,training log loss,0.2066
+E5,"served, sigmoid",training log loss,0.2064
+E5,"served, isotonic",training log loss,0.2135
+E5,class-weighted,training log loss,0.5518
+E5,"class-weighted, sigmoid",training log loss,0.2077
+E5,served,training calibration gap,0.0062
+E5,"served, sigmoid",training calibration gap,0.0053
+E5,"served, isotonic",training calibration gap,0.0056
+E5,class-weighted,training calibration gap,0.3196
+E5,"class-weighted, sigmoid",training calibration gap,0.005
+E5,served,training PR-AUC,0.2524
+E5,"served, sigmoid",training PR-AUC,0.2521
+E5,"served, isotonic",training PR-AUC,0.2477
+E5,class-weighted,training PR-AUC,0.2409
+E5,"class-weighted, sigmoid",training PR-AUC,0.2418
+E5,served,tuned threshold,0.1
+E5,"served, sigmoid",tuned threshold,0.1
+E5,"served, isotonic",tuned threshold,0.1
+E5,class-weighted,tuned threshold,0.61
+E5,"class-weighted, sigmoid",tuned threshold,0.1
+E5,served,"training cost per 1,000",5676.7349
+E5,"served, sigmoid","training cost per 1,000",5673.5995
+E5,"served, isotonic","training cost per 1,000",5664.1931
+E5,class-weighted,"training cost per 1,000",5678.3027
+E5,"class-weighted, sigmoid","training cost per 1,000",5678.3027
+E5,served,test Brier score,0.0519
+E5,"served, sigmoid",test Brier score,0.0521
+E5,"served, isotonic",test Brier score,0.0521
+E5,class-weighted,test Brier score,0.1789
+E5,"class-weighted, sigmoid",test Brier score,0.0521
+E5,served,test log loss,0.1955
+E5,"served, sigmoid",test log loss,0.196
+E5,"served, isotonic",test log loss,0.1965
+E5,class-weighted,test log loss,0.5385
+E5,"class-weighted, sigmoid",test log loss,0.1957
+E5,served,test calibration gap,0.0115
+E5,"served, sigmoid",test calibration gap,0.0132
+E5,"served, isotonic",test calibration gap,0.0099
+E5,class-weighted,test calibration gap,0.3189
+E5,"class-weighted, sigmoid",test calibration gap,0.0109
+E5,served,test PR-AUC,0.3387
+E5,"served, sigmoid",test PR-AUC,0.3371
+E5,"served, isotonic",test PR-AUC,0.3347
+E5,class-weighted,test PR-AUC,0.3393
+E5,"class-weighted, sigmoid",test PR-AUC,0.3389
+E5,served,test mean prediction,0.067
+E5,"served, sigmoid",test mean prediction,0.0668
+E5,"served, isotonic",test mean prediction,0.0669
+E5,class-weighted,test mean prediction,0.3845
+E5,"class-weighted, sigmoid",test mean prediction,0.0664
+E5,served,"test cost, tuned threshold",5280.1003
+E5,"served, sigmoid","test cost, tuned threshold",5280.1003
+E5,"served, isotonic","test cost, tuned threshold",5411.7893
+E5,class-weighted,"test cost, tuned threshold",5342.8094
+E5,"class-weighted, sigmoid","test cost, tuned threshold",5292.6421
+E5,served,"test cost, threshold 0.10",5280.1003
+E5,"served, sigmoid","test cost, threshold 0.10",5280.1003
+E5,"served, isotonic","test cost, threshold 0.10",5411.7893
+E5,class-weighted,"test cost, threshold 0.10",13162.6254
+E5,"class-weighted, sigmoid","test cost, threshold 0.10",5292.6421
+E6,"single, 80%",half width min,5.5368
+E6,"single, 80%",coverage,0.811
+E6,"by band, 80%",half width min,5.6721
+E6,"by band, 80%",coverage,0.8123
+E6,"single, 90%",half width min,7.2027
+E6,"single, 90%",coverage,0.8997
+E6,"by band, 90%",half width min,7.2828
+E6,"by band, 90%",coverage,0.9022
+E6,"single, 95%",half width min,8.9642
+E6,"single, 95%",coverage,0.9494
+E6,"by band, 95%",half width min,8.8588
+E6,"by band, 95%",coverage,0.9482
+E6,"single, 90%, 20 splits",mean coverage,0.9027
+E7,"development, answerable","right policy, quoted",9
+E7,"development, answerable","right policy, generated",4
+E7,"development, answerable","refused, quoted",0
+E7,"development, answerable","refused, generated",1
+E7,"development, answerable",invented a number,0
+E7,"development, answerable","median seconds, quoted",0.19
+E7,"development, answerable","median seconds, generated",15.08
+E7,"development, unanswerable","right policy, quoted",0
+E7,"development, unanswerable","right policy, generated",0
+E7,"development, unanswerable","refused, quoted",2
+E7,"development, unanswerable","refused, generated",2
+E7,"development, unanswerable",invented a number,2
+E7,"development, unanswerable","median seconds, quoted",0.18
+E7,"development, unanswerable","median seconds, generated",9.9
+E7,golden,"right policy, quoted",13
+E7,golden,"right policy, generated",6
+E7,golden,"refused, quoted",0
+E7,golden,"refused, generated",3
+E7,golden,invented a number,0
+E7,golden,"median seconds, quoted",0.21
+E7,golden,"median seconds, generated",10.48
+E7,out of scope,"right policy, quoted",0
+E7,out of scope,"right policy, generated",0
+E7,out of scope,"refused, quoted",5
+E7,out of scope,"refused, generated",8
+E7,out of scope,invented a number,0
+E7,out of scope,"median seconds, quoted",0.02
+E7,out of scope,"median seconds, generated",0.02
