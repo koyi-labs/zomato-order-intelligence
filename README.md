@@ -19,7 +19,7 @@ All figures are on held-out data unless stated otherwise.
 | B. Delivery time | Lasso, RMSE 4.92 minutes, 66.7% below baseline | `reports/partB_eta_model.md` |
 | B. Cancellation | Logistic regression, PR-AUC 0.339 against 0.066 for no skill; threshold 0.10 chosen by cost | `reports/partB_cancel_risk.md` |
 | B. Neural challenger | Costs 9% more per order than logistic regression, so it is not served | `reports/partB_neural_challenger.md` |
-| C. Customers | 3 segments; abnormal baskets found with F1 1.000 (z-score) and 0.975 (isolation forest); recommender RMSE 1.006 against 1.175 | `reports/partC_customer_intelligence.md` |
+| C. Customers | 3 segments; abnormal baskets found with F1 1.000 (z-score) and 0.975 (isolation forest); recommender RMSE 1.0055 against 1.1751 | `reports/partC_customer_intelligence.md` |
 | D. Assistant | 13 of 16 golden questions cite the right policy; ticket triage accuracy 0.74 | `reports/partD_support_assistant.md` |
 | E. Service | API matches offline predictions; release gates pass; fairness check flagged | `reports/partE_serving_and_responsible_ai.md` |
 
@@ -109,12 +109,14 @@ also appends to the experiment log, so run them in a separate copy.
 | `data/generate_data.py` | `orders.csv rows: 12400` |
 | `scripts/partA_clean_and_audit.py` | `Cleaned rows: 11960` |
 | `scripts/partB_eta.py` | `FINAL lasso: test RMSE 4.9176` |
+| `scripts/partB_eta_improve.py` | `Outcome: STAY, Lasso kept.` |
 | `scripts/partB_cancel.py` | `best threshold 0.10 cost INR 5676.73` |
 | `scripts/partB_neural.py` | `Best epoch 13` |
 | `scripts/partC_customer_intelligence.py` | `item-based RMSE 1.0055` |
 | `scripts/partD_build_index.py` | `collection 'help_center' count 18` |
 | `scripts/partD_triage.py` | `accuracy 0.7300` then `accuracy 0.7400` (about 50 minutes on CPU) |
 | `scripts/partD_retrieval_eval.py` | `hybrid`, 0.9375, 0.8411 |
+| `scripts/partD_tune_relevance.py` | `Selected answerability threshold: -6` |
 | `scripts/partD_oos.py` | `Selected threshold: 0.30` |
 | `scripts/partD_rag_eval.py` | `hybrid 16 0 13` |
 | `scripts/partD_guardrails.py` | `correct action: 8 of 8` |
@@ -133,7 +135,10 @@ also appends to the experiment log, so run them in a separate copy.
 
 Seeds are fixed at 42, except in the generator, which uses its own seed, 2026. On
 Windows the generator writes different line endings; the values are the same.
-Neural network figures can differ in the fourth decimal place between machines.
+Two sets of figures can still differ between machines. Neural network figures may change
+in the fourth decimal place. In the delivery-time report, the XGBoost challenger (run
+`XGB-01`) uses all CPU threads, and its validation RMSE was 4.971 in the recorded run and
+4.966 in the fresh-clone run. Neither changes which model is chosen.
 
 ## Choices on the free path
 

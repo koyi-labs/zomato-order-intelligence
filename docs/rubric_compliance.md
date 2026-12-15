@@ -109,4 +109,4 @@ followed by the merge to `main`.
 | Text only: no images, PDFs, slides or notebooks tracked | PASS |
 | No outside links offered as deliverables | PASS |
 | All work on `main` | NOT YET, waiting for the owner's approval |
-| Fresh-clone reproduction | NOT TESTED |
+| Fresh-clone reproduction | PARTIAL: 23 commands reproduced on 15 December, 2 long model runs remaining (VL) |

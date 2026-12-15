@@ -2316,3 +2316,94 @@ return the refusal text with `refused` true.
 earlier values of experiments 1 to 4 unchanged. Ten of 12 scenarios are handled; the
 two known gaps are a wrong policy for a missing item and near-domain questions that
 no policy covers.
+
+## Fresh-clone reproduction (15 December 2026)
+
+A new clone of commit `81e6d78` was made from GitHub with the default Git settings for
+Windows, and a new Python 3.12.16 environment was installed from `requirements.txt`.
+
+```
+git clone --branch capstone/claude-implementation <repository>
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt      exit 0 (628 s)
+.venv/Scripts/pip check                            No broken requirements found.
+sha256sum data/train.csv                           00e17bb4... (matches the experiment log)
+```
+
+Each command in the README was then run in order.
+
+| Command | Exit code | Expected line printed | Seconds |
+| --- | ---: | --- | ---: |
+| `data/generate_data.py` | 0 | yes | 4 |
+| `scripts/partA_clean_and_audit.py` | 0 | yes | 9 |
+| `scripts/partC_customer_intelligence.py` | 0 | yes | 7 |
+| `scripts/partD_build_index.py` | 0 | yes | 25 |
+| `scripts/partD_retrieval_eval.py` | 0 | yes | 20 |
+| `scripts/partD_oos.py` | 0 | yes | 18 |
+| `scripts/partD_rag_eval.py` | 0 | yes | 42 |
+| `scripts/partD_guardrails.py` | 0 | yes | 1 |
+| `scripts/partD_judge.py` | 0 | yes | 53 |
+| `scripts/partE_eta_confidence.py` | 0 | yes | 6 |
+| `tests/api_checks.py` | 0 | yes, 29 checks | 19 |
+| `pytest tests/test_api_pytest.py` | 0 | yes, 23 passed | 60 |
+| `mlops/pipeline_gates.py` | 0 | yes | 3 |
+| `scripts/partE_monitoring_sim.py` | 0 | yes | 27 |
+| `mlops/drift.py` | 0 | yes | 3 |
+| `scripts/partE_fairness.py` | 0 | yes | 8 |
+| `scripts/partE_privacy.py` | 0 | yes | 1 |
+| `scripts/partE_oversight.py` | 0 | yes | 5 |
+| `scripts/research_experiments.py` | 0 | yes | 75 |
+| `scripts/operational_scenarios.py` | 1, then 0 after a fix | no, then yes | 41 |
+| `scripts/partB_eta.py` | 0 | yes | 588 |
+| `scripts/partB_cancel.py` | 0 | yes | 28 |
+| `scripts/partB_neural.py` | 0 | yes | 16 |
+| `scripts/partD_triage.py` | not yet rerun | | |
+| `scripts/research_generation.py` | not yet rerun | | |
+
+`scripts/partB_eta_improve.py` and `scripts/partD_tune_relevance.py` were run separately
+with the project environment. Both exited 0 and printed their expected lines.
+
+The printed output of each script is in `reports/metrics/`.
+
+### What matched
+
+- **Data:** the eight generated files have the same content as the committed ones. Their
+  bytes differ only in line endings, because Python writes Windows line endings here. The
+  four split files are identical byte for byte.
+- **Reports for Parts A and C:** identical byte for byte.
+- **Models:** retrained pipelines have different file hashes but the same predictions on
+  all 2,392 test orders. The largest differences are 2.8e-14 minutes and 1.9e-12 in
+  cancellation probability, and every flag is equal.
+- **Experiment log:** 13 of 14 runs have the same scores, including `FINAL`.
+
+### What did not match
+
+1. **Scenario 5 failed.** The check that no message text reaches the prediction log
+   searched for "4111" and found it inside a random request id. The log itself was clean:
+   all 340 lines held only permitted fields. The check now compares whole values with a
+   list of allowed ones, and the scenario passes.
+2. **XGBoost explanation in the cancellation report.** XGBoost samples rows per thread, so
+   the SHAP figures depended on the number of CPU threads and could not be reproduced.
+   Seven thread counts were tried and none gave the reported values. The model now uses
+   one thread, two runs gave identical output, and the report was updated. The choice of
+   logistic regression, the saved model and the 0.10 threshold are unchanged.
+3. **Run `XGB-01` in the experiment log** has the same cause: 160 trees and validation RMSE
+   4.9706 as recorded, 186 trees and 4.9664 here. The log keeps the original run. Lasso is
+   better in both (4.7789).
+4. **Neural network:** validation PR-AUC differs in the fourth decimal place (0.3071 and
+   0.3070). Parameter count, best epoch, threshold, recall, precision and cost match.
+
+### Uvicorn run from the fresh clone
+
+```
+uvicorn app.main:app --host 127.0.0.1 --port 8011
+
+GET /health
+{"status":"ok"} HTTP 200
+POST /predict/eta
+{"eta_minutes":55.065161542995035,"model_version":"587c9e11fe52"} HTTP 200
+POST /predict/cancel-risk
+{"cancel_probability":0.036154283824918455,"flag":false,"threshold":0.1,"model_version":"4c01d8dbd123"} HTTP 200
+```
+
+Docker was not used, for the reason given above.

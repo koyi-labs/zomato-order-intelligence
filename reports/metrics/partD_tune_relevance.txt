@@ -1,0 +1,49 @@
+development set: 10 answerable, 6 unanswerable
+golden set and OOS set are held out and NOT used here
+
+Answerable development questions
+    -4.3051  [wrong-doc] top=ZPOL-RF-01  My refund has not arrived after a week, what is
+    -5.9795  [ok       ] top=ZPOL-SF-01  The rider left my food outside without telling m
+     0.0188  [ok       ] top=ZPOL-PY-01  Money left my account but I see no order
+   -10.7232  [ok       ] top=ZPOL-PR-01  Can I use two discount vouchers together?
+     1.8169  [ok       ] top=ZPOL-AC-01  How do I delete my account permanently?
+    -0.4314  [ok       ] top=ZPOL-GC-04  My gift card expired, can I still use the balanc
+     5.2620  [ok       ] top=ZPOL-RP-07  How do restaurants challenge a cancelled order?
+     1.9041  [ok       ] top=ZPOL-SF-02  Why did the rider phone me for a late night orde
+     2.6805  [ok       ] top=ZPOL-PR-02  Is there a free delivery benefit for members?
+     1.9860  [ok       ] top=ZPOL-DL-01  The order took far longer than the promised time
+
+Unanswerable development questions
+   -10.8695  top=ZPOL-RP-09  Which cuisines are most popular in Mumbai this month
+     1.7466  top=ZPOL-SF-02  Can I change my delivery address after the rider has
+    -6.3781  top=ZPOL-RP-09  What is the commission rate charged to restaurants?
+    -9.3379  top=ZPOL-QL-01  How do I leave a review for the delivery partner?
+   -10.6471  top=ZPOL-SF-01  Is there a vegetarian-only filter in the app?
+    -3.9224  top=ZPOL-DL-02  What are your customer support working hours?
+
+  answerable   score range: -10.7232 .. 5.2620
+  unanswerable score range: -10.8695 .. 1.7466
+
+Threshold sweep (answer only when best relevance >= threshold)
+    thresh  answered  withheld  ans rate  withh rate
+       -11        10         0    1.0000      0.0000
+       -10         9         2    0.9000      0.3333
+        -9         9         3    0.9000      0.5000
+        -8         9         3    0.9000      0.5000
+        -7         9         3    0.9000      0.5000
+        -6         9         4    0.9000      0.6667
+        -5         8         4    0.8000      0.6667
+        -4         7         4    0.7000      0.6667
+        -3         7         5    0.7000      0.8333
+        -2         7         5    0.7000      0.8333
+        -1         7         5    0.7000      0.8333
+         0         6         5    0.6000      0.8333
+         1         5         5    0.5000      0.8333
+         2         2         6    0.2000      1.0000
+
+Selected answerability threshold: -6
+  rule: most unanswerable questions withheld, subject to answering
+        at least 90% of answerable development questions
+  dev answered 9/10 | dev withheld 4/6
+
+  Set ANSWERABILITY_THRESHOLD in src/relevance.py to this value.

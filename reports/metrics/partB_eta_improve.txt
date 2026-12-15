@@ -1,0 +1,27 @@
+Train rows: 9568 | Test rows: 2392
+ETA validation split: fit part 7654 | validation 1914
+Estimated irreducible noise floor (from training distances): 4.1028 min
+REFERENCE Lasso (alpha=0.01): val RMSE 4.7789 (Stage 1 reported 4.7789) | val missing-distance RMSE 13.0626 (n=67)
+XGBoost search (30 configs): best val RMSE 4.9125 params={'n_estimators': 500, 'learning_rate': 0.04480827320348676, 'max_depth': 3, 'min_child_weight': 10, 'subsample': 0.8785281500310944, 'colsample_bytree': 0.7784625102296123, 'reg_lambda': 0.1, 'gamma': 0.0}
+  best XGB: val missing-distance RMSE 13.1271 | 5-fold CV RMSE 4.8992 +- 0.1386
+Random forest search (20 configs): best val RMSE 5.2040 params={'n_estimators': 400, 'max_depth': 16, 'min_samples_leaf': 1, 'max_features': 0.5, 'min_samples_split': 2}
+  best RF: val missing-distance RMSE 13.1584 | 5-fold CV RMSE 5.2525 +- 0.1449
+C1 Lasso + missing-distance indicator: val RMSE 4.7793 | val missing-distance RMSE 13.0638 | 5-fold CV 4.7918 +- 0.1481
+C2 Lasso + model-based distance imputation: val RMSE 4.7744 | val missing-distance RMSE 12.9645 | 5-fold CV 4.7785 +- 0.1392
+C3 Lasso + mean imputation for distance_km: val RMSE 4.7705 | val missing-distance RMSE 12.9256 | 5-fold CV 4.7803 +- 0.1394
+D1 Lasso + extra interactions: val RMSE 4.7788 | val missing-distance RMSE 13.0651 | 5-fold CV 4.7925 +- 0.1493
+D2 Ridge (wider grid, best alpha=1): val RMSE 4.7867 | val missing-distance RMSE 13.0724 | 5-fold CV 4.7934 +- 0.1470
+
+Challenger summary (validation RMSE, fit on 80%):
+  XGBoost (tuned, 30 configs): val 4.9125 | val missing-dist 13.1271 | CV 4.8992
+  Random forest (tuned, 20 configs): val 5.2040 | val missing-dist 13.1584 | CV 5.2525
+  Lasso + missing-distance indicator: val 4.7793 | val missing-dist 13.0638 | CV 4.7918
+  Lasso + model-based distance imputation: val 4.7744 | val missing-dist 12.9645 | CV 4.7785
+  Lasso + mean imputation for distance_km: val 4.7705 | val missing-dist 12.9256 | CV 4.7803
+  Lasso + extra interactions: val 4.7788 | val missing-dist 13.0651 | CV 4.7925
+  Ridge (wider alpha grid): val 4.7867 | val missing-dist 13.0724 | CV 4.7934
+  REFERENCE Lasso: val 4.7789 | val missing-dist 13.0626 | CV 4.7917
+
+Best challenger: Lasso + mean imputation for distance_km (val 4.7705, improvement over Lasso +0.0084 min; CV 4.7803 vs Lasso CV 4.7917)
+Decision rule: win requires val improvement >= 0.10 min AND CV better than Lasso -> STAY
+Outcome: STAY, Lasso kept. Section 15 appended to reports\partB_eta_model.md. No model, log or test numbers changed.
