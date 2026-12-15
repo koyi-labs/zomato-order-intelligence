@@ -39,7 +39,7 @@ on evidence, after the architecture changed, not because it is more elaborate.
 from dataclasses import dataclass, field
 
 # ChromaDB must load before scikit-learn in any process that uses both.
-from src.runtime import preload
+from src.runtime import preload, support_unavailable
 
 preload()
 
@@ -155,6 +155,10 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         # The refusal is returned without retrieving anything, so a blocked
         # request cannot reach the index or the generator at all.
         return _refuse(verdict["reason"], "input_guard", guardrails)
+
+    if support_unavailable():
+        return _refuse("knowledge index unavailable", "index_unavailable",
+                       guardrails)
 
     docs = docs or load_corpus()
     confidence = top_score(question, docs)

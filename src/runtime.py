@@ -27,7 +27,15 @@ can produce wrong numerical results rather than an honest crash. Ordering the
 imports avoids the conflict instead of hiding it.
 """
 
+import logging
+
 _preloaded = False
+_support_error = None
+
+
+def support_unavailable():
+    """Reason the support stack failed to warm, or None if it is usable."""
+    return _support_error
 
 
 def preload(with_model=False, warm=False):
@@ -45,9 +53,14 @@ def preload(with_model=False, warm=False):
     `preload(with_model=True, warm=True)` at startup, before joblib or pandas
     pull scikit-learn in.
 
+    If warming fails (no Chroma store, or the models cannot be downloaded) the
+    failure is recorded instead of raised, so the ETA and cancellation endpoints
+    still start. The support pipeline then refuses; it must not retry the load
+    later, because a late native load is the crash described above.
+
     Idempotent. Returns True the first time it actually loads anything.
     """
-    global _preloaded
+    global _preloaded, _support_error
     if _preloaded:
         return False
     import chromadb  # noqa: F401  - imported for its side effect: load order
@@ -57,10 +70,19 @@ def preload(with_model=False, warm=False):
         # Instantiate, do not merely import: the crash is triggered by the
         # first real initialisation, not by the import statement.
         from src.relevance import get_encoder
-        from src.retrieval import get_collection, get_model
-        get_model()
-        get_collection()
-        get_encoder()
+        from src.retrieval import STORE_PATH, get_collection, get_model
+        try:
+            if not STORE_PATH.exists():       # checked before any download
+                raise FileNotFoundError("chroma_store is missing; run "
+                                        "scripts/partD_build_index.py")
+            get_model()
+            get_collection()
+            get_encoder()
+        except Exception as exc:
+            _support_error = f"{type(exc).__name__}: {exc}"
+            logging.getLogger("zoi.runtime").warning(
+                "support assistant unavailable, it will refuse: %s",
+                _support_error)
     _preloaded = True
     return True
 

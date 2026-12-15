@@ -36,3 +36,13 @@ xgboost==3.4.1
 joblib==1.6.0
 imbalanced-learn==0.13.0
 torch==2.15.0
+# Part D: embeddings, cross-encoder, vector store and the local triage model.
+chromadb==1.5.9
+sentence-transformers==6.3.0
+transformers==5.27.1
+# Part E: the API, and the test client used by tests/api_checks.py.
+fastapi==0.168.0
+pydantic==2.14.4
+uvicorn==0.56.0
+httpx==0.29.0
+pytest==9.2.0
