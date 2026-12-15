@@ -2418,3 +2418,19 @@ POST /predict/cancel-risk
 ```
 
 Docker was not used, for the reason given above.
+
+## Human ratings against the judge (15 December 2026)
+
+The project owner supplied eight accuracy ratings: 5, 5, 4, 5, 1, 3, 5, 5. They were
+entered in `docs/human_eval_pack.json` without changes, and the judge was not adjusted.
+
+```
+PYTHONPATH=. python scripts/partD_judge.py          exit 0
+
+Human agreement on accuracy
+  mean absolute difference 1.8750 | within one point 3 of 8
+```
+
+Check by hand: the judge gave 1, 3, 1, 5, 5, 5, 5, 5, so the differences are 4, 2, 3, 0,
+4, 2, 0 and 0. They add up to 15, and 15 / 8 = 1.875. All other judge output is the same
+as before. This replaces the earlier "awaiting human ratings" output.

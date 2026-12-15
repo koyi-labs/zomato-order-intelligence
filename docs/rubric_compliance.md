@@ -77,10 +77,10 @@ Evidence is in the named report and in `docs/verification_log.md` (VL).
 | D3 | 5 | Four retrievers, 16-row table, two failure analyses | Report section 3 | PASS |
 | D4 | 2.5 | Prompted answers, threshold sweep, exact refusal | Threshold 0.30; stub generator stated | PASS |
 | D5 | 3 | Two-level input guard, harmful policy, output guard | 20 prompts, 8 messages, 8 responses | PASS |
-| D6 | 2.5 | Five-dimension judge, failure table, human ratings | Judge and table done; 0 of 8 human ratings entered | PARTIAL |
+| D6 | 2.5 | Five-dimension judge, failure table, human ratings | Judge and table done; 8 of 8 human ratings compared: mean absolute difference 1.8750, 3 of 8 within one point | PASS |
 
-**Gap in D6.** The owner must rate eight answers in `docs/human_eval_pack.json`.
-`scripts/partD_judge.py` then prints the agreement figures for the report.
+**Note on D6.** The comparison is complete, but agreement is weak. Section 6 of the Part D
+report shows every rating and what it does and does not prove.
 
 ## Part E: serving and responsible AI (16 marks)
 

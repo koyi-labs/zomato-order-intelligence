@@ -75,7 +75,7 @@ known problem. People, not the model, decide on high-risk orders.
 
 | Risk | Likelihood | Impact | Current control | Remaining action |
 | --- | --- | --- | --- | --- |
-| Assistant quotes a real but wrong policy | High (3 of 16) | High | Citation shown, similarity threshold | Human ratings, then better first-rank selection |
+| Assistant quotes a real but wrong policy | High (3 of 16) | High | Citation shown, similarity threshold | Better first-rank selection; more human raters, as one rater and the judge agreed on only 3 of 8 |
 | City bias in cancellation flags | High (ratio 0.6959) | Medium | Reported per city, people decide in the top band | Drop `city` in a future version |
 | Input data breaks upstream | Medium | High | Data-quality gate, KS and PSI checks | Run the drift check daily |
 | Costs behind the threshold are wrong | Medium | High | Costs stated, sweep is repeatable | Confirm costs with operations; experiment 3 shows up to 73% extra cost |

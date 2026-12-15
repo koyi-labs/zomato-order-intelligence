@@ -292,6 +292,35 @@ policy sentences harshly.
 
 ### Human comparison
 
-Not yet available. Eight answers in `docs/human_eval_pack.json` await ratings from
-the project owner. `scripts/partD_judge.py` reports the mean absolute difference
-and the share within one point once they are entered.
+The project owner rated eight answers for accuracy on the same 1 to 5 scale. The
+ratings are stored in `docs/human_eval_pack.json`.
+
+| # | question | cited | expected | human | judge | difference |
+| ---: | --- | --- | --- | ---: | ---: | ---: |
+| 1 | I never received the paneer roll I paid for, can I get compensated? | ZPOL-RF-02 | ZPOL-RF-01 | 5 | 1 | 4 |
+| 2 | The restaurant already started cooking and I cancelled, what do I get back? | ZPOL-RF-02 | ZPOL-RF-03 | 5 | 3 | 2 |
+| 3 | The delivery partner is not picking up calls | ZPOL-PY-02 | ZPOL-DL-02 | 4 | 1 | 3 |
+| 4 | Can I pay cash for a 4,500 rupee party order? | ZPOL-PY-02 | ZPOL-PY-02 | 5 | 5 | 0 |
+| 5 | How can I change the mobile number linked to my profile? | ZPOL-AC-02 | ZPOL-AC-02 | 1 | 5 | 4 |
+| 6 | I am allergic to peanuts, can the kitchen be told? | ZPOL-QL-02 | ZPOL-QL-02 | 3 | 5 | 2 |
+| 7 | What does ZPOL-GC-04 say? | ZPOL-GC-04 | ZPOL-GC-04 | 5 | 5 | 0 |
+| 8 | On which weekday do partners receive payouts? | ZPOL-RP-09 | ZPOL-RP-09 | 5 | 5 | 0 |
+
+| Measure | Result |
+| --- | ---: |
+| Mean absolute difference | 1.8750 points |
+| Within one point | 3 of 8 (0.3750) |
+
+Agreement is weak. The three matches are all answers that cite the expected policy.
+The gaps go in both directions:
+
+- **Human higher (1, 2, 3):** each answer quotes a real policy, but not the expected
+  one. The judge scores the citation, so it marks them down.
+- **Human lower (5, 6):** both answers quote the expected policy word for word, so the
+  judge gives 5. It cannot notice if a correct policy is unhelpful to the customer.
+
+No reasons were collected with the ratings, so the cause of each gap is not known. The
+high ratings for 1 to 3 also differ from the citation check, which counts those answers
+as wrong. Eight answers and one rater are too few to say which is more reliable. The
+judge is therefore useful for finding citation errors, but its accuracy mean of 4.3750
+should not be read as human-confirmed quality.

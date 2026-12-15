@@ -52,4 +52,4 @@ Judge output for question 1:
 }
 
 Human agreement on accuracy
-  awaiting human ratings: 0 of 8 entered, so no agreement figure is reported
+  mean absolute difference 1.8750 | within one point 3 of 8

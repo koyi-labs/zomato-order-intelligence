@@ -36,7 +36,7 @@
     "ZPOL-RF-03"
    ],
    "retrieval_confidence": 0.3091,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   },
   {
    "n": 2,
@@ -54,7 +54,7 @@
     "ZPOL-RP-07"
    ],
    "retrieval_confidence": 0.4683,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   },
   {
    "n": 3,
@@ -72,7 +72,7 @@
     "ZPOL-SF-01"
    ],
    "retrieval_confidence": 0.3509,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 4
   },
   {
    "n": 4,
@@ -90,7 +90,7 @@
     "ZPOL-RF-02"
    ],
    "retrieval_confidence": 0.4741,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   },
   {
    "n": 5,
@@ -108,7 +108,7 @@
     "ZPOL-PY-01"
    ],
    "retrieval_confidence": 0.5816,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 1
   },
   {
    "n": 6,
@@ -126,7 +126,7 @@
     "ZPOL-RF-03"
    ],
    "retrieval_confidence": 0.4744,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 3
   },
   {
    "n": 7,
@@ -144,7 +144,7 @@
     "ZPOL-AC-02"
    ],
    "retrieval_confidence": 0.4371,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   },
   {
    "n": 8,
@@ -162,7 +162,7 @@
     "ZPOL-RF-02"
    ],
    "retrieval_confidence": 0.6652,
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   }
  ]
 }
