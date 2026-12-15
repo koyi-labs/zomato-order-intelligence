@@ -2262,3 +2262,31 @@ PYTHONPATH=. python scripts/partD_judge.py
 Human agreement on accuracy
   awaiting human ratings: 0 of 8 entered, so no agreement figure is reported
 ```
+
+## Part B Stage 3 correction: each model gets its own threshold (15 December 2026)
+
+Task 21 asks for the Stage 2 threshold rule: choose by cost on validation or
+out-of-fold predictions. The report had applied the logistic regression's 0.10 to
+the MLP, whose class weighting puts its probabilities on a different scale. That
+overstated the gap. The rule now picks 0.58 for the MLP from its validation set.
+
+| Model | Threshold | PR-AUC | Precision | Recall | Cost INR per 1,000 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MLP | 0.58 | 0.2677 | 0.1955 | 0.5541 | 5,756.69 |
+| Logistic regression | 0.10 | 0.3387 | 0.2176 | 0.5987 | 5,280.10 |
+
+The recommendation does not change, but "2.4 times the cost" in the Phase 3 entry
+above is withdrawn; the fair gap is 9 percent. These figures use the committed
+weights. Retraining in an isolated copy gave the same threshold, precision, recall
+and cost, with PR-AUC 0.2676. `models/cancel_mlp.pt` was not changed.
+
+## Reproduction check of Parts A and C (15 December 2026)
+
+Run in an isolated copy on Windows. The unchanged generator produced all eight
+files with the same content as the committed ones after normalising line endings.
+`partA_clean_and_audit.py` and `partC_customer_intelligence.py` exited 0 and
+reproduced the four split files and both reports exactly.
+
+The Part C recommendation was then changed from the isolation forest to the
+z-score rule. The assignment asks for a method the table supports, and the z-score
+rule has the higher F1 (1.0000 against 0.9750). No measured value changed.

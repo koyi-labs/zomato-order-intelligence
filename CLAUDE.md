@@ -24,8 +24,7 @@ Run scripts from the root: `PYTHONPATH=. .venv/Scripts/python.exe scripts/<name>
 
 ## Rules
 
-- Ask before merging to `main`, replacing a saved model, or starting Docker, WSL
-  or Ubuntu. Starting Ubuntu also starts the owner's lab containers.
+- Ask before merging to `main`, replacing a saved model, or starting Docker or WSL.
 - Do not modify `data/generate_data.py`, the committed datasets, the saved
   pipelines or past rows of the experiment log.
 - Never invent results, human ratings or commit dates. Never rewrite history.
