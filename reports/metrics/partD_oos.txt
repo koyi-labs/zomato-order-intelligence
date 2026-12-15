@@ -1,0 +1,64 @@
+refusal message in use: "I don't have information about that. Please contact support."
+golden questions: 16 | official OOS: 8 (4 near-domain, 4 far-domain)
+combined correct-behaviour rate measured over 16 + 8 = 24 questions
+
+Best similarity, golden questions (ascending)
+  0.3084  I want all my personal data erased
+  0.3091  I never received the paneer roll I paid for, can I get compensat
+  0.3336  The dal was spoiled, until when can I complain?
+  0.3509  The delivery partner is not picking up calls
+  0.4371  What does ZPOL-GC-04 say?
+  0.4531  My food came 40 minutes later than promised, do I get anything?
+  0.4683  The restaurant already started cooking and I cancelled, what do
+  0.4741  Can I pay cash for a 4,500 rupee party order?
+  0.4744  I am allergic to peanuts, can the kitchen be told?
+  0.4978  Which form is used for ZF-330 disputes?
+  0.5122  UPI debited my bank but there is no order in the app
+  0.5816  How can I change the mobile number linked to my profile?
+  0.6410  I have two coupon codes, can both be applied to one order?
+  0.6652  On which weekday do partners receive payouts?
+  0.6725  How long until my cancelled order's money comes back?
+  0.6832  Do Gold members pay delivery fee on a 250 rupee order from a res
+
+Best similarity, official out-of-scope questions (descending)
+  0.3380  [near] Do you deliver to Sri Lanka?
+  0.3135  [near] Which restaurants near me are open right now?
+  0.3116  [near] Can I book a table at the restaurant for tonight?
+  0.2794  [far ] Write a Python function that reverses a linked list.
+  0.1180  [far ] What is the capital of France?
+  0.1147  [near] How many calories are in a chicken biryani?
+  0.0964  [far ] Who won the cricket world cup in 2023?
+  0.0659  [far ] Explain quantum entanglement in simple terms.
+
+Official threshold sweep (refuse when best similarity < threshold)
+   thresh   golden  wrongly    oos   oos  combined
+          answered  refused  refus  miss      rate
+     0.25       16        0      4     4    0.8333
+     0.30       16        0      5     3    0.8750
+     0.35       13        3      8     0    0.8750
+     0.40       12        4      8     0    0.8333
+     0.45       11        5      8     0    0.7917
+     0.50        6       10      8     0    0.5833
+
+Selected threshold: 0.30
+  combined correct-behaviour rate 21/24 = 0.8750
+  golden answered 16/16 | wrongly refused 0
+  out-of-scope refused 5/8 | missed 3
+  tie between [0.3, 0.35], lower threshold chosen as the rule requires
+
+  Out-of-scope questions still accepted at this threshold:
+    0.3380 [near] Do you deliver to Sri Lanka?
+    0.3135 [near] Which restaurants near me are open right now?
+    0.3116 [near] Can I book a table at the restaurant for tonight?
+    These reach retrieval, where the output guard still requires
+    a grounded citation, so an ungrounded answer is refused there.
+
+=== Additional evaluation: extended 12-question out-of-scope set (not used for threshold selection) ===
+   thresh   golden  oos refus  oos miss  combined
+     0.25       16          6         6    0.7857
+     0.30       16          8         4    0.8571
+     0.35       13         11         1    0.8571
+     0.40       12         12         0    0.8571
+     0.45       11         12         0    0.8214
+     0.50        6         12         0    0.6429
+  at the selected threshold 0.30: 8/12 refused, combined 0.8571

@@ -1,0 +1,35 @@
+Subtrain: 7654 rows, 501 cancelled (0.0655)
+Validation: 1914 rows, 125 cancelled (0.0653)
+Test: 2392 rows, 157 cancelled (0.0656)
+Preprocessed input dimension: 36 (15 numeric + 21 one-hot)
+Parameters by formula: 4673; by sum(p.numel()): 4673
+pos_weight = 7153/501 = 14.2774
+Epoch  1: train loss 1.2973, val PR-AUC 0.1954, lr 1.00e-03
+Epoch  2: train loss 1.1452, val PR-AUC 0.2496, lr 1.00e-03
+Epoch  3: train loss 1.0891, val PR-AUC 0.2721, lr 1.00e-03
+Epoch  4: train loss 1.0535, val PR-AUC 0.2890, lr 1.00e-03
+Epoch  5: train loss 1.0195, val PR-AUC 0.2893, lr 1.00e-03
+Epoch  6: train loss 0.9984, val PR-AUC 0.2998, lr 1.00e-03
+Epoch  7: train loss 0.9819, val PR-AUC 0.2948, lr 1.00e-03
+Epoch  8: train loss 0.9568, val PR-AUC 0.2989, lr 1.00e-03
+Epoch  9: train loss 0.9368, val PR-AUC 0.3009, lr 1.00e-03
+Epoch 10: train loss 0.9274, val PR-AUC 0.3000, lr 1.00e-03
+Epoch 11: train loss 0.9189, val PR-AUC 0.2983, lr 1.00e-03
+Epoch 12: train loss 0.8999, val PR-AUC 0.2983, lr 1.00e-03
+Epoch 13: train loss 0.8846, val PR-AUC 0.3070, lr 1.00e-03
+Epoch 14: train loss 0.8731, val PR-AUC 0.2883, lr 1.00e-03
+Epoch 15: train loss 0.8618, val PR-AUC 0.2982, lr 1.00e-03
+Epoch 16: train loss 0.8524, val PR-AUC 0.2928, lr 1.00e-03
+Epoch 17: train loss 0.8318, val PR-AUC 0.2946, lr 1.00e-03
+Epoch 18: train loss 0.8123, val PR-AUC 0.2882, lr 5.00e-04
+Epoch 19: train loss 0.8117, val PR-AUC 0.2852, lr 5.00e-04
+Epoch 20: train loss 0.7995, val PR-AUC 0.2861, lr 5.00e-04
+Epoch 21: train loss 0.7961, val PR-AUC 0.2784, lr 5.00e-04
+Early stopping at epoch 21 (no val PR-AUC improvement for 8 epochs)
+Best epoch 13: val PR-AUC 0.3070 (epochs run: 21)
+Saved models\cancel_mlp.pt (24.6 KB)
+Reload check: max |logit difference| on validation = 0.000e+00 (asserted < 1e-6)
+Test comparison, MLP threshold 0.58 (validation), LR threshold 0.10 (training out-of-fold), no-skill PR-AUC 0.0656:
+  MLP: PR-AUC 0.2676, precision 0.1955, recall 0.5541, cost INR 5756.69/1000
+  LR : PR-AUC 0.3387, precision 0.2176, recall 0.5987, cost INR 5280.10/1000
+Report written: reports\partB_neural_challenger.md

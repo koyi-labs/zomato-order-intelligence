@@ -1,0 +1,20 @@
+Release gates | train file: D:\zomato-order-intelligence\logs\repro\clone\data\train.csv
+expected feature count: 20 (15 numeric + 5 categorical)
+
+[PASS] data-quality gate on D:\zomato-order-intelligence\logs\repro\clone\data\train.csv
+  ok   no missing values after imputation: 0 missing cells in the transformed matrix
+  ok   expected feature count: 20 model features, expected 20
+  ok   cancelled target is binary: values [0, 1]
+  ok   no constant feature: none
+  ok   minority-class share at least 5%: positive rate 0.0654
+
+[PASS] model gate
+  ok   ETA test RMSE at least 30% below baseline: baseline 14.7496, model 4.9176, improvement 0.6666
+  ok   cancel-risk PR-AUC at least 2x the positive rate: PR-AUC 0.3387, positive rate 0.0656, required 0.1313
+  ok   predicted probabilities contain no NaN: 0 NaN probabilities
+
+[PASS] output gate
+  ok   cancel-risk labels are only 0 or 1: values [0, 1]
+  ok   ETA predictions are all positive: 0 non-positive predictions, min 19.1547
+
+ALL GATES PASSED

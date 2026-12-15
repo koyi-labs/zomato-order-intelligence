@@ -1,0 +1,26 @@
+Customers: 1800 rows
+K=2: WCSS 3587.0, Dunn 0.1740, sizes [958, 842]
+K=3: WCSS 900.6, Dunn 0.3342, sizes [338, 842, 620]
+K=4: WCSS 811.8, Dunn 0.0108, sizes [620, 427, 338, 415]
+K=5: WCSS 741.8, Dunn 0.0138, sizes [433, 296, 338, 409, 324]
+K=6: WCSS 702.1, Dunn 0.0282, sizes [292, 235, 338, 328, 322, 285]
+K=7: WCSS 667.2, Dunn 0.0282, sizes [285, 171, 338, 241, 217, 340, 208]
+WCSS elbow at K=3 (74.9% drop from K=2); Dunn peak at K=3
+Segment 0 (Late-night premium diners, n=338): monthly_orders 5.08, avg value INR 647, promo_share 0.150, late_night_share 0.402
+Segment 1 (Occasional budget orderers, n=842): monthly_orders 3.06, avg value INR 281, promo_share 0.101, late_night_share 0.054
+Segment 2 (Frequent promo-driven regulars, n=620): monthly_orders 9.01, avg value INR 421, promo_share 0.451, late_night_share 0.097
+PCA explained variance: [0.5341 0.4046 0.0337 0.0276]; cumulative [0.5341 0.9387 0.9724 1.    ]; components for 95%: 3
+Centroids in PC1-PC2: [[1.434, 2.23], [-1.511, 0.04], [1.27, -1.27]]
+Cleaned orders: 11960 rows; injected anomalies present: 120
+order_value_inr mean 1019.2, std 2721.5, max 39937; |z|>3 threshold above INR 9184
+z-score |z|>3: {'flagged': 120, 'tp': 120, 'precision': 1.0, 'recall': 1.0, 'f1': 1.0}
+IQR fences: -583.5 .. 2052.5; IQR rule: {'flagged': 156, 'tp': 120, 'precision': 0.7692307692307693, 'recall': 1.0, 'f1': 0.8695652173913044}
+Isolation forest contamination=0.005: {'flagged': 60, 'tp': 60, 'precision': 1.0, 'recall': 0.5, 'f1': 0.6666666666666666}
+Isolation forest contamination=0.01: {'flagged': 120, 'tp': 117, 'precision': 0.975, 'recall': 0.975, 'f1': 0.975}
+Isolation forest contamination=0.02: {'flagged': 240, 'tp': 120, 'precision': 0.5, 'recall': 1.0, 'f1': 0.6666666666666666}
+Interactions: 19694 ratings, 2996 users, 80 restaurants, sparsity 0.9178
+Holdout: 15755 train / 3939 test ratings; global-mean RMSE 1.1751, item-based RMSE 1.0055
+User 1 top-5: [(71, 2.469), (58, 2.344), (56, 2.289), (46, 2.282), (6, 2.279)]
+User 2 top-5: [(42, 4.782), (68, 4.724), (10, 4.699), (8, 4.68), (59, 4.645)]
+User 3 top-5: [(1, 4.0), (11, 4.0), (12, 4.0), (13, 4.0), (14, 4.0)]
+Report written: reports\partC_customer_intelligence.md

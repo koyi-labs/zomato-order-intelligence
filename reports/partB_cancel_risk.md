@@ -131,7 +131,7 @@ ratio of the training labels).
 | Logistic regression + SMOTE (inside training folds only) | 0.1559 | 0.6934 | 0.2545 | 0.2510 | 0.0294 | 0.7754 |
 | Logistic regression (class weights) | 0.1527 | 0.6822 | 0.2494 | 0.2496 | 0.0293 | 0.7773 |
 | Random forest (class weights) | 0.1000 | 0.0016 | 0.0031 | 0.2200 | 0.0223 | 0.7532 |
-| XGBoost (scale_pos_weight) | 0.2076 | 0.3995 | 0.2727 | 0.2129 | 0.0287 | 0.7439 |
+| XGBoost (scale_pos_weight) | 0.2048 | 0.4074 | 0.2721 | 0.2122 | 0.0256 | 0.7400 |
 
 Note on the random-forest row: in at least one CV fold the forest
 predicted no positives at all, so scikit-learn's precision scorer
@@ -285,55 +285,55 @@ test set. The raw output explained is the log-odds margin
 
 | Feature | Mean |SHAP| (log-odds) |
 | --- | ---: |
-| `order_value_inr` | 0.5914 |
-| `rider_load` | 0.5784 |
-| `distance_km` | 0.5637 |
-| `payment_mode_cod` | 0.4622 |
-| `promo_used` | 0.2823 |
+| `order_value_inr` | 0.6116 |
+| `distance_km` | 0.6031 |
+| `rider_load` | 0.5759 |
+| `payment_mode_cod` | 0.4348 |
+| `promo_used` | 0.2876 |
 
-### Highest risk: order 104817 (P(cancel) = 0.9632)
+### Highest risk: order 104817 (P(cancel) = 0.9627)
 
-- Base value (expected log-odds): 0.4065
-- Model raw output (log-odds margin): 3.2660
-- Base value + sum of SHAP values: 3.2660 (difference 8.64e-07, within the 1e-4 tolerance)
-
-| Feature | SHAP contribution (log-odds) |
-| --- | ---: |
-| `rider_load` | +1.2278 |
-| `payment_mode_cod` | +0.9744 |
-| `order_value_inr` | +0.5848 |
-
-### Near median: order 105728 (P(cancel) = 0.1296)
-
-- Base value (expected log-odds): 0.4065
-- Model raw output (log-odds margin): -1.9049
-- Base value + sum of SHAP values: -1.9049 (difference 2.98e-08, within the 1e-4 tolerance)
+- Base value (expected log-odds): 0.4029
+- Model raw output (log-odds margin): 3.2511
+- Base value + sum of SHAP values: 3.2511 (difference 8.05e-07, within the 1e-4 tolerance)
 
 | Feature | SHAP contribution (log-odds) |
 | --- | ---: |
-| `order_value_inr` | -0.6633 |
-| `distance_km` | -0.5097 |
-| `payment_mode_cod` | -0.4521 |
+| `rider_load` | +1.2757 |
+| `payment_mode_cod` | +0.9837 |
+| `order_value_inr` | +0.3751 |
 
-### Lowest risk: order 109115 (P(cancel) = 0.0006)
+### Near median: order 104118 (P(cancel) = 0.1295)
 
-- Base value (expected log-odds): 0.4065
-- Model raw output (log-odds margin): -7.4284
-- Base value + sum of SHAP values: -7.4284 (difference 1.34e-06, within the 1e-4 tolerance)
+- Base value (expected log-odds): 0.4029
+- Model raw output (log-odds margin): -1.9057
+- Base value + sum of SHAP values: -1.9057 (difference 8.64e-07, within the 1e-4 tolerance)
 
 | Feature | SHAP contribution (log-odds) |
 | --- | ---: |
-| `order_value_inr` | -1.6138 |
-| `distance_km` | -1.5329 |
-| `rider_load` | -1.4686 |
+| `distance_km` | -1.2880 |
+| `rider_load` | +0.9317 |
+| `prep_time_min` | -0.7318 |
+
+### Lowest risk: order 108900 (P(cancel) = 0.0008)
+
+- Base value (expected log-odds): 0.4029
+- Model raw output (log-odds margin): -7.1583
+- Base value + sum of SHAP values: -7.1583 (difference 3.49e-06, within the 1e-4 tolerance)
+
+| Feature | SHAP contribution (log-odds) |
+| --- | ---: |
+| `order_value_inr` | -2.7263 |
+| `avg_prep_min` | -1.4447 |
+| `distance_km` | -0.8433 |
 
 ### In plain language (as an operations manager would read it)
 
-- **Highest risk:** This order looks the most likely to be cancelled of all 2,392 test orders, so the operations team should confirm it first, the model's biggest reason is `rider_load` (+1.23 log-odds), followed by `payment_mode_cod`.
+- **Highest risk:** This order looks the most likely to be cancelled of all 2,392 test orders, so the operations team should confirm it first, the model's biggest reason is `rider_load` (+1.28 log-odds), followed by `payment_mode_cod`.
 
 - **Near median:** This order sits in the middle of the pack, so it needs no special attention, its risk drivers roughly cancel out and its predicted probability (0.13) is close to the typical order.
 
-- **Lowest risk:** This order looks the safest of all 2,392 test orders, so the team can leave it alone, its biggest protective factor is `order_value_inr` (-1.61 log-odds).
+- **Lowest risk:** This order looks the safest of all 2,392 test orders, so the team can leave it alone, its biggest protective factor is `order_value_inr` (-2.73 log-odds).
 
 The additivity check (base value + sum of SHAP values = model raw
 output) holds for all three orders to within 1e-4 (asserted in code).

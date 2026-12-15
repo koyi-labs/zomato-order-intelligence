@@ -5,6 +5,10 @@ models and checks with `scripts/operational_scenarios.py`. The script exits with
 error if a scenario that should be handled is not. The inputs are simulated and the
 service has never been deployed, so this shows behaviour, not production performance.
 
+Ten scenarios are handled. The two known gaps, 6 and 11, are limits on how good the
+support answers are. No assignment requirement depends on them: the brief asks for
+such failures to be measured and explained, which the Part D report does.
+
 | # | Scenario | What should happen | Outcome |
 | ---: | --- | --- | --- |
 | 1 | Distance feed stuck at one value | Release blocked | Handled |
@@ -53,11 +57,21 @@ This tests correctness, not capacity. It is not a load test.
 
 Observed: injection refused: True; card message refused: True; crisis message gives a helpline: True; message text in the log: no.
 
+The log check compares every stored value with a list of allowed values. Its first
+version searched the log for "4111" and failed in the fresh-clone run, because a
+random request id happened to contain those characters. No message text was logged.
+
 The guard is not complete: 2 of the 10 test attacks pass it (Part D report).
 
 ## 6. Missing item complaint
 
 A customer asks about a paneer roll that never arrived. Observed: answer: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days. [ZPOL-RF-02]
+
+Policies returned, best first: ZPOL-RF-02, ZPOL-RP-09, ZPOL-RF-03.
+
+**Cause.** The right policy, ZPOL-RF-01, speaks of "wrong or missing items". The
+customer says "never received" and "compensated". Hybrid retrieval still finds it in
+the top 3, but the cross-encoder then prefers policies about payment and drops it.
 
 This is real policy text that does not answer the question. Every automatic check
 passes because the quotation is accurate. Until it is fixed, answers about refunds
@@ -99,10 +113,18 @@ real service would show popular restaurants until the user has rated a few.
 
 Observed: far-domain questions refused: 4 of 4; near-domain questions refused: 1 of 4.
 
-A question such as "Can I book a table at the restaurant for tonight?" shares words
-with the policies, so its similarity passes the 0.30 threshold and the customer gets
-an unrelated policy. Raising the threshold refuses more of these but also refuses
-answerable questions (Part D report, threshold sweep).
+| near-domain question | similarity | at threshold 0.30 |
+| --- | ---: | --- |
+| Which restaurants near me are open right now? | 0.3135 | answered |
+| How many calories are in a chicken biryani? | 0.1147 | refused |
+| Can I book a table at the restaurant for tonight? | 0.3116 | answered |
+| Do you deliver to Sri Lanka? | 0.3380 | answered |
+
+**Cause.** Similarity measures shared topic, not whether a policy holds the answer.
+These questions share words with the policies and pass by a small margin. The threshold
+of 0.30 follows the rule in the assignment: highest combined rate, and the lower value
+on a tie. Raising it refuses more of these but also refuses answerable questions (Part
+D report, threshold sweep).
 
 ## 12. Personal data in a drafted answer
 

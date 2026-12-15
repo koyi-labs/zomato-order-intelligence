@@ -1,0 +1,21 @@
+Raw rows: 12400
+Cleaned rows: 11960
+  Raw: rows=12400, missing_cells=1245
+  1. Remove exact duplicates: rows=12000, missing_cells=1200
+  2. Standardise strings: rows=12000, missing_cells=1440
+  3. Correct types: rows=12000, missing_cells=1440
+  4. Remove impossible values: rows=11960, missing_cells=1437
+Train rows: 9568 | Test rows: 2392
+Train cancel rate: 0.0654 | Test cancel rate: 0.0656
+Outliers flagged, train: 124, test: 30
+Missing cells after imputation, train: 0, test: 0
+Merge left_only, restaurant: 0, customer: 0
+NumPy vs pandas max abs difference: 1.07e-13
+Skewness ETA: 0.7173 -> log -0.0892
+Skewness order value: 10.5778 -> log 0.6672
+Top 3 correlations with delivery_time_min: [('distance_km', 0.7820053774561737), ('prep_time_min', 0.370282423991802), ('rider_load', 0.1914502981866998)]
+Test 1 Shapiro clear W=0.9619 p=4.316e-10; rain W=0.9763 p=3.072e-07; Mann-Whitney U test stat=91352.0000 p=1.73e-13
+Test 2 Kruskal-Wallis test stat=2.9936 p=0.5589
+Test 3 chi-square stat=182.2249 dof=3 p=2.917e-39
+Test 4 mean ETA 53.9166, 95% CI (53.6249, 54.2083)
+Report written: reports/partA_data_audit.md

@@ -336,7 +336,9 @@ def main():
                     n_estimators=300, learning_rate=0.1, max_depth=4,
                     subsample=0.8, colsample_bytree=0.8,
                     scale_pos_weight=scale_pos_weight,
-                    eval_metric="logloss", random_state=SEED, n_jobs=-1),
+                    # One thread: row sampling depends on the thread count, so
+                    # more threads would give other results on other machines.
+                    eval_metric="logloss", random_state=SEED, n_jobs=1),
                 drop_first=False),
         ),
     }
@@ -575,7 +577,7 @@ def main():
 
     def shap_case_block(case):
         lines = [
-            f"### {case['tag'].capitalize()}, order "
+            f"### {case['tag'].capitalize()}: order "
             f"{case['order_id']} (P(cancel) = {case['proba']:.4f})",
             "",
             f"- Base value (expected log-odds): {base_value:.4f}",

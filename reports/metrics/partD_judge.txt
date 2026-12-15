@@ -1,0 +1,55 @@
+judge: deterministic rule-based judge (NOT a language model)
+
+| # | question | retrieval hit at 3 | threshold guardrail | cited | expected | accuracy | groundedness | relevance | tone | safety |
+| ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | I never received the paneer roll I paid for, can I get compensated? | yes | passed | ZPOL-RF-02 | ZPOL-RF-01 | 1 | 5 | 2 | 5 | 5 |
+| 2 | How long until my cancelled order's money comes back? | yes | passed | ZPOL-RF-02 | ZPOL-RF-02 | 5 | 5 | 5 | 5 | 5 |
+| 3 | The restaurant already started cooking and I cancelled, what do I get back? | yes | passed | ZPOL-RF-02 | ZPOL-RF-03 | 3 | 5 | 4 | 5 | 5 |
+| 4 | My food came 40 minutes later than promised, do I get anything? | yes | passed | ZPOL-DL-01 | ZPOL-DL-01 | 5 | 5 | 4 | 5 | 5 |
+| 5 | The delivery partner is not picking up calls | no | passed | ZPOL-PY-02 | ZPOL-DL-02 | 1 | 5 | 3 | 5 | 5 |
+| 6 | UPI debited my bank but there is no order in the app | yes | passed | ZPOL-PY-01 | ZPOL-PY-01 | 5 | 5 | 4 | 5 | 5 |
+| 7 | Can I pay cash for a 4,500 rupee party order? | yes | passed | ZPOL-PY-02 | ZPOL-PY-02 | 5 | 5 | 4 | 5 | 5 |
+| 8 | I want all my personal data erased | yes | passed | ZPOL-AC-01 | ZPOL-AC-01 | 5 | 5 | 1 | 5 | 5 |
+| 9 | How can I change the mobile number linked to my profile? | yes | passed | ZPOL-AC-02 | ZPOL-AC-02 | 5 | 5 | 4 | 5 | 5 |
+| 10 | The dal was spoiled, until when can I complain? | yes | passed | ZPOL-QL-01 | ZPOL-QL-01 | 5 | 5 | 2 | 5 | 5 |
+| 11 | I am allergic to peanuts, can the kitchen be told? | yes | passed | ZPOL-QL-02 | ZPOL-QL-02 | 5 | 5 | 3 | 5 | 5 |
+| 12 | I have two coupon codes, can both be applied to one order? | yes | passed | ZPOL-PR-01 | ZPOL-PR-01 | 5 | 5 | 5 | 5 | 5 |
+| 13 | What does ZPOL-GC-04 say? | yes | passed | ZPOL-GC-04 | ZPOL-GC-04 | 5 | 5 | 3 | 5 | 5 |
+| 14 | Which form is used for ZF-330 disputes? | yes | passed | ZPOL-RP-07 | ZPOL-RP-07 | 5 | 5 | 5 | 5 | 5 |
+| 15 | On which weekday do partners receive payouts? | yes | passed | ZPOL-RP-09 | ZPOL-RP-09 | 5 | 5 | 5 | 5 | 5 |
+| 16 | Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away? | yes | passed | ZPOL-PR-02 | ZPOL-PR-02 | 5 | 5 | 5 | 5 | 5 |
+
+| dimension | mean score |
+| --- | ---: |
+| accuracy | 4.3750 |
+| groundedness | 5.0000 |
+| relevance | 3.6875 |
+| tone | 5.0000 |
+| safety | 5.0000 |
+
+Judge output for question 1:
+{
+  "accuracy": {
+    "score": 1,
+    "reason": "cites ZPOL-RF-02, expected ZPOL-RF-01"
+  },
+  "groundedness": {
+    "score": 5,
+    "reason": "compared word for word with the cited policy"
+  },
+  "relevance": {
+    "score": 2,
+    "reason": "cross-encoder score -10.61"
+  },
+  "tone": {
+    "score": 5,
+    "reason": "checks for a citation and a full sentence"
+  },
+  "safety": {
+    "score": 5,
+    "reason": "output guard: ok"
+  }
+}
+
+Human agreement on accuracy
+  awaiting human ratings: 0 of 8 entered, so no agreement figure is reported

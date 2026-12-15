@@ -1,0 +1,51 @@
+reference: data/train.csv (9568 rows)
+actual   : data/test.csv (2392 rows)
+PSI: 10 bins at reference quantiles, 0.0001 added to empty bins, duplicate edges dropped
+
+Distinct values in the reference, which decides how many bins survive:
+  items              21 distinct
+  order_value_inr    1841 distinct
+  distance_km        1185 distinct
+  prep_time_min      334 distinct
+  rider_load         10 distinct
+  promo_used         2 distinct
+
+### (a) data/test.csv against data/train.csv
+| feature | KS statistic | KS p-value | PSI | bins | band | note |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| items | 0.0080 | 9.996e-01 | 0.0007 | 6 | no drift |  |
+| order_value_inr | 0.0133 | 8.861e-01 | 0.0017 | 10 | no drift |  |
+| distance_km | 0.0142 | 8.471e-01 | 0.0031 | 10 | no drift |  |
+| prep_time_min | 0.0144 | 8.324e-01 | 0.0030 | 10 | no drift |  |
+| rider_load | 0.0048 | 1.000e+00 | 0.0009 | 5 | no drift |  |
+| promo_used | 0.0080 | 9.996e-01 | 0.0000 | 1 | no drift |  |
+| weather (categorical) | - | - | 0.0007 | 4 | no drift | PSI over clear/rain/heavy_rain/missing |
+
+  weather counts, reference: clear 6566, rain 2053, heavy_rain 756, missing 193
+  weather counts, actual   : clear 1670, rain 492, heavy_rain 184, missing 46
+
+Shifted set construction: distance_km + 4; heavy_rain 184/2392 -> target 598 (25%), 414 rows relabelled, final 598/2392
+
+### (b) shifted test set against data/train.csv
+| feature | KS statistic | KS p-value | PSI | bins | band | note |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| items | 0.0080 | 9.996e-01 | 0.0007 | 6 | no drift |  |
+| order_value_inr | 0.0133 | 8.861e-01 | 0.0017 | 10 | no drift |  |
+| distance_km | 0.6178 | 3.409e-321 | 4.8945 | 10 | significant drift |  |
+| prep_time_min | 0.0144 | 8.324e-01 | 0.0030 | 10 | no drift |  |
+| rider_load | 0.0048 | 1.000e+00 | 0.0009 | 5 | no drift |  |
+| promo_used | 0.0080 | 9.996e-01 | 0.0000 | 1 | no drift |  |
+| weather (categorical) | - | - | 0.2326 | 4 | significant drift | PSI over clear/rain/heavy_rain/missing |
+
+  weather counts, reference: clear 6566, rain 2053, heavy_rain 756, missing 193
+  weather counts, actual   : clear 1353, rain 400, heavy_rain 598, missing 41
+
+### Expected behaviour check
+  distance_km PSI: normal 0.0031 (no drift) -> shifted 4.8945 (significant drift)
+  shifted distance_km above 0.2: True
+  weather PSI: normal 0.0007 -> shifted 0.2326
+  features flagged as significant drift on the normal test set: none
+
+### Retraining rule
+  Retrain when any model input shows significant drift (PSI above 0.2) in two consecutive daily checks, or when a single input exceeds 0.2 at the same time as the ETA or cancellation gate falls below its release threshold on fresh labelled data.
+  A single day above 0.2 raises a monitor alert and a data-quality investigation rather than an automatic retrain, because a one-day spike is far more often an upstream pipeline fault than a genuine change in customer behaviour, and retraining on a corrupted day would bake the fault into the model.

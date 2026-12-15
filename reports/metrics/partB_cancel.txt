@@ -1,0 +1,106 @@
+Train rows: 9568 | Test rows: 2392
+Train positives (cancelled=1): 626 (0.0654) | Test positives: 157 (0.0656)
+Class counts train: 0=8942, 1=626 | test: 0=2235, 1=157
+Dummy (never cancelled) test accuracy: 0.9344
+No-skill PR-AUC (= positive rate): 0.0656
+Leakage demo LR (with refund_issued + delivery_time_min): test ROC-AUC 0.9979
+refund_issued mean among cancelled (train): 1.0000
+Logistic regression (default, threshold 0.5): CM [[2228, 7], [144, 13]] precision 0.6500 recall 0.0828 F1 0.1469 PR-AUC 0.3387 ROC-AUC 0.8060
+  hand-computed P/R/F1 0.6500/0.0828/0.1469 == library 0.6500/0.0828/0.1469
+Logistic regression (class_weight=balanced, threshold 0.5): CM [[1654, 581], [41, 116]] precision 0.1664 recall 0.7389 F1 0.2717 PR-AUC 0.3393 ROC-AUC 0.8088
+  hand-computed P/R/F1 0.1664/0.7389/0.2717 == library 0.1664/0.7389/0.2717
+  test order 100376: true=0 P(cancel)=0.0190 predicted class @0.5=0
+  test order 105045: true=0 P(cancel)=0.2006 predicted class @0.5=0
+  test order 105272: true=0 P(cancel)=0.0114 predicted class @0.5=0
+  test order 104708: true=0 P(cancel)=0.0074 predicted class @0.5=0
+  test order 101619: true=1 P(cancel)=0.5313 predicted class @0.5=1
+scale_pos_weight (neg/pos, train): 14.2843
+CV Logistic regression (default): P 0.4962 R 0.0495 F1 0.0895 PR-AUC 0.2626 +/- 0.0346 ROC-AUC 0.7798
+CV Logistic regression (class weights): P 0.1527 R 0.6822 F1 0.2494 PR-AUC 0.2496 +/- 0.0293 ROC-AUC 0.7773
+CV Logistic regression + SMOTE (inside training folds only): P 0.1559 R 0.6934 F1 0.2545 PR-AUC 0.2510 +/- 0.0294 ROC-AUC 0.7754
+CV Random forest (class weights): P 0.1000 R 0.0016 F1 0.0031 PR-AUC 0.2200 +/- 0.0223 ROC-AUC 0.7532
+CV XGBoost (scale_pos_weight): P 0.2048 R 0.4074 F1 0.2721 PR-AUC 0.2122 +/- 0.0256 ROC-AUC 0.7400
+Best by mean CV PR-AUC: Logistic regression (default) (0.2626); second: Logistic regression + SMOTE (inside training folds only) (0.2510); near-tie (< 1 fold SD): YES
+Decision tree (unpruned): train PR-AUC 1.0000 | test PR-AUC 0.0782
+Decision tree (pruned, max_depth=4, min_samples_leaf=20): train PR-AUC 0.2157 | test PR-AUC 0.2228
+Train-test PR-AUC gap: unpruned 0.9218 -> pruned -0.0071
+Root Gini by hand: 0.122292 | library: 0.122292
+Pruned tree rules:
+|--- distance_km <= 1.52
+|   |--- payment_mode_cod <= 0.50
+|   |   |--- order_value_inr <= 0.02
+|   |   |   |--- rider_load <= 0.36
+|   |   |   |   |--- class: 0
+|   |   |   |--- rider_load >  0.36
+|   |   |   |   |--- class: 0
+|   |   |--- order_value_inr >  0.02
+|   |   |   |--- rider_load <= 1.07
+|   |   |   |   |--- class: 0
+|   |   |   |--- rider_load >  1.07
+|   |   |   |   |--- class: 0
+|   |--- payment_mode_cod >  0.50
+|   |   |--- rider_load <= 1.78
+|   |   |   |--- order_value_inr <= 0.05
+|   |   |   |   |--- class: 0
+|   |   |   |--- order_value_inr >  0.05
+|   |   |   |   |--- class: 0
+|   |   |--- rider_load >  1.78
+|   |   |   |--- order_value_inr <= -0.07
+|   |   |   |   |--- class: 0
+|   |   |   |--- order_value_inr >  -0.07
+|   |   |   |   |--- class: 1
+|--- distance_km >  1.52
+|   |--- rider_load <= 0.36
+|   |   |--- payment_mode_cod <= 0.50
+|   |   |   |--- order_value_inr <= -0.00
+|   |   |   |   |--- class: 0
+|   |   |   |--- order_value_inr >  -0.00
+|   |   |   |   |--- class: 0
+|   |   |--- payment_mode_cod >  0.50
+|   |   |   |--- order_value_inr <= -0.16
+|   |   |   |   |--- class: 0
+|   |   |   |--- order_value_inr >  -0.16
+|   |   |   |   |--- class: 0
+|   |--- rider_load >  0.36
+|   |   |--- weather_heavy_rain <= 0.50
+|   |   |   |--- order_value_inr <= -0.27
+|   |   |   |   |--- class: 0
+|   |   |   |--- order_value_inr >  -0.27
+|   |   |   |   |--- class: 0
+|   |   |--- weather_heavy_rain >  0.50
+|   |   |   |--- class: 1
+
+Threshold sweep (train OOF): best threshold 0.10 cost INR 5676.73 per 1,000 orders
+  threshold 0.05: cost INR 6865.07 / 1,000 orders
+  threshold 0.10: cost INR 5676.73 / 1,000 orders
+  threshold 0.20: cost INR 6200.36 / 1,000 orders
+  threshold 0.30: cost INR 6692.62 / 1,000 orders
+  threshold 0.40: cost INR 7191.16 / 1,000 orders
+  threshold 0.50: cost INR 7517.24 / 1,000 orders
+  threshold 0.60: cost INR 7670.88 / 1,000 orders
+  threshold 0.70: cost INR 7796.30 / 1,000 orders
+  threshold 0.80: cost INR 7815.11 / 1,000 orders
+  threshold 0.90: cost INR 7838.63 / 1,000 orders
+  threshold 0.95: cost INR 7851.17 / 1,000 orders
+Test @ chosen threshold 0.10: cost INR 5280.10 / 1,000 | recall 0.5987 | precision 0.2176 | CM [[1897, 338], [63, 94]]
+Test @ 0.5: cost INR 7267.98 / 1,000 | recall 0.0828 | precision 0.6500 | CM [[2228, 7], [144, 13]]
+Chosen model (Logistic regression (default)) test PR-AUC 0.3387 | ROC-AUC 0.8060
+SHAP backend: XGBoost 3.4.1 built-in TreeSHAP (pred_contribs)
+SHAP (XGBoost (fitted for this task; not the chosen model)): base value (log-odds) 0.4029 | values shape (2392, 36)
+SHAP global top 5 (mean |value|): [('order_value_inr', 0.6116), ('distance_km', 0.6031), ('rider_load', 0.5759), ('payment_mode_cod', 0.4348), ('promo_used', 0.2876)]
+SHAP highest risk order 104817: P(cancel)=0.9627 base=0.4029 margin=3.2511 recon=3.2511 diff=8.05e-07
+    rider_load: +1.2757
+    payment_mode_cod: +0.9837
+    order_value_inr: +0.3751
+SHAP near median order 104118: P(cancel)=0.1295 base=0.4029 margin=-1.9057 recon=-1.9057 diff=8.64e-07
+    distance_km: -1.2880
+    rider_load: +0.9317
+    prep_time_min: -0.7318
+SHAP lowest risk order 108900: P(cancel)=0.0008 base=0.4029 margin=-7.1583 recon=-7.1583 diff=3.49e-06
+    order_value_inr: -2.7263
+    avg_prep_min: -1.4447
+    distance_km: -0.8433
+Model saved: models\cancel_pipeline.joblib (3,572 bytes, 0.00 MB) SHA-256 001c6e38ae2d934a5bb6884070f9d28f43d4482e838cf8f2defe20b4f91b3bc5
+Load check: 5 test rows predicted probabilities: [0.019, 0.2006, 0.0114, 0.0074, 0.5313]
+Threshold saved: models\cancel_threshold.json (threshold 0.10)
+Report written: reports\partB_cancel_risk.md

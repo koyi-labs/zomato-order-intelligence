@@ -219,36 +219,60 @@ API still returns a single estimate.
 Qwen 2.5 0.5B Instruct, give better answers from the same three retrieved policies?
 
 **Method.** Both systems share the same guards, retrieval and prompt file
-(`prompts/rag_answer.txt`). The model uses greedy decoding on CPU. An answer counts as
-"right policy" when the first policy it cites is the expected one.
+(`prompts/rag_answer.txt`). The model uses greedy decoding on CPU. Citation and
+correctness are measured separately:
+
+- **Right policy:** the first policy cited is the expected one.
+- **Correct answer:** the text states the fact that settles the question, such as
+  "Tuesday" or "5 to 7 working days", and does not open with "yes" when the answer is
+  no. The facts are listed in the script.
 
 **Decision rule.** Recommend generation only if, on the development questions, it cites the right policy at least as often as quoting, refuses more of the unanswerable questions, and states no number that is absent from its context.
 
-| questions | count | right policy, quoted | right policy, generated | refused, quoted | refused, generated | invented a number | seconds, quoted | seconds, generated |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| development, answerable | 10 | 9 | 4 | 0 | 1 | 0 | 0.19 | 15.08 |
-| development, unanswerable | 6 | 0 | 0 | 2 | 2 | 2 | 0.18 | 9.90 |
-| golden | 16 | 13 | 6 | 0 | 3 | 0 | 0.21 | 10.48 |
-| out of scope | 8 | 0 | 0 | 5 | 8 | 0 | 0.02 | 0.02 |
+Questions with an answer in the policies:
 
-Rule met: no. Seconds are medians and depend on the machine.
+| measure | development (10), quoted | development, generated | golden (16), quoted | golden, generated |
+| --- | ---: | ---: | ---: | ---: |
+| right policy | 9 | 4 | 13 | 6 |
+| correct answer | 9 | 2 | 13 | 8 |
+| both | 9 | 1 | 13 | 2 |
+| refused | 0 | 1 | 0 | 3 |
+| invented a number | 0 | 0 | 0 | 0 |
+| median seconds | 0.19 | 15.08 | 0.21 | 10.48 |
 
-**Finding.** Quoting stays. Two answers show why:
+Questions with no answer in the policies:
 
-- "What is the commission rate charged to restaurants?" No policy covers this, and the
-  model replied that the rate is 10%.
-- "Can I pay cash for a 4,500 rupee party order?" The model replied "Yes" and then cited
-  the policy that says cash is not available above INR 3,000.
+| measure | development (6), quoted | development, generated | out of scope (8), quoted | out of scope, generated |
+| --- | ---: | ---: | ---: | ---: |
+| refused | 2 | 2 | 5 | 8 |
+| invented a number | 0 | 2 | 0 | 0 |
 
-Generation does better in one respect. It declined all three out-of-scope questions
+Rule met: no. Seconds depend on the machine.
+
+**Finding.** Quoting stays. For quoting, citation and correctness always agree, because
+the answer is the cited policy. For the model they come apart: only 2 of its 16 golden
+answers are correct and cite the right policy.
+
+- **Correct without a citation.** "Tuesday" is right, but a customer or an agent cannot
+  check it.
+- **Right citation, no answer.** Five golden or development answers are only a policy
+  id, such as "[ZPOL-QL-02]".
+- **Right citation, wrong answer.** Asked "Can I pay cash for a 4,500 rupee party
+  order?", the model replies "Yes" and then cites the policy that says cash is not
+  available above INR 3,000.
+- **Invented fact.** Asked about the commission charged to restaurants, which no policy
+  covers, it replies that the rate is 10%.
+
+Generation does better in two respects. It correctly answered the question about
+cancelling after cooking had started, where quoting picks the wrong policy. It also
+declined all three out-of-scope questions
 that passed the similarity threshold, where quoting returned an unrelated policy. A
 larger model, or a small one used only to decide whether to answer, is worth testing
 on new questions.
 
-**Limitations.** The citation count is a rough measure. It marks short correct answers
-such as "Tuesday" as wrong because they cite nothing, and it marks the cash answer
-above as right. The gap in real correctness is therefore smaller than 13 against 6.
-The check for invented numbers does not catch invented steps or promises, which also
-occur. Its first version counted list numbering as numbers; that was corrected after
-reading the answers and did not change the decision. One 0.5B model and one prompt
+**Limitations.** The correctness check looks for one key fact. It does not catch invented
+steps around that fact, which also occur, and it is not a human rating. It was added
+after the first run, when reading the answers showed that citations alone were
+misleading, so it is reported but is not part of the rule. The first count of invented
+numbers included list numbering; correcting it did not change the decision. One 0.5B model and one prompt
 were tested.

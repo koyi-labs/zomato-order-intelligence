@@ -1,0 +1,15 @@
+lower edge 0.10: minimum of the sweep, INR 5676.73 per 1,000 orders
+upper edge 0.26: first threshold with out-of-fold precision >= 0.375 (INR 45 / 120)
+
+| band | probability | action | orders per 1,000 | cancellations per 1,000 | cancel rate | action cost INR per 1,000 | loss at stake INR per 1,000 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| low | p < 0.10 | no action | 819.4 | 26.3 | 0.0321 | 0 | 3161 |
+| medium | 0.10 <= p < 0.26 | proactive confirmation message | 136.3 | 20.9 | 0.1534 | 2044 | 2508 |
+| high | p >= 0.26 | human support call | 44.3 | 18.4 | 0.4151 | 1994 | 2207 |
+
+Sensitivity of the upper edge to the assumed call cost
+| assumed call cost INR | upper edge | calls per 1,000 test orders |
+| ---: | ---: | ---: |
+| 30 | 0.15 | 100.8 |
+| 45 | 0.26 | 44.3 |
+| 60 | 0.44 | 14.2 |

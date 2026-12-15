@@ -1,0 +1,97 @@
+## E1. Remove city from the cancellation model
+Rule: Recommend removing city if the selection ratio on out-of-fold training predictions reaches 0.80 and mean PR-AUC over 25 folds falls by no more than 0.005.
+
+| measure | with city (served) | without city |
+| --- | ---: | ---: |
+| mean PR-AUC, 25 folds | 0.2608 | 0.2604 |
+| training selection ratio | 0.6380 | 0.8889 |
+| training cost per 1,000 | 5676.7349 | 5599.9164 |
+| test PR-AUC | 0.3387 | 0.3439 |
+| test recall | 0.5987 | 0.5987 |
+| test precision | 0.2176 | 0.2112 |
+| test cost per 1,000 | 5280.1003 | 5361.6221 |
+| test selection ratio | 0.6959 | 0.9209 |
+
+95 percent bootstrap intervals on the test set (2,000 resamples)
+- selection ratio, with city (served): 0.5192 to 0.8260
+- selection ratio, without city: 0.6434 to 0.9227
+- cost change per 1,000: -75.4076 to 244.7220
+- PR-AUC change over folds: mean -0.0004, better in 9 of 25 folds
+
+Rule met: yes. The served model is unchanged.
+
+## E2. Delivery windows with 90 percent coverage
+Rule: Prefer the band-specific interval if its worst band covers closer to 90 percent than the single-width interval does.
+
+| distance | test orders | single window | coverage | own window | coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| short | 950 | +/- 7.3 min | 0.9547 | +/- 6.1 min | 0.9158 |
+| medium | 1021 | +/- 7.3 min | 0.9226 | +/- 7.1 min | 0.9089 |
+| long | 330 | +/- 7.3 min | 0.8303 | +/- 8.4 min | 0.8697 |
+| missing | 91 | +/- 7.3 min | 0.4396 | +/- 17.9 min | 0.9011 |
+| all | 2392 | | 0.9043 | | 0.9059 |
+
+Rule met: yes. Largest gap from 90 percent: single 0.4604, own 0.0303.
+
+## E3. What if the business costs are wrong?
+Rule: Call the 0.10 threshold robust if keeping it costs under 5 percent more than re-tuning, for every cost pair tried.
+
+| missed INR | false flag INR | re-tuned threshold | test cost at 0.10 | test cost re-tuned | extra cost of keeping 0.10 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 60 | 10 | 0.13 | 2993 | 2876 | +4.1% |
+| 60 | 15 | 0.19 | 3700 | 3073 | +20.4% |
+| 60 | 30 | 0.31 | 5819 | 3374 | +72.5% |
+| 120 | 10 | 0.09 | 4574 | 4686 | -2.4% |
+| 120 | 15 | 0.10 | 5280 | 5280 | +0.0% |
+| 120 | 30 | 0.19 | 7400 | 6145 | +20.4% |
+| 240 | 10 | 0.05 | 7734 | 6651 | +16.3% |
+| 240 | 15 | 0.06 | 8441 | 7719 | +9.3% |
+| 240 | 30 | 0.10 | 10560 | 10560 | +0.0% |
+
+Rule met: no. Largest extra cost +72.5%.
+
+## E4. Choosing the first policy
+Rule: Recommend the ordering with the most correct first documents on the development questions; keep the current one on a tie.
+
+| ordering | development (10) | golden (16) |
+| --- | ---: | ---: |
+| cross-encoder order (served) | 9 | 13 |
+| hybrid order | 6 | 13 |
+| both, fused | 6 | 13 |
+
+Chosen on development questions: cross-encoder order (served).
+
+## E5. Calibrating the cancellation probability
+Rule: Recommend a calibrated variant only if it lowers both Brier score and log loss on out-of-fold training predictions and does not raise out-of-fold cost at its own tuned threshold.
+
+| measure | served | served, sigmoid | served, isotonic | class-weighted | class-weighted, sigmoid |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| training Brier score | 0.0550 | 0.0549 | 0.0551 | 0.1838 | 0.0553 |
+| training log loss | 0.2066 | 0.2064 | 0.2135 | 0.5518 | 0.2077 |
+| training calibration gap | 0.0062 | 0.0053 | 0.0056 | 0.3196 | 0.0050 |
+| training PR-AUC | 0.2524 | 0.2521 | 0.2477 | 0.2409 | 0.2418 |
+| tuned threshold | 0.1000 | 0.1000 | 0.1000 | 0.6100 | 0.1000 |
+| training cost per 1,000 | 5676.7349 | 5673.5995 | 5664.1931 | 5678.3027 | 5678.3027 |
+| test Brier score | 0.0519 | 0.0521 | 0.0521 | 0.1789 | 0.0521 |
+| test log loss | 0.1955 | 0.1960 | 0.1965 | 0.5385 | 0.1957 |
+| test calibration gap | 0.0115 | 0.0132 | 0.0099 | 0.3189 | 0.0109 |
+| test PR-AUC | 0.3387 | 0.3371 | 0.3347 | 0.3393 | 0.3389 |
+| test mean prediction | 0.0670 | 0.0668 | 0.0669 | 0.3845 | 0.0664 |
+| test cost, tuned threshold | 5280.1003 | 5280.1003 | 5411.7893 | 5342.8094 | 5292.6421 |
+| test cost, threshold 0.10 | 5280.1003 | 5280.1003 | 5411.7893 | 13162.6254 | 5292.6421 |
+
+Rule met by: served, sigmoid. Test Brier change from sigmoid calibration, 95 percent interval: -0.000074 to +0.000423.
+
+## E6. Windows from a separate calibration set
+Rule: Call the windows valid if test coverage is within 2 points of nominal at 80, 90 and 95 percent.
+
+Fitted on 7176 orders, calibrated on 2392, tested on 2392.
+
+| nominal | single window | coverage | band windows, mean | coverage |
+| ---: | ---: | ---: | ---: | ---: |
+| 80% | +/- 5.54 min | 0.8110 | +/- 5.67 min | 0.8123 |
+| 90% | +/- 7.20 min | 0.8997 | +/- 7.28 min | 0.9022 |
+| 95% | +/- 8.96 min | 0.9494 | +/- 8.86 min | 0.9482 |
+
+Over 20 random splits the 90 percent window covers 0.9027 on average (0.8930 to 0.9122).
+Rule met: yes.

@@ -1,0 +1,29 @@
+Train rows: 9568 | Test rows: 2392
+data_version (SHA-256 of data/train.csv): 00e17bb4d25310fac693d2bebc54a64cba72cacb88742595b17b18d3ea43919d
+ETA validation split: fit part 7654 | validation 1914
+Full-rank check: rank=32, columns+1=32
+Baseline (train mean 53.92 min): test RMSE 14.7496 | success threshold (30% cut) 10.3247
+Linear regression CV RMSE: 4.7934 +- 0.1468
+  coef weather_heavy_rain: +14.0817 min, a one-hot dummy: orders with weather = heavy_rain take +14.08 minutes vs the baseline category weather = clear (all else equal)
+  coef weather_rain: +6.0134 min, a one-hot dummy: orders with weather = rain take +6.01 minutes vs the baseline category weather = clear (all else equal)
+  coef is_peak: +5.0800 min, orders placed in the 19-21 peak window take +5.08 minutes vs off-peak orders (all else equal)
+kNN best k=15 (CV RMSE 6.9267)
+Ridge best alpha=1.6681005372000592 (CV RMSE 4.7934)
+Lasso best alpha=0.01 (CV RMSE 4.7917); coefficients set exactly to zero: 8
+ElasticNet best alpha=0.01 (CV RMSE 4.8094)
+RF OOB R2 0.8680 | val R2 0.8647 | test R2 0.8654
+RF impurity top 5: [('distance_km', 0.6225), ('prep_time_min', 0.1463), ('distance_x_rain', 0.0568), ('weather', 0.0339), ('rider_load', 0.0285)]
+RF permutation top 5: [('distance_km', 10.2289), ('prep_time_min', 3.2732), ('distance_x_rain', 1.5289), ('weather', 0.9613), ('rider_load', 0.7692)]
+RF random search best CV RMSE 5.2773 params={'n_estimators': 400, 'min_samples_split': 5, 'min_samples_leaf': 2, 'max_features': 0.7, 'max_depth': None}
+XGBoost best iteration 185 (186 trees) | val RMSE 4.9664
+Chosen model by validation RMSE: lasso (val RMSE 4.7789)
+FINAL lasso: test RMSE 4.9176 | MAE 3.5317 | R2 0.8888
+Improvement vs baseline: 66.7% (target >=30%: MET)
+Experiment log appended: 14 rows -> experiments\experiment_log.csv
+Residuals: mean -0.0450 | std 4.9184
+RMSE by city: [('Bengaluru', 4.6189), ('Delhi', 4.7394), ('Hyderabad', 4.9281), ('Mumbai', 4.8216), ('Pune', 5.4666)]
+RMSE by band: [('short', 3.5894), ('medium', 4.199), ('long', 5.5861)]
+Distance missing: n=91 RMSE 13.7904 resid std 13.8380
+Model saved: models\eta_pipeline.joblib (3,468 bytes, 0.00 MB) SHA-256 0fbd500b315bae850e2fa1eca3b59aafff9d0de99c05525de25dda52a810bd2b
+Load check: 5 test rows predicted: [49.7, 57.1, 58.9, 35.3, 58.5]
+Report written: reports\partB_eta_model.md

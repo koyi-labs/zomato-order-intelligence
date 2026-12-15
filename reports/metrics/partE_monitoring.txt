@@ -1,0 +1,59 @@
+test rows with no missing model input: 2114 of 2392
+request mix: 90 ETA + 90 cancel-risk + 20 support = 200
+
+  eta      90 requests, all 200
+  cancel   90 requests, all 200
+  support  20 requests, all 200
+
+### Counters
+  total predictions : 200
+  total errors      : 0
+  by endpoint       : {'/predict/eta': 90, '/predict/cancel-risk': 90, '/support/ask': 20}
+
+### Gauge
+  flagged share of recent cancel-risk predictions: 0.1889 (17 of 90)
+  window: up to the last 100 cancel-risk predictions; 90 seen, so the denominator is 90
+
+### Latency (milliseconds, measured from the actual calls)
+| metric | value |
+| --- | ---: |
+| count | 200 |
+| p50 | 21.039 |
+| p95 | 160.329 |
+| p99 | 188.958 |
+| min | 14.605 |
+| max | 246.178 |
+
+### Latency by endpoint
+| endpoint | n | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| /predict/eta | 90 | 19.585 | 32.760 | 46.719 |
+| /predict/cancel-risk | 90 | 20.480 | 26.943 | 31.373 |
+| /support/ask | 20 | 160.329 | 228.562 | 246.178 |
+
+Why P99 matters more than the average: the average is dominated by the many fast requests and hides the tail, but every customer in that tail experiences the slow request. At 200 requests per minute a P99 of a few hundred milliseconds means two customers a minute wait that long, and a timeout set from the average would fire on all of them.
+
+### 20 sample log lines from logs/predictions.jsonl (200 written)
+{"timestamp": "2026-12-15T22:14:22.168+00:00", "request_id": "106cdd17-72f1-4210-8ddb-99448a6ee958", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 49.698, "confidence": 0.7764, "latency_ms": 46.719}
+{"timestamp": "2026-12-15T22:14:22.209+00:00", "request_id": "e292fd64-1e28-4e2d-b38d-688fd3ff5ee7", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 57.1119, "confidence": 0.7746, "latency_ms": 31.293}
+{"timestamp": "2026-12-15T22:14:22.250+00:00", "request_id": "80a4c746-64a0-4859-bb74-dd45dab262ed", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.9496, "confidence": 0.7746, "latency_ms": 30.782}
+{"timestamp": "2026-12-15T22:14:22.288+00:00", "request_id": "681fbfb3-7b00-475f-9eee-9fd7d128be2d", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 35.2906, "confidence": 0.8452, "latency_ms": 30.357}
+{"timestamp": "2026-12-15T22:14:22.331+00:00", "request_id": "0a5cc954-3829-4df4-8a5c-0826dd71ecfb", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 58.507, "confidence": 0.7746, "latency_ms": 32.76}
+{"timestamp": "2026-12-15T22:14:22.361+00:00", "request_id": "9240996a-3138-4343-b70f-fdef1fab9ca3", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 35.9772, "confidence": 0.8452, "latency_ms": 22.681}
+{"timestamp": "2026-12-15T22:14:22.400+00:00", "request_id": "31673b56-41b5-49fe-8b5b-3372136171eb", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 56.9831, "confidence": 0.7746, "latency_ms": 31.213}
+{"timestamp": "2026-12-15T22:14:22.433+00:00", "request_id": "f8490033-0acf-4db7-a77e-eb95ebb86f6e", "endpoint": "/predict/eta", "model_version": "587c9e11fe52", "prediction": 51.0394, "confidence": 0.7764, "latency_ms": 25.073}
+{"timestamp": "2026-12-15T22:14:24.649+00:00", "request_id": "52bc6ada-0745-48fd-8184-3c8e157116dc", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.065565, "latency_ms": 22.483, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.685+00:00", "request_id": "bd306108-ec9b-4e09-9ac5-11931e7b8e8d", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.021813, "latency_ms": 28.851, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.723+00:00", "request_id": "a05feae1-463d-4660-8691-32b224d64e74", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.020599, "latency_ms": 31.373, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.754+00:00", "request_id": "de2e6008-c9a8-484a-af78-b95a89c65fe5", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.012902, "latency_ms": 23.169, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.783+00:00", "request_id": "388e24f4-c8db-43b8-a56c-f3aec8b04f5b", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.008466, "latency_ms": 19.931, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.808+00:00", "request_id": "b459ce00-c651-4ec8-95f4-6a6ba1e7944b", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.014791, "latency_ms": 19.221, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.834+00:00", "request_id": "99109e67-f518-4327-9743-2965822527a2", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.009872, "latency_ms": 18.535, "flagged": false}
+{"timestamp": "2026-12-15T22:14:24.858+00:00", "request_id": "eac593d0-70c6-4e33-b6b2-e7179ba0ff1c", "endpoint": "/predict/cancel-risk", "model_version": "4c01d8dbd123", "prediction": 0, "confidence": 0.039564, "latency_ms": 19.427, "flagged": false}
+{"timestamp": "2026-12-15T22:14:27.285+00:00", "request_id": "678d1c7c-c6a2-4cc0-9241-523fbfbdc2e0", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.56166, "latency_ms": 228.562}
+{"timestamp": "2026-12-15T22:14:27.452+00:00", "request_id": "b66180c8-127c-49e0-b437-3626b1f907d6", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.516316, "latency_ms": 157.224}
+{"timestamp": "2026-12-15T22:14:27.618+00:00", "request_id": "14fe6dcf-d5fa-4dbd-beb1-d5d900870dda", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.441433, "latency_ms": 160.329}
+{"timestamp": "2026-12-15T22:14:27.791+00:00", "request_id": "f4218fa3-f087-4f84-8a78-b837d36643ec", "endpoint": "/support/ask", "model_version": "support-pipeline", "prediction": "answered", "confidence": 0.39124, "latency_ms": 165.144}
+
+privacy check: forbidden fields present in any log line: none
+log fields actually used: ['confidence', 'endpoint', 'flagged', 'latency_ms', 'model_version', 'prediction', 'request_id', 'timestamp']

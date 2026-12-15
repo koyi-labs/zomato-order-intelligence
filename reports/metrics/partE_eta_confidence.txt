@@ -1,0 +1,9 @@
+training rows used: 8467 of 9568
+| predicted ETA band (min) | train OOF n | confidence | test n | test share within 5 min |
+| --- | ---: | ---: | ---: | ---: |
+| up to 42.39 | 1692 | 0.8452 | 414 | 0.8430 |
+| 42.39 to 48.98 | 1695 | 0.8153 | 442 | 0.8552 |
+| 48.98 to 55.81 | 1695 | 0.7764 | 435 | 0.8207 |
+| 55.81 to 64.91 | 1690 | 0.7746 | 416 | 0.7885 |
+| above 64.91 | 1695 | 0.7021 | 407 | 0.6732 |
+wrote models/eta_confidence.json

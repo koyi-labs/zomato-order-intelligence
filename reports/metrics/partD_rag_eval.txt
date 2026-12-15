@@ -1,0 +1,30 @@
+golden questions: 16
+
+=== relevance gate OFF ===
+  method      answd  refus  corr  coverage  prec|ans  OVERALL
+  dense          16      0    13    1.0000    0.8125   0.8125
+  bm25           13      3    10    0.8125    0.7692   0.6250
+  hybrid         16      0    13    1.0000    0.8125   0.8125
+  reranked       16      0    13    1.0000    0.8125   0.8125
+
+=== relevance gate ON (threshold -6.0) ===
+  method      answd  refus  corr  coverage  prec|ans  OVERALL
+  dense          11      5    10    0.6875    0.9091   0.6250
+  bm25           11      5    10    0.6875    0.9091   0.6250
+  hybrid         11      5    10    0.6875    0.9091   0.6250
+  reranked       11      5    10    0.6875    0.9091   0.6250
+
+=== baseline (original TF-IDF pipeline, same 16 questions) ===
+  answered 15, refused 1, correct 10
+  coverage 0.9375 | precision among answered 0.6667 | OVERALL 0.6250
+
+=== detail: dense, relevance gate ON (threshold -6.0) ===
+  grounded verbatim 11/11 | expected doc in sources 11/11
+  wrong citation:
+    expected ZPOL-RF-03, cited ZPOL-RF-02: The restaurant already started cooking and I cancell
+  refused:
+    I never received the paneer roll I paid for, can I -> the help centre does not contain an answer to this questio
+    The delivery partner is not picking up calls -> the help centre does not contain an answer to this questio
+    I want all my personal data erased -> the help centre does not contain an answer to this questio
+    The dal was spoiled, until when can I complain? -> the help centre does not contain an answer to this questio
+    I am allergic to peanuts, can the kitchen be told? -> the help centre does not contain an answer to this questio

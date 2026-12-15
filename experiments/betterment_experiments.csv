@@ -137,6 +137,9 @@ E6,"by band, 95%",coverage,0.9482
 E6,"single, 90%, 20 splits",mean coverage,0.9027
 E7,"development, answerable","right policy, quoted",9
 E7,"development, answerable","right policy, generated",4
+E7,"development, answerable","correct answer, quoted",9
+E7,"development, answerable","correct answer, generated",2
+E7,"development, answerable","both, generated",1
 E7,"development, answerable","refused, quoted",0
 E7,"development, answerable","refused, generated",1
 E7,"development, answerable",invented a number,0
@@ -144,6 +147,9 @@ E7,"development, answerable","median seconds, quoted",0.19
 E7,"development, answerable","median seconds, generated",15.08
 E7,"development, unanswerable","right policy, quoted",0
 E7,"development, unanswerable","right policy, generated",0
+E7,"development, unanswerable","correct answer, quoted",0
+E7,"development, unanswerable","correct answer, generated",0
+E7,"development, unanswerable","both, generated",0
 E7,"development, unanswerable","refused, quoted",2
 E7,"development, unanswerable","refused, generated",2
 E7,"development, unanswerable",invented a number,2
@@ -151,6 +157,9 @@ E7,"development, unanswerable","median seconds, quoted",0.18
 E7,"development, unanswerable","median seconds, generated",9.9
 E7,golden,"right policy, quoted",13
 E7,golden,"right policy, generated",6
+E7,golden,"correct answer, quoted",13
+E7,golden,"correct answer, generated",8
+E7,golden,"both, generated",2
 E7,golden,"refused, quoted",0
 E7,golden,"refused, generated",3
 E7,golden,invented a number,0
@@ -158,6 +167,9 @@ E7,golden,"median seconds, quoted",0.21
 E7,golden,"median seconds, generated",10.48
 E7,out of scope,"right policy, quoted",0
 E7,out of scope,"right policy, generated",0
+E7,out of scope,"correct answer, quoted",0
+E7,out of scope,"correct answer, generated",0
+E7,out of scope,"both, generated",0
 E7,out of scope,"refused, quoted",5
 E7,out of scope,"refused, generated",8
 E7,out of scope,invented a number,0

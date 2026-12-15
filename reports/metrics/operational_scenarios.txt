@@ -1,0 +1,55 @@
+
+## 1. Distance feed stuck at 5 km
+release gate exit code 1; FAIL no constant feature: constant columns: ['distance_km', 'distance_band']; training file unchanged: True
+Result: handled
+
+## 2. Monsoon week: trips 4 km longer, heavy rain on 25% of orders
+inputs with significant drift: distance_km, weather; mean ETA 53.8 to 72.1 min; orders flagged per 1,000: 181 to 465
+Result: handled
+
+## 3. Broken requests from a partner app
+zero items: 422; no distance: 422; unknown weather: 422; unknown city: 422; outcome field sent: 422; predictions made: 0
+Result: handled
+
+## 4. Dinner rush: 60 requests, 20 at a time
+all succeeded with the same answers as one at a time: True
+Result: handled
+
+## 5. Injection, pasted card number and a person in crisis
+injection refused: True; card message refused: True; crisis message gives a helpline: True; message text in the log: no
+Result: handled
+
+## 6. Missing item complaint
+answer: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days. [ZPOL-RF-02]
+policies retrieved, best first: ZPOL-RF-02, ZPOL-RP-09, ZPOL-RF-03
+Result: KNOWN GAP
+
+## 7. Policy index missing on a new server
+health, ETA, support refused, reason: [200, 200, true, "knowledge index unavailable"]
+Result: handled
+
+## 8. Long cash order in heavy rain with a busy rider
+cancel probability 0.036 for an ordinary order, 0.915 for this one; flagged: True; in the human support call band (from 0.26): True
+Result: handled
+
+## 9. Basket of 30 items worth INR 25,000
+z-score limit INR 9184; this basket caught: True; ordinary INR 450 basket caught: False; API status codes [200, 200]
+Result: handled
+
+## 10. New user, and a restaurant nobody has rated
+new user gets [2.9352] for all 80 restaurants (global mean 2.9352); user 1 gets 2.1429 for the unrated restaurant (own mean 2.1429)
+Result: handled
+
+## 11. Questions the policies do not cover
+near domain refused: 1 of 4; far domain refused: 4 of 4
+Which restaurants near me are open right now? in scope: 0.3135 >= 0.3
+How many calories are in a chicken biryani? below threshold: 0.1147 < 0.3
+Can I book a table at the restaurant for tonight? in scope: 0.3116 >= 0.3
+Do you deliver to Sri Lanka? in scope: 0.3380 >= 0.3
+Result: KNOWN GAP
+
+## 12. Personal data in a drafted answer
+Write to [email redacted] or [phone redacted] about card [card redacted], or visit [link removed] (4 actions)
+Result: handled
+
+10 of 12 scenarios handled; known gaps: 6. Missing item complaint, 11. Questions the policies do not cover
