@@ -2357,11 +2357,19 @@ Each command in the README was then run in order.
 | `scripts/partB_eta.py` | 0 | yes | 588 |
 | `scripts/partB_cancel.py` | 0 | yes | 28 |
 | `scripts/partB_neural.py` | 0 | yes | 16 |
-| `scripts/partD_triage.py` | not yet rerun | | |
-| `scripts/research_generation.py` | not yet rerun | | |
+| `scripts/partD_triage.py` | 0, second attempt | yes | 1919 |
+| `scripts/research_generation.py` | 0 | yes | 531 |
 
-`scripts/partB_eta_improve.py` and `scripts/partD_tune_relevance.py` were run separately
-with the project environment. Both exited 0 and printed their expected lines.
+The first attempt at `partD_triage.py` was stopped because the computer ran low on
+memory, before it produced any result. It was run again by itself and finished.
+
+After the fixes below, the clone was updated to commit `9b76656`. The two corrected
+scripts, `operational_scenarios.py` (exit 0, 62 s) and `partB_cancel.py` (exit 0, 36 s),
+were rerun there and their printed output is identical to `reports/metrics/`. The two
+language-model scripts and `partD_tune_relevance.py` (exit 0) also ran at that commit.
+
+`scripts/partB_eta_improve.py` ran in a second clone that used the project's existing
+Python environment. It exited 0 and printed its expected line.
 
 The printed output of each script is in `reports/metrics/`.
 
@@ -2374,6 +2382,9 @@ The printed output of each script is in `reports/metrics/`.
 - **Models:** retrained pipelines have different file hashes but the same predictions on
   all 2,392 test orders. The largest differences are 2.8e-14 minutes and 1.9e-12 in
   cancellation probability, and every flag is equal.
+- **Ticket triage:** 0.73 and 0.74, with one invalid output. All per-class and confusion
+  table rows match the Part D report.
+- **Answer generation:** all 40 generated answers are the same text. Only timings differ.
 - **Experiment log:** 13 of 14 runs have the same scores, including `FINAL`.
 
 ### What did not match

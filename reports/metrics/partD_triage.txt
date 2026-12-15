@@ -1,0 +1,81 @@
+tickets 600 | evaluation sample 100 (tickets.sample(100, random_state=42))
+distinct texts in the whole file: 172 | distinct texts in the evaluation sample: 78
+
+few-shot examples: 6 (one per category)
+  account          want to delete my account please help
+  delivery_delay   food arrived after an hour this is the third time
+  food_quality     biryani tasted bad and smelled off please help
+  payment_failure  money was deducted but order failed this is the third time
+  refund           how do I get a refund for cancelled order very disappointe
+  wrong_item       received a different dish
+
+  distinct unused texts available per category:
+    account          19
+    delivery_delay   17
+    food_quality     15
+    payment_failure  11
+    refund           18
+    wrong_item       14
+
+  assertions passed: 6 examples, one per category, text-disjoint from the evaluation sample, at least 11 unused texts per category
+
+prompts written: triage_zero_shot.txt (427 chars), triage_few_shot.txt (999 chars)
+
+model: Qwen/Qwen2.5-0.5B-Instruct (494.0M parameters, CPU, bfloat16, greedy decoding)
+
+### Zero-shot
+  accuracy 0.7300 (73/100)
+  invalid outputs 0/100 = 0.0000
+
+  Per-class metrics
+| category | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| account | 0.3514 | 1.0000 | 0.5200 | 13 |
+| delivery_delay | 1.0000 | 0.6111 | 0.7586 | 18 |
+| food_quality | 0.8333 | 1.0000 | 0.9091 | 15 |
+| payment_failure | 1.0000 | 0.7391 | 0.8500 | 23 |
+| refund | 1.0000 | 1.0000 | 1.0000 | 13 |
+| wrong_item | 1.0000 | 0.2222 | 0.3636 | 18 |
+
+  Confusion matrix (rows true, columns predicted; invalid outputs excluded)
+| true \ predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| account | 13 | 0 | 0 | 0 | 0 | 0 |
+| delivery_delay | 7 | 11 | 0 | 0 | 0 | 0 |
+| food_quality | 0 | 0 | 15 | 0 | 0 | 0 |
+| payment_failure | 6 | 0 | 0 | 17 | 0 | 0 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 11 | 0 | 3 | 0 | 0 | 4 |
+
+### Few-shot (six examples)
+  accuracy 0.7400 (74/100)
+  invalid outputs 1/100 = 0.0100
+    example invalid output: unparsable JSON: Unterminated string starting at: line 1 column 14 (char 13)
+
+  Per-class metrics
+| category | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| account | 1.0000 | 0.3846 | 0.5556 | 13 |
+| delivery_delay | 1.0000 | 0.2778 | 0.4348 | 18 |
+| food_quality | 1.0000 | 0.7333 | 0.8462 | 15 |
+| payment_failure | 0.6053 | 1.0000 | 0.7541 | 23 |
+| refund | 1.0000 | 1.0000 | 1.0000 | 13 |
+| wrong_item | 0.6296 | 0.9444 | 0.7556 | 18 |
+
+  Confusion matrix (rows true, columns predicted; invalid outputs excluded)
+| true \ predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| account | 5 | 0 | 0 | 5 | 0 | 3 |
+| delivery_delay | 0 | 5 | 0 | 10 | 0 | 3 |
+| food_quality | 0 | 0 | 11 | 0 | 0 | 4 |
+| payment_failure | 0 | 0 | 0 | 23 | 0 | 0 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 0 | 0 | 0 | 0 | 0 | 17 |
+
+### Summary
+| prompt | accuracy | invalid rate |
+| --- | ---: | ---: |
+| zero-shot | 0.7300 | 0.0000 |
+| few-shot (6 examples) | 0.7400 | 0.0100 |
+
+difference (few-shot minus zero-shot): +0.0100

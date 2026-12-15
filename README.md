@@ -114,7 +114,7 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/partB_neural.py` | `Best epoch 13` |
 | `scripts/partC_customer_intelligence.py` | `item-based RMSE 1.0055` |
 | `scripts/partD_build_index.py` | `collection 'help_center' count 18` |
-| `scripts/partD_triage.py` | `accuracy 0.7300` then `accuracy 0.7400` (about 50 minutes on CPU) |
+| `scripts/partD_triage.py` | `accuracy 0.7300` then `accuracy 0.7400` (30 to 50 minutes on CPU) |
 | `scripts/partD_retrieval_eval.py` | `hybrid`, 0.9375, 0.8411 |
 | `scripts/partD_tune_relevance.py` | `Selected answerability threshold: -6` |
 | `scripts/partD_oos.py` | `Selected threshold: 0.30` |
