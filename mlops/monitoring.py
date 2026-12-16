@@ -5,12 +5,12 @@ Every prediction request appends one JSON line to `logs/predictions.jsonl`
 the timestamp, model version, endpoint, the prediction, a confidence value and
 the latency in milliseconds.
 
-What is deliberately NOT logged, and why: the raw request body, any customer or
+What is not logged, and why: the raw request body, any customer or
 restaurant identifier, and anything resembling a credential. A prediction log is
 an operational artefact that tends to be shipped to third-party log services and
 retained far longer than a transactional database, so the cheapest privacy
 control is not to put identifiers in it at all. The log therefore records what
-the model did, not who it was done to; an order cannot be re-identified from it.
+the model did, not who it was done to. An order cannot be re-identified from it.
 Where a request id is needed to correlate with an upstream system, a per-request
 UUID is generated here and is not derived from any input field.
 

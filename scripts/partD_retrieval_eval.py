@@ -10,15 +10,15 @@ Evaluates the four required retrievers over the 16 golden questions:
                  persisted ChromaDB cosine collection
   (b) bm25     - Okapi BM25 over [a-z0-9]+ tokens, positive scores only
   (c) hybrid   - reciprocal rank fusion of the top 10 of each, k = 60
-  (d) reranked - the hybrid top 10 re-ordered by a genuine cross-encoder
+  (d) reranked - the hybrid top 10 re-ordered by a cross-encoder
                  (cross-encoder/ms-marco-MiniLM-L-6-v2)
 
 Reporting follows the brief: for each question and retriever, the rank at which
-expected_doc_id appears, or "miss" when it is absent from the top 10; Hit Rate
+expected_doc_id appears, or "miss" when it is absent from the top 10. Hit Rate
 at 3 and Mean Reciprocal Rank are computed from that table, with a miss scoring
 0 in the MRR.
 
-The first TF-IDF version was removed; its results are in the verification log
+The first TF-IDF version was removed. Its results are in the verification log
 and in Git history.
 """
 
@@ -61,7 +61,7 @@ def main():
                 row[m] = pos if pos <= TOP_N else None
             else:
                 # BM25 returns only positive-scoring documents, so a document it
-                # never matched is simply not in the ranking at all.
+                # never matched is not in the ranking at all.
                 row[m] = None
             row[m + "_top3"] = [doc_ids[i] for i in ranking[:3]]
         rows.append(row)

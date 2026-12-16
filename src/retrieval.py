@@ -10,7 +10,7 @@ Four methods, matching the Part D requirement:
 * `bm25`     - Okapi BM25 (k1=1.5, b=0.75) over `[a-z0-9]+` tokens, returning
                only documents with a positive score, as the brief requires.
 * `hybrid`   - reciprocal rank fusion of the top 10 of each ranking, k=60.
-* `reranked` - the hybrid top 10 re-ordered by a genuine cross-encoder
+* `reranked` - the hybrid top 10 re-ordered by a cross-encoder
                (`cross-encoder/ms-marco-MiniLM-L-6-v2`), not a lexical proxy.
 
 An earlier version used token overlap for row (d). That is a lexical re-scorer,
@@ -63,7 +63,7 @@ def get_model():
 
 
 def get_collection():
-    """Open the persistent Chroma collection; raises if it was never built."""
+    """Open the persistent Chroma collection. Raises if it was never built."""
     global _collection
     if _collection is None:
         import chromadb
@@ -107,7 +107,7 @@ def dense_ranking(question, doc_ids, category=None):
 
 
 def bm25_ranking(question, docs_tokens):
-    """BM25 ranking containing ONLY documents with a positive score.
+    """BM25 ranking containing only documents with a positive score.
 
     The brief requires returning only positive-scoring documents, and this is
     not cosmetic. A zero score means no query token occurs in the document at
@@ -115,7 +115,7 @@ def bm25_ranking(question, docs_tokens):
     16 golden questions have fewer than 10 positive-scoring documents and 3 have
     none, so padding the list to a full permutation would credit BM25 with
     retrieving documents it never matched. The returned list may therefore be
-    short or empty, and a document absent from it is a genuine miss.
+    short or empty, and a document absent from it is a miss.
     """
     scores = bm25_scores(docs_tokens, tokens(question))
     ordered = list(rank_from_scores(scores))
@@ -131,7 +131,7 @@ def hybrid_ranking(dense_rank, bm25_rank):
 
 
 def reranked_ranking(question, hybrid_rank, docs):
-    """Re-order the hybrid top 10 with a genuine cross-encoder.
+    """Re-order the hybrid top 10 with a cross-encoder.
 
     An earlier version re-scored by exact token overlap. That is a lexical
     re-scorer, not a cross-encoder, and reporting it as row (d) would

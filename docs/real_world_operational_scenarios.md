@@ -98,8 +98,8 @@ this basket is caught and an ordinary INR 450 basket is not.
 
 The API still returns predictions for it. The anomaly rule is an offline check and is
 not connected to the API, so acting on it would need a further step. Its perfect score
-in Part C reflects how the synthetic anomalies were made, far above normal values;
-real fraud or data-entry errors would be harder to separate.
+in Part C reflects how the synthetic anomalies were made, far above normal values.
+Real fraud or data-entry errors would be harder to separate.
 
 ## 10. New user or unrated restaurant
 

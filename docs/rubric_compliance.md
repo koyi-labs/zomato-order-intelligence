@@ -3,7 +3,7 @@
 Checked on 15 December 2026 against the official assignment. PASS means the result
 was produced by running code, on that day or in an earlier run recorded in the
 verification log, and compared with the requirement. Marks are shown
-where the assignment gives them per task; this is not a predicted grade.
+where the assignment gives them per task. This is not a predicted grade.
 
 Evidence is in the named report and in `docs/verification_log.md` (VL).
 

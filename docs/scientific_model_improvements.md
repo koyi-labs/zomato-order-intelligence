@@ -1,7 +1,7 @@
 # Scientific model improvements
 
 These go beyond the assignment. None of them changes a served model, threshold or
-setting. Choices use training or development data; the test set and golden
+setting. Choices use training or development data. The test set and golden
 questions only report. The rules for experiments 2 to 7 were written before their
 results were seen. Experiment 1 follows the Part E fairness finding, so its main
 result was already known when its rule was written.
@@ -120,7 +120,7 @@ orders and happens to do slightly worse on this test set.
 **Question.** In two of the three wrong answers the right policy was retrieved in
 the top 3 but not placed first. Would another ordering help?
 
-**Decision rule.** Recommend the ordering with the most correct first documents on the development questions; keep the current one on a tie.
+**Decision rule.** Recommend the ordering with the most correct first documents on the development questions. Keep the current one on a tie.
 
 | ordering | development (10) | golden (16) |
 | --- | ---: | ---: |
@@ -274,5 +274,5 @@ on new questions.
 steps around that fact, which also occur, and it is not a human rating. It was added
 after the first run, when reading the answers showed that citations alone were
 misleading, so it is reported but is not part of the rule. The first count of invented
-numbers included list numbering; correcting it did not change the decision. One 0.5B model and one prompt
+numbers included list numbering. Correcting it did not change the decision. One 0.5B model and one prompt
 were tested.

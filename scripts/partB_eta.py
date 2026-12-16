@@ -11,8 +11,8 @@ a random forest with OOB scoring and an XGBoost regressor with early
 stopping on ONE shared 80/20 ETA validation split, exhaustive grid
 search (Ridge) and randomised search (random forest), then fits the
 single chosen model on the full training set and evaluates it once on
-the test set. Every run is appended to experiments/experiment_log.csv;
-the final model is saved to models/eta_pipeline.joblib and the report
+the test set. Every run is appended to experiments/experiment_log.csv.
+The final model is saved to models/eta_pipeline.joblib and the report
 is written to reports/partB_eta_model.md. Every number in the report
 is computed by this script. All seeds are 42.
 
@@ -153,7 +153,7 @@ def cv_rmse(pipe, X, y, cv=KF5, n_jobs=-1):
 
 
 def fit_on_80_and_val_rmse(pipe, X_tr80, y_tr80, X_val, y_val):
-    """Fit on the 80% part of the ETA validation split; RMSE on the 20%."""
+    """Fit on the 80% part of the ETA validation split. RMSE on the 20%."""
     pipe.fit(X_tr80, y_tr80)
     return rmse(y_val, pipe.predict(X_val)), pipe
 
@@ -161,7 +161,7 @@ def fit_on_80_and_val_rmse(pipe, X_tr80, y_tr80, X_val, y_val):
 def feature_names_after_pre(pre, drop_first):
     """Column names of the fitted preprocessing output, built manually.
 
-    Numeric features pass through unchanged; each categorical column
+    Numeric features pass through unchanged. Each categorical column
     contributes one dummy per level, minus the first level when
     drop="first" (that first level is the baseline category).
     """
@@ -262,7 +262,7 @@ def main():
     lin_names = feature_names_after_pre(lin_pre, drop_first=True)
     assert len(lin_names) == X_dense.shape[1]
     # Baseline category per categorical column (first level, dropped by
-    # OneHotEncoder(drop="first")); needed to interpret dummy coefficients.
+    # OneHotEncoder(drop="first")), needed to interpret dummy coefficients.
     baselines = {
         col: cats[0]
         for col, cats in zip(
@@ -332,7 +332,7 @@ def main():
 
     # ---- Ridge / Lasso / ElasticNet: penalty by CV over a log grid ----
     def alpha_cv(model_fn):
-        """5-fold CV RMSE per alpha; returns (rows, best_alpha, best_mean)."""
+        """5-fold CV RMSE per alpha. Returns (rows, best_alpha, best_mean)."""
         rows = []
         for alpha in ALPHA_GRID:
             pipe = make_pipeline(model_fn(alpha), drop_first=True)
@@ -522,7 +522,7 @@ def main():
           f"params={rs_best_params}")
 
     # ---- XGBoost with early stopping on the same validation split ----
-    # Early stopping is used ONLY here, in a single fit on the 80% part
+    # Early stopping is used only here, in a single fit on the 80% part
     # with the 20% validation split as its eval set, never inside any
     # cross-validation or search.
     pre_xgb = make_preprocessor(drop_first=False)
@@ -625,7 +625,7 @@ def main():
                     "colsample_bytree": 0.8},
     }[chosen_name]
 
-    # ---- Experiment log: every run; test columns only on the FINAL row ----
+    # ---- Experiment log: every run, with test columns only on the FINAL row ----
     fieldnames = ["run_id", "model", "data_version", "params_json",
                   "cv_rmse_mean", "cv_rmse_std", "val_rmse", "test_rmse",
                   "test_mae", "test_r2", "notes"]
@@ -745,7 +745,7 @@ def main():
         len(g_missing), rmse(g_missing[TARGET], g_missing["predicted"]),
         float(np.std(g_missing["residual"], ddof=1)),
     )
-    # Least reliable segment across bands AND the distance-missing group.
+    # Least reliable segment across bands and the distance-missing group.
     segment_rmse = [(b, v) for b, _, v, _ in band_rows] + [
         ("distance missing", missing_row[1])
     ]
@@ -840,7 +840,7 @@ def main():
     )
     std_grows_sentence = (
         "The residual standard deviation rises across the bands, so "
-        "longer trips are not just slower on average, they are less "
+        "longer trips are not just slower on average but also less "
         "predictable."
         if band_rows[0][3] < band_rows[1][3] < band_rows[2][3]
         else "The residual standard deviation does not rise cleanly "
@@ -858,7 +858,7 @@ def main():
 - **Success metric:** root mean squared error (RMSE) in minutes on the
   held-out test set (`data/test.csv`, 2,392 orders). RMSE is used
   because it is in the same units as the estimate the customer sees
-  and it penalises large misses, a 20-minute miss matters far more
+  and it penalises large misses: a 20-minute miss matters far more
   than two 10-minute misses when a customer is waiting for food.
 - **Success criterion:** the final model must cut test RMSE by at least
   30% versus the baseline (predict the training-set mean for every
@@ -890,7 +890,7 @@ the register is the audit trail for that decision.
 
 - **`prep_time_min` KEPT.** The estimate is produced when the
   restaurant accepts the order, and at that moment the kitchen quotes
-  a preparation time for that order, that quoted time is what this
+  a preparation time for that order. That quoted time is what this
   column records (in the data it is centred on the restaurant's
   `avg_prep_min`, i.e. a kitchen estimate, not a post-hoc measurement).
   It is therefore known at the moment the estimate is shown. Caveat:
@@ -904,7 +904,7 @@ the register is the audit trail for that decision.
   confirmation, the dispatcher knows the rider's current load at that
   moment, and the estimate is computed (or refreshed) then. Caveat: an
   estimate shown at checkout *before* any rider is assigned could not
-  use this column; this model is the post-assignment estimate, and a
+  use this column. This model is the post-assignment estimate, and a
   pre-assignment variant would have to drop it.
 
 ## 3. Features
@@ -933,8 +933,8 @@ most-frequent for categoricals), scales numerics with
 
 The dense design matrix from the fitted linear preprocessing on the
 training set has shape (9568, {X_dense.shape[1]}) and, with an
-intercept column added, rank **{rank}** against {n_cols_plus_1}
-columns + intercept, **full column rank, as required**. (One design
+intercept column added, rank {rank} against {n_cols_plus_1}
+columns + intercept: full column rank, as required. (One design
 choice matters here: `is_rain` is used only inside the
 `distance_x_rain` interaction and is *not* exposed as its own column,
 because it equals the sum of the rain and heavy_rain weather dummies
@@ -943,20 +943,20 @@ and would otherwise make the matrix rank-deficient.)
 ## 4. Baseline and success criterion
 
 Predicting the training-set mean ({train_mean:.2f} minutes) for every
-order gives **test RMSE {baseline_test_rmse:.4f} minutes**
+order gives test RMSE {baseline_test_rmse:.4f} minutes
 (test MAE {baseline_test_mae:.4f}). The success criterion is a final
-test RMSE at or below 70% of that, i.e. **≤ {success_threshold:.4f}
-minutes**.
+test RMSE at or below 70% of that, i.e. ≤ {success_threshold:.4f}
+minutes.
 
 ## 5. The one ETA validation split
 
 A single 80/20 random split of the training set
 (`train_test_split`, `test_size=0.2`, `random_state=42`, no
 stratification) is defined once and reused for every validation
-number in this stage: **7,654 orders** to fit on, **1,914 orders**
+number in this stage: 7,654 orders to fit on, 1,914 orders
 to validate on. All `val_rmse` figures in the experiment log are
 RMSE on this split for a fit on the other 80%. The test set is never
-used to choose anything; it is evaluated once, for the single chosen
+used to choose anything. It is evaluated once, for the single chosen
 model, at the end.
 
 ## 6. Linear regression and kNN
@@ -979,10 +979,10 @@ set (shuffle, seed 42). Mean CV RMSE per k:
 | ---: | ---: | ---: |
 {knn_rows}
 
-**Best k = {best_k}** (CV RMSE {best_knn_cv_mean:.4f} ±
+Best k = {best_k} (CV RMSE {best_knn_cv_mean:.4f} ±
 {best_knn_cv_std:.4f} minutes; validation RMSE {knn_val:.4f}
 minutes). CV RMSE falls as k grows from 3 (very local, high
-variance) and flattens out in the mid-teens, the extra neighbours
+variance) and flattens out in the mid-teens, because the extra neighbours
 stop adding signal once the neighbourhood is wide enough to average
 out the order-to-order noise.
 
@@ -999,45 +999,45 @@ Penalty strength was chosen by 5-fold CV over a logarithmic grid of
 | ElasticNet | {elnet_alpha:g} | {elnet_cv_mean:.4f} ± {elnet_cv_std:.4f} | {elnet_val:.4f} |
 
 Full per-alpha CV tables are in `scripts/partB_eta.py` (`ALPHA_GRID`
-with `alpha_cv`); the chosen strengths above are the minima. Ridge's
+with `alpha_cv`). The chosen strengths above are the minima. Ridge's
 choice was made by exhaustive `GridSearchCV` over the same grid (see
 §10).
 
 ### Lasso coefficients set exactly to zero
 
 At the chosen alpha ({lasso_alpha:g}), Lasso sets
-**{len(lasso_zero_names)}** coefficient(s) exactly to zero:
+{len(lasso_zero_names)} coefficient(s) exactly to zero:
 {lasso_zero_list}.
 
 **Why Lasso can do this while Ridge cannot:** Lasso penalises the
 sum of *absolute* coefficient values (L1). The L1 penalty has a sharp
 corner at zero, so when a feature's contribution is small the
 optimiser's cheapest move is to push its coefficient all the way to
-exactly zero, the penalty's subgradient at zero can balance the
+exactly zero, because the penalty's subgradient at zero can balance the
 gradient of the loss. Ridge penalises the sum of *squared*
 coefficients (L2), whose gradient is proportional to the coefficient
 itself: as a coefficient shrinks toward zero the penalty's pull
 vanishes, so the optimum sits at a small but non-zero value instead.
-Ridge shrinks everything; Lasso shrinks *and* selects.
+Ridge shrinks everything. Lasso shrinks *and* selects.
 
 ## 8. Random forest (OOB) and XGBoost (early stopping)
 
 Both were fitted on the 80% part of the ETA validation split and
 scored on the same 20% validation split.
 
-- **Random forest** (300 trees, seed 42): **OOB R² {rf_oob_r2:.4f}**
-  vs **validation R² {rf_val_r2:.4f}** (validation RMSE
+- Random forest (300 trees, seed 42): OOB R² {rf_oob_r2:.4f}
+  vs validation R² {rf_val_r2:.4f} (validation RMSE
   {rf_val_rmse:.4f} minutes). OOB R² is computed on the out-of-bag
   orders of the 80% fit part; the validation R² is on the untouched
   20%. They are close, which is the expected pattern when the model
-  is not overfitting the fit part, the OOB estimate is a fair
+  is not overfitting the fit part. The OOB estimate is a fair
   internal estimate of held-out performance. Test R²
-  {rf_test_r2:.4f} is a reporting figure only; it was not used to
+  {rf_test_r2:.4f} is a reporting figure only. It was not used to
   choose anything and does not appear in the experiment log.
-- **XGBoost** (learning rate 0.05, max depth 6, subsample 0.8,
+- XGBoost (learning rate 0.05, max depth 6, subsample 0.8,
   colsample 0.8, up to 1000 trees, early stopping after 50 rounds
-  without improvement on the validation split): **best iteration
-  {xgb_best_iter}** (0-based), i.e. **{xgb_n_trees} trees** used.
+  without improvement on the validation split): best iteration
+  {xgb_best_iter} (0-based), i.e. {xgb_n_trees} trees used.
   Validation RMSE {xgb_val_rmse:.4f} minutes. Early stopping was
   used only in this single fit, with the validation split as its eval
   set, never inside any cross-validation or search.
@@ -1060,7 +1060,7 @@ The two rankings may disagree because they measure different
 things: impurity importance credits a feature for every split it
 makes during training, including splits that merely fit training
 noise, and it favours high-cardinality and continuous features that
-offer many split points; permutation importance measures what
+offer many split points. Permutation importance measures what
 actually happens to held-out error when the feature's signal is
 destroyed, so a feature the trees lean on heavily in training but
 that adds little out-of-sample scores low. When they disagree, the
@@ -1096,8 +1096,8 @@ log.
 
 ## 11. Final model
 
-The chosen model, lowest validation RMSE among the candidates, is
-**{chosen_name}** (validation RMSE {chosen_val_rmse:.4f} minutes).
+The chosen model, with the lowest validation RMSE among the candidates, is
+{chosen_name} (validation RMSE {chosen_val_rmse:.4f} minutes).
 Refitted on the full training set (9,568 orders) and evaluated once
 on the test set:
 
@@ -1108,13 +1108,13 @@ on the test set:
 | Test R² | **{final_test_r2:.4f}** |
 
 Versus the baseline test RMSE of {baseline_test_rmse:.4f} minutes,
-that is a **{improvement:.1f}% reduction**, the 30% target
-(≤ {success_threshold:.4f} minutes) is **{"MET" if target_met else "NOT MET"}**.
+that is a {improvement:.1f}% reduction, the 30% target
+(≤ {success_threshold:.4f} minutes) is {"MET" if target_met else "NOT MET"}.
 
 ## 12. Residual and segment analysis (test set, final model)
 
 Residual = actual − predicted. A positive residual means the order
-took longer than estimated; a negative one means it arrived early.
+took longer than estimated. A negative one means it arrived early.
 
 - **Overall:** residual mean {resid_mean:.4f} minutes, residual
   standard deviation {resid_std:.4f} minutes. The mean is close to
@@ -1134,10 +1134,10 @@ took longer than estimated; a negative one means it arrived early.
 | distance missing | {missing_row[0]} | {missing_row[1]:.4f} | {missing_row[2]:.4f} |
 
 The {missing_row[0]} test orders with a missing `distance_km` fall
-in no band; they are excluded from the bands above and reported as
+in no band. They are excluded from the bands above and reported as
 the separate "distance missing" row.
 
-Does error spread grow with distance? **{spread_grows}.**
+Does error spread grow with distance? {spread_grows}.
 {std_grows_sentence} For how
 the estimate should be presented, that means a single point estimate
 is misleading for long trips: the app should show a wider window
@@ -1147,7 +1147,7 @@ same precision everywhere.
 
 ### In business language
 
-A typical estimate is off by **{final_test_mae:.1f} minutes** (mean
+A typical estimate is off by {final_test_mae:.1f} minutes (mean
 absolute error), and the RMSE of {final_test_rmse:.1f} minutes means
 an occasional miss is larger than that. In other words, if the app
 quotes 45 minutes, the food usually arrives within about
@@ -1157,7 +1157,7 @@ told to allow roughly twice that on a bad day.
 ### Limitations
 
 {least_seg_sentence} Among cities, {least_reliable_city[0]} is the
-worst (RMSE {least_reliable_city[2]:.1f} minutes), long trips in
+worst (RMSE {least_reliable_city[2]:.1f} minutes), so long trips in
 that city are where the estimate should be quoted with the widest
 window. The model also leans on the kitchen's quoted prep time and
 the rider's load at assignment, so if either ever stops being
@@ -1177,7 +1177,7 @@ will drop and the model would need retraining without those features.
 - **A model file must never be loaded from an untrusted source.**
   Unpickling a `joblib`/`pickle` file executes arbitrary code from
   that file, so only load model files produced by this repository (or
-  another source you trust and have verified by hash, the SHA-256
+  another source you trust and have verified by hash: the SHA-256
   above is the fingerprint to check against).
 
 ## 14. Reproduction

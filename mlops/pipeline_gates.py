@@ -19,8 +19,8 @@ non-zero if any gate fails, so it can block a release from CI.
 
 On the 5 percent minority-class threshold: it is configurable because the
 positive class here is a naturally rare event at about 6.5 percent, so a
-stricter fixed bar would fail a dataset that is behaving exactly as designed;
-the gate exists to catch a collapsed or mislabelled target, not to impose a
+stricter fixed bar would fail a dataset that is behaving exactly as designed.
+The gate exists to catch a collapsed or mislabelled target, not to impose a
 balance the business does not have.
 """
 
@@ -42,7 +42,7 @@ from sklearn.metrics import average_precision_score, mean_squared_error  # noqa:
 from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES  # noqa: E402
 
 EXPECTED_FEATURE_COUNT = len(NUMERIC_FEATURES) + len(CATEGORICAL_FEATURES)
-MIN_MINORITY_SHARE = 0.05          # configurable; see the module docstring
+MIN_MINORITY_SHARE = 0.05          # configurable. See the module docstring
 ETA_IMPROVEMENT_REQUIRED = 0.30    # test RMSE at least 30% below baseline
 PR_AUC_MULTIPLE_REQUIRED = 2.0     # at least twice the positive rate
 

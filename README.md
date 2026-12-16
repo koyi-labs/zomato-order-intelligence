@@ -70,7 +70,7 @@ python -m venv .venv
 ```
 
 Activate the environment, then run everything from the repository root. The first
-Part D command downloads two small models; ticket triage downloads a third.
+Part D command downloads two small models. Ticket triage downloads a third.
 
 ## Run the API
 
@@ -121,6 +121,7 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/partD_rag_eval.py` | `hybrid 16 0 13` |
 | `scripts/partD_guardrails.py` | `correct action: 8 of 8` |
 | `scripts/partD_judge.py` | `accuracy`, 4.3750 |
+| `scripts/partD_human_agreement.py` | `original ratings: mean absolute difference 1.8750` |
 | `scripts/partE_eta_confidence.py` | `wrote models/eta_confidence.json` |
 | `tests/api_checks.py` | `All 29 checks passed.` |
 | `mlops/pipeline_gates.py` | `ALL GATES PASSED` |
@@ -134,11 +135,12 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/operational_scenarios.py` | `10 of 12 scenarios handled` |
 
 Seeds are fixed at 42, except in the generator, which uses its own seed, 2026. On
-Windows the generator writes different line endings; the values are the same.
+Windows the generator writes different line endings. The values are the same.
 Two sets of figures can still differ between machines. Neural network figures may change
 in the fourth decimal place. In the delivery-time report, the XGBoost challenger (run
 `XGB-01`) uses all CPU threads, and its validation RMSE was 4.971 in the recorded run and
-4.966 in the fresh-clone run. Neither changes which model is chosen.
+4.966 in the fresh-clone run. The tuned XGBoost row in section 15 of that report varies
+for the same reason. None of this changes which model is chosen.
 
 ## Choices on the free path
 
@@ -179,13 +181,13 @@ in the fourth decimal place. In the delivery-time report, the XGBoost challenger
 ### Other files
 
 - `restaurants.csv`: restaurant_id, cuisine, rating, avg_prep_min, price_tier (1-3).
-- `customers.csv`: customer_id, city, monthly_orders, avg_order_value_inr, promo_share, late_night_share (three hidden behavioural segments; used in Part C).
-- `interactions.csv`: user_id, restaurant_id, rating (1-5). A separate rating panel; user_id is NOT the customer_id of customers.csv.
+- `customers.csv`: customer_id, city, monthly_orders, avg_order_value_inr, promo_share, late_night_share (three hidden behavioural segments, used in Part C).
+- `interactions.csv`: user_id, restaurant_id, rating (1-5). A separate rating panel. Here user_id is not the customer_id of customers.csv.
 - `tickets.csv`: ticket_id, text, category (delivery_delay, refund, wrong_item, payment_failure, food_quality, account).
 - `help_center.json` / `golden_set.json`: 18 policy documents (doc_id, text) and 16 questions with the expected_doc_id that answers each.
 - `anomaly_truth.csv`: order_id of the 120 orders into which an abnormal basket (25-39 items, INR 14,000-40,000) was injected. Used only to score anomaly detectors in Part C.
-- `train.csv` / `test.csv`: Part A 80/20 split (seed 42, stratified on cancelled), including the `is_value_outlier` flag; missing values kept.
-- `train_imputed.csv` / `test_imputed.csv`: same split with training only median/mode imputation applied; zero missing values.
+- `train.csv` / `test.csv`: Part A 80/20 split (seed 42, stratified on cancelled), including the `is_value_outlier` flag. Missing values are kept.
+- `train_imputed.csv` / `test_imputed.csv`: same split with training only median/mode imputation applied. No values are missing.
 
 ## Author
 

@@ -88,7 +88,7 @@ def build_features(df, freq_counts):
     ----------
     df : pandas.DataFrame
         Raw orders rows (data/train.csv or data/test.csv shape): order_ts
-        may be text or datetime; weather may contain missing values.
+        may be text or datetime. Weather may contain missing values.
     freq_counts : dict
         {restaurant_id: number of training orders for that restaurant}.
 
@@ -135,7 +135,7 @@ def build_features(df, freq_counts):
 
 
 # Extended numeric lists for the Stage 1 improvement attempt
-# (scripts/partB_eta_improve.py). These do NOT change build_features
+# (scripts/partB_eta_improve.py). These do not change build_features
 # itself, so Stage 1's pipeline and numbers are unaffected.
 NUMERIC_FEATURES_IND = NUMERIC_FEATURES + ["is_distance_missing"]
 NUMERIC_FEATURES_EXTRA = NUMERIC_FEATURES + [

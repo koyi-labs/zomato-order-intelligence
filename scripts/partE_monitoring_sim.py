@@ -8,7 +8,7 @@ data/test.csv, then reports the counters, the flagged-order gauge over the last
 100 cancel-risk predictions, and the P50, P95 and P99 latency measured from the
 actual calls. Also prints 20 sample log lines for the verification log.
 
-The mix is deliberately uneven rather than round-robin: 90 ETA, 90 cancel-risk
+The mix is uneven rather than round-robin: 90 ETA, 90 cancel-risk
 and 20 support requests, because the support path loads an embedding model and a
 cross-encoder and is two orders of magnitude slower, so a 50/50 mix would
 dominate the percentiles and hide the prediction latency the gates care about.

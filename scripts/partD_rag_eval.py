@@ -10,7 +10,7 @@ reports three metrics that must not be conflated:
   * precision among answered      - correct citations / answered
   * OVERALL correct citation rate - correct citations / 16
 
-A system can raise precision simply by refusing more often, so only the overall
+A system can raise precision by refusing more often, so only the overall
 rate is comparable across configurations with different coverage.
 
 Both relevance-gate configurations are evaluated, because the gate trades

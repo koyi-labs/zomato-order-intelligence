@@ -9,7 +9,7 @@ clean_orders(df) applies the four cleaning steps in order:
   4. remove impossible values (items == 0, distance_km < 0)
 
 Missing values in distance_km, prep_time_min, rider_load and weather are left
-in place after cleaning; order_value_inr and items are not altered, so the
+in place after cleaning. `order_value_inr` and items are not altered, so the
 extreme baskets stay intact for Part C.
 
 flag_outliers / impute_train_test operate on the Part A train/test split.
@@ -32,7 +32,7 @@ def missing_cell_count(df):
 def _parse_order_ts(series):
     """Parse order_ts using an explicit format per date format.
 
-    Year-first strings use %Y-%m-%d %H:%M; day-first strings use
+    Year-first strings use %Y-%m-%d %H:%M. Day-first strings use
     %d/%m/%Y %H:%M. Parsing each format separately avoids the silent
     day/month swaps that pd.to_datetime(format="mixed") produces.
     """

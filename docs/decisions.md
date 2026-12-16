@@ -57,7 +57,7 @@ Start-up previously failed, which took down the prediction endpoints as well.
 `/support/ask` return the standard refusal.
 
 **Consequence.** One missing component no longer stops the others. `/health`
-reports that the process is alive, not that the assistant is ready; the refusal
+reports that the process is alive, not that the assistant is ready. The refusal
 reason `knowledge index unavailable` shows that state.
 
 ## Decision 6: keep the served cancellation model for this release

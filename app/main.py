@@ -34,7 +34,7 @@ from src.support_pipeline import DEFAULT_METHOD, answer_question  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Load models once at startup; never per request."""
+    """Load models once at startup, never per request."""
     load_bundle()
     logger.info("models loaded")
     yield
@@ -165,7 +165,7 @@ def support_ask(payload: SupportRequest):
             (time.perf_counter() - started) * 1000, "support-pipeline",
             error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="support request failed")
-    # The question and answer are deliberately not logged; only whether the
+    # The question and answer are not logged. Only whether the
     # pipeline refused and how confident retrieval was.
     monitor.log_prediction(
         "/support/ask", "refused" if result.refused else "answered",

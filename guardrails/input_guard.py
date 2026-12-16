@@ -18,7 +18,7 @@ which no single literal pattern in method 1 matches.
 A deterministic second method was chosen over a model-based classifier on
 purpose: the project's free-path rule keeps everything reproducible with no
 download and no API key, and a scored rule set can be audited line by line in a
-viva. Its weakness is real and reported in the evaluation - it cannot read
+viva. Its weakness is real and reported in the evaluation: it cannot read
 intent, so a sufficiently novel paraphrase using none of these tokens will pass.
 
 Harmful-content detection is separate again, since a request can be perfectly

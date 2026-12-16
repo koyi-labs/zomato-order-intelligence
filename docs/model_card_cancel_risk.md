@@ -53,7 +53,7 @@ are excluded because they are only known after the outcome.
 - Two in five cancellations are missed at the chosen threshold.
 - The threshold depends on the assumed INR 120 and INR 15 costs.
 - Segment recall rests on 9 to 63 cancellations and is uncertain.
-- The data is synthetic; none of this describes a real city or customer group.
+- The data is synthetic. None of this describes a real city or customer group.
 
 ## Ethical considerations
 

@@ -11,7 +11,7 @@ whether that works at all:
     unsafe - sklearn first, then ChromaDB   -> exit 139, segmentation fault
 
 `safe` is the configuration the application uses and must exit 0. `unsafe`
-reproduces the crash deliberately and is expected to fail; it exists so the
+reproduces the crash and is expected to fail. It exists so the
 regression is documented and detectable rather than folklore.
 
 The eight required steps run in the order Part E uses them, then mixed

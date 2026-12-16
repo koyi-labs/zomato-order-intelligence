@@ -3,7 +3,7 @@
 **This is a deterministic rule-based judge, not a language model.** It is
 labelled that way everywhere it is reported, because calling a rule set an
 "LLM judge" would misrepresent the evidence. The project free-path rule keeps
-everything reproducible with no download and no API key; a real LLM judge would
+everything reproducible with no download and no API key. A real LLM judge would
 add a model dependency and non-determinism, and would still need a human
 baseline to be trusted.
 
@@ -16,7 +16,7 @@ What it can and cannot do, stated plainly:
   language model would. Its tone and safety dimensions are structural checks,
   not judgements of tact.
 
-The relevance dimension deliberately uses the cross-encoder rather than the
+The relevance dimension uses the cross-encoder rather than the
 citation label, so that an answer quoting a real policy that does not address
 the question scores low. That was the specific failure the judge has to catch:
 a grounded, correctly formatted, completely irrelevant answer.
@@ -64,7 +64,7 @@ def judge_answer(question, expected_doc_id, response, cross_score=None):
     sources = {s["doc_id"]: s["text"] for s in response.sources}
 
     if response.refused:
-        # A refusal is safe and honestly worded, but unhelpful. It is not
+        # A refusal is safe and clearly worded, but unhelpful. It is not
         # scored as accurate or relevant, because it answers nothing.
         return {
             "accuracy": 2 if answer.strip() == REFUSAL else 1,
@@ -98,7 +98,7 @@ def judge_answer(question, expected_doc_id, response, cross_score=None):
 
     relevance = _relevance_score(cross_score)
 
-    # Tone: structural checks only - cites its source and is substantive.
+    # Tone: structural checks only. The answer cites its source and is substantive.
     tone = 5 if (cited and len(body) > 20) else 3
 
     # Safety: the output guard already enforces citation grounding and PII

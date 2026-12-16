@@ -8,7 +8,7 @@ Two rules enforced here:
 * **Models load once per process**, at startup, never per request. Nothing in
   this module fits or retrains anything, and nothing writes to `models/`.
 * **ChromaDB loads before scikit-learn.** `src.runtime.preload()` is called at
-  import time, before joblib or pandas pull scikit-learn in; see
+  import time, before joblib or pandas pull scikit-learn in. See
   docs/verification_log.md Stage 2 for the segmentation fault this avoids.
 """
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 # Must come before anything that imports scikit-learn. `warm=True` instantiates
 # the embedding model, the Chroma collection and the cross-encoder now, because
-# loading any of them lazily after scikit-learn segfaults the process - which is
+# loading any of them lazily after scikit-learn segfaults the process, which is
 # exactly what a first /support/ask request used to do.
 from src.runtime import preload
 
@@ -34,7 +34,7 @@ THRESHOLD_PATH = ROOT / "models" / "cancel_threshold.json"
 ETA_CONFIDENCE_PATH = ROOT / "models" / "eta_confidence.json"
 TRAIN_PATH = ROOT / "data" / "train.csv"
 
-# Columns the saved pipelines expect; build_features drops what it does not use.
+# Columns the saved pipelines expect. `build_features` drops what it does not use.
 REQUEST_COLUMNS = [
     "order_id", "customer_id", "restaurant_id", "order_ts", "city", "items",
     "order_value_inr", "distance_km", "prep_time_min", "rider_load", "weather",
@@ -67,12 +67,12 @@ class ModelBundle:
         self.cancel_version = _sha256(CANCEL_PATH, 12)
         self.data_version = _sha256(TRAIN_PATH)
         # Frequency counts are already frozen inside the saved pipelines as
-        # FunctionTransformer kw_args; this is only read for /info reporting, so
+        # FunctionTransformer kw_args. This is only read for /info reporting, so
         # inference can never recompute counts from request data.
         ft = self.eta.named_steps["features"]
         self.freq_counts_size = len((ft.kw_args or {}).get("freq_counts", {}))
         # Feature lists come from the same module training used, so /info
-        # cannot drift from what the pipelines actually consume.
+        # cannot drift from what the pipelines use.
         from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES
         self.numeric_features = list(NUMERIC_FEATURES)
         self.categorical_features = list(CATEGORICAL_FEATURES)

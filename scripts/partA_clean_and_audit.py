@@ -298,18 +298,18 @@ so the text `NA` in `weather` stays as text until cleaning step 2.
 {log_rows}
 
 Reference run: rows 12,400 → 12,000 → 12,000 → 12,000 → 11,960;
-missing cells 1,245 → 1,200 → 1,440 → 1,440 → 1,437. **This run matches
-the reference exactly.** 400 duplicate rows are removed in step 1 (45 of
+missing cells 1,245 → 1,200 → 1,440 → 1,440 → 1,437. This run matches
+the reference exactly. 400 duplicate rows are removed in step 1 (45 of
 their missing cells go with them, so the missing count falls from 1,245 to
-1,200); the missing count rises by 240 in step 2 when the text `NA` in
-`weather` becomes a true missing value; 40 impossible rows (25 with
+1,200). The missing count rises by 240 in step 2 when the text `NA` in
+`weather` becomes a true missing value. Finally, 40 impossible rows (25 with
 `items == 0`, 15 with negative `distance_km`) are removed in step 4.
 
 Missing values in `distance_km`, `prep_time_min`, `rider_load` and `weather`
 are left in place after cleaning. `order_value_inr` and `items` are not
 altered, so the extreme baskets stay intact for Part C.
 
-**Cleaned row count: {len(clean):,}**
+Cleaned row count: {len(clean):,}
 
 ## 2. Assertion checks
 
@@ -344,7 +344,7 @@ both sets. Flagged rows are kept, not removed or capped.
 Numeric columns imputed with the training-set median, `weather` with the
 training-set mode. After imputation, missing cells are 0 in both
 `data/train_imputed.csv` and `data/test_imputed.csv` (asserted in code).
-`data/train.csv` and `data/test.csv` keep their missing values; the Part B
+`data/train.csv` and `data/test.csv` keep their missing values. The Part B
 pipelines impute inside cross-validation.
 
 ## 4. Merge and city/weather tables
@@ -375,7 +375,7 @@ converted to NumPy arrays. The per-city percentage above 60 minutes and the
 boolean masks and `bincount` (no loops over rows). Both agree with the
 pandas tables above to within 1e-6.
 
-**Maximum absolute difference (NumPy vs pandas): {max_diff:.2e}**
+Maximum absolute difference (NumPy vs pandas): {max_diff:.2e}
 
 ### Mean delivery time by city and weather (NumPy, minutes)
 
@@ -394,7 +394,7 @@ pandas tables above to within 1e-6.
 
 Delivery time is mildly right-skewed and the log transform brings it close
 to symmetric. Order value is strongly right-skewed (the injected abnormal
-baskets stretch the tail); the log transform reduces the skew sharply but
+baskets stretch the tail). The log transform reduces the skew sharply but
 does not remove it, which is why the extreme baskets are kept for Part C
 rather than trimmed here.
 
@@ -405,7 +405,7 @@ rather than trimmed here.
 {corr_rows}
 
 Distance is by far the strongest driver of delivery time, followed by
-preparation time and rider load, all three enter the ETA formula the
+preparation time and rider load. All three enter the ETA formula the
 generator used, so this is the expected pattern and a sanity check on the
 data rather than a discovery.
 
@@ -433,7 +433,7 @@ data rather than a discovery.
   Both p-values are far below 0.05, so normality is rejected and the
   non-parametric {test1_name} was used instead of a t-test.
 - {test1_name}: statistic = {test1_stat:.4f}, p-value = {test1_p:.4g}.
-- Decision: {test1_decision} In business language: rain really does slow
+- Decision: {test1_decision} In business language: rain slows
   deliveries down, so the ETA shown to customers should add a weather
   allowance rather than treating clear and rainy days the same.
 
@@ -484,7 +484,7 @@ confounded.
   computed as x̄ ± 1.96 · s / √n.
 - Interpretation: if this sampling procedure were repeated many times, about
   95% of the intervals constructed this way would contain the true mean
-  delivery time; it is not a statement that 95% of individual deliveries
+  delivery time. It is not a statement that 95% of individual deliveries
   fall inside this interval.
 """
 

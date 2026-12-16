@@ -1,7 +1,7 @@
-Release gates | train file: D:\zomato-order-intelligence\logs\repro\clone\data\train.csv
+Release gates | train file: data\train.csv
 expected feature count: 20 (15 numeric + 5 categorical)
 
-[PASS] data-quality gate on D:\zomato-order-intelligence\logs\repro\clone\data\train.csv
+[PASS] data-quality gate on data\train.csv
   ok   no missing values after imputation: 0 missing cells in the transformed matrix
   ok   expected feature count: 20 model features, expected 20
   ok   cancelled target is binary: values [0, 1]

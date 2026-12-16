@@ -6,14 +6,14 @@
 #     .venv/bin/pip install -r requirements.txt         (Linux/macOS)
 #     .venv/bin/pip check            -> "No broken requirements found."
 #
-# numpy is held at 1.26.4 deliberately. The saved scikit-learn 1.3.2 pipelines
+# numpy is held at 1.26.4 on purpose. The saved scikit-learn 1.3.2 pipelines
 # in models/ were serialised against it, and pandas 2.1.4, scipy 1.11.4 and
 # scikit-learn 1.3.2 all require numpy<2. Raising numpy would invalidate the
 # saved artifacts and silently change every reported metric.
 #
-# Note on shap: shap is NOT pinned here, and that is a deliberate, tested
-# decision rather than an omission. Every shap release from 0.50 onward declares
-# numpy>=2, which conflicts with the pin above; the one release that does not,
+# Note on shap: shap is not pinned here, and this choice was tested. Every shap
+# release from 0.50 onward declares
+# numpy>=2, which conflicts with the pin above. The one release that does not,
 # 0.49.1, cannot read XGBoost 3.x model dumps and fails with
 # "ValueError: could not convert string to float: '[5.0333333E-1]'" (reproduced
 # in a clean environment). TreeSHAP is therefore computed through
@@ -26,7 +26,7 @@
 #     pip install --no-deps shap==0.54.1 slicer numba
 #
 # Note on torch: pinned as torch==2.15.0 so plain PyPI installs work. On Windows
-# and Linux this resolves to the CPU build (2.15.0+cpu); the smaller CPU wheel
+# and Linux this resolves to the CPU build (2.15.0+cpu). The smaller CPU wheel
 # can also be fetched from https://download.pytorch.org/whl/cpu.
 numpy==1.26.4
 pandas==2.1.4

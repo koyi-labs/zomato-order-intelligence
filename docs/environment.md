@@ -1,6 +1,6 @@
 # Environment and dependency decisions
 
-Recorded 13 December 2026. Every command below was executed; the output quoted
+Recorded 13 December 2026. Every command below was executed. The output quoted
 is actual output.
 
 ## Interpreter
@@ -51,17 +51,17 @@ established that no `shap` release satisfies both numpy 1.26.4 and XGBoost 3.4.1
 every release from 0.50 declares `numpy>=2`, and 0.49.1, the only one that does
 not, cannot read XGBoost 3.x dumps. XGBoost's own `pred_contribs=True` computes
 the same exact TreeSHAP, verified bit-identical (max difference 0.0). `shap` is
-therefore no longer pinned; `src/explain.py` uses the library when present and
+therefore no longer pinned. `src/explain.py` uses the library when present and
 XGBoost's implementation otherwise.
 
-`requirements.txt` now installs in one command with **zero** dependency conflicts:
+`requirements.txt` now installs in one command with zero dependency conflicts:
 
 ```
 pip install -r requirements.txt   ->  exit 0
 pip check                         ->  No broken requirements found.
 ```
 
-The claim that matters is whether SHAP actually works against numpy 1.26.4. The
+The claim that matters is whether SHAP works against numpy 1.26.4. The
 project asserts TreeExplainer additivity against the XGBoost log-odds margin at
 tolerance 1e-4 (`scripts/partB_cancel.py:517`). Reproduced on a synthetic
 XGBoost model using the project's exact per-row form:
@@ -75,7 +75,7 @@ worst 2.79e-07  vs tolerance 1e-4  ->  PASS
 
 ## Installed versions
 
-Captured with `pip freeze`; the nine pinned libraries resolved exactly as pinned,
+Captured with `pip freeze`. The nine pinned libraries resolved exactly as pinned,
 and torch resolved to the CPU build as the README's free-path note describes.
 
 | Library | Installed |
@@ -100,6 +100,6 @@ numbers from live predictions, not from the reports:
 
 | Artifact | Check | Result |
 | --- | --- | --- |
-| `models/eta_pipeline.joblib` | predict on `data/test.csv` (2,392 rows) | RMSE **4.9176**, MAE **3.5317**, R2 **0.8888** - identical to the report |
-| `models/cancel_pipeline.joblib` | `predict_proba`, threshold 0.10 from `cancel_threshold.json` | TP 94, FP 338, FN 63, TN 1897; cost **INR 5280.10** per 1,000 - identical to the report |
+| `models/eta_pipeline.joblib` | predict on `data/test.csv` (2,392 rows) | RMSE **4.9176**, MAE **3.5317**, R2 **0.8888**, identical to the report |
+| `models/cancel_pipeline.joblib` | `predict_proba`, threshold 0.10 from `cancel_threshold.json` | TP 94, FP 338, FN 63, TN 1897; cost **INR 5280.10** per 1,000, identical to the report |
 | `models/cancel_mlp.pt` | `torch.load` state dict | loads; 4,867 tensor elements = 4,673 learnable parameters + 194 BatchNorm buffers, consistent with the report's formula |

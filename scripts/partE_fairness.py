@@ -11,7 +11,7 @@ flagged below 0.80).
 
 City is the only attribute in this dataset that can stand in for a protected
 characteristic. It is not itself protected, but it correlates with geography and
-therefore potentially with income and access, so it is the honest place to look.
+therefore potentially with income and access, so it is the place to look.
 """
 
 import json

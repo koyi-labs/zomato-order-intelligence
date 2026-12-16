@@ -4,7 +4,7 @@ Run from the repository root:
     PYTHONPATH=. python scripts/partD_tune_relevance.py
 
 Scores development questions with the cross-encoder and sweeps the answerability
-threshold. The golden set and the out-of-scope set are NOT used here: they are
+threshold. The golden set and the out-of-scope set are not used here: they are
 held out so the figures reported for them are independent of this tuning.
 
 Selection rule, stated before looking at the numbers: maximise the number of

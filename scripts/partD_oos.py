@@ -13,14 +13,14 @@ correct-behaviour rate:
     combined = (golden questions answered + OOS questions refused) / 24
 
 Thresholds swept: 0.25, 0.30, 0.35, 0.40, 0.45, 0.50. The maximum combined rate
-wins; on a tie the LOWER threshold is chosen, because a lower threshold refuses
-fewer genuine customers.
+wins. On a tie the lower threshold is chosen, because a lower threshold refuses
+fewer customers.
 
 The earlier 12-question out-of-scope set is preserved in
 data/oos_questions_extended.json and reported separately below as an additional
 evaluation. It takes no part in threshold selection.
 
-Similarity is the best dense cosine similarity against the help-centre index;
+Similarity is the best dense cosine similarity against the help-centre index.
 Chroma returns cosine distance, so similarity is 1 - distance.
 """
 

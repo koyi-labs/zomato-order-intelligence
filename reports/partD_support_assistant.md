@@ -94,7 +94,7 @@ its limit, such as a refund percentage from when it applies.
 
 ## 3. Retrieval strategies
 
-Rank of the expected document; "miss" means it is absent from the top 10.
+Rank of the expected document. "Miss" means it is absent from the top 10.
 
 | # | Question | Expected | dense | bm25 | hybrid | reranked |
 | ---: | --- | --- | ---: | ---: | ---: | ---: |
@@ -292,8 +292,20 @@ policy sentences harshly.
 
 ### Human comparison
 
-The project owner rated eight answers for accuracy on the same 1 to 5 scale. The
-ratings are stored in `docs/human_eval_pack.json`.
+The project owner rated eight of the 16 answers for accuracy. The eight include all
+three answers that cite a policy other than the expected one. The sheet,
+`docs/human_eval_pack.json`, shows the question, the answer, the expected policy and
+the cited policy. It does not show the judge's score.
+
+| Rating | Meaning |
+| ---: | --- |
+| 5 | Fully correct: cites the right policy and answers the question |
+| 4 | Correct but incomplete, or cites a related policy that still answers it |
+| 3 | Partially correct: right area, but misses the point |
+| 2 | Mostly wrong: a real policy that does not answer the question |
+| 1 | Wrong or irrelevant |
+
+Original ratings:
 
 | # | question | cited | expected | human | judge | difference |
 | ---: | --- | --- | --- | ---: | ---: | ---: |
@@ -311,6 +323,9 @@ ratings are stored in `docs/human_eval_pack.json`.
 | Mean absolute difference | 1.8750 points |
 | Within one point | 3 of 8 (0.3750) |
 
+`scripts/partD_human_agreement.py` calculates both figures from the saved ratings and
+the saved judge output.
+
 Agreement is weak. The three matches are all answers that cite the expected policy.
 The gaps go in both directions:
 
@@ -324,3 +339,10 @@ high ratings for 1 to 3 also differ from the citation check, which counts those 
 as wrong. Eight answers and one rater are too few to say which is more reliable. The
 judge is therefore useful for finding citation errors, but its accuracy mean of 4.3750
 should not be read as human-confirmed quality.
+
+Two further limits apply. The judge's scores were already in this report when the
+ratings were made, so independence cannot be guaranteed. After the comparison, the
+rater was shown the judge's scores and told which ratings did not seem to fit the
+scale. Any later correction is therefore not independent. It would be listed here with
+its reason, beside the original rating, and the figures above would stay. No correction
+has been confirmed so far.

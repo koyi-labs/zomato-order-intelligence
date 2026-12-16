@@ -51,8 +51,8 @@ restaurant frequency counts come from training data only.
 
 - Orders without a distance are close to guesses (RMSE 13.79). The API rejects
   them, so a caller must handle that case.
-- Errors grow with distance. A single number overstates certainty on long trips;
-  a range is more honest.
+- Errors grow with distance. A single number overstates certainty on long trips,
+  so a range is clearer.
 - The data is synthetic and its true relationship is linear, which favours
   Lasso. The result does not show that a linear model would win on real orders.
 - Four months of data contain no annual seasonality.

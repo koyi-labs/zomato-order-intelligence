@@ -15,7 +15,7 @@ Part B leakage register discusses their availability, and are marked so.
 PSI method, as specified: 10 bins whose edges are the reference quantiles, with
 1e-4 added to empty bins. PSI is the sum over bins of
 (actual share - expected share) * ln(actual share / expected share). Features
-with few distinct values produce coincident quantile edges; duplicate edges are
+with few distinct values produce coincident quantile edges. Duplicate edges are
 dropped and the actual number of bins used is reported for every feature
 (promo_used collapses to a single bin, whose PSI is 0 by definition).
 
@@ -38,7 +38,7 @@ from scipy.stats import ks_2samp       # noqa: E402
 
 NUMERIC_INPUTS = ["items", "order_value_inr", "distance_km", "prep_time_min",
                   "rider_load", "promo_used"]
-# Columns the Part B leakage register discusses; still monitored as inputs.
+# Columns the Part B leakage register discusses, still monitored as inputs.
 NOT_MODEL_FEATURE = set()
 WEATHER_CATEGORIES = ["clear", "rain", "heavy_rain", "missing"]
 N_BINS = 10
@@ -49,7 +49,7 @@ SEED = 42
 
 
 def psi_numeric(reference, actual, n_bins=N_BINS):
-    """PSI with reference-quantile edges; returns (psi, bins_used)."""
+    """PSI with reference-quantile edges. Returns (psi, bins_used)."""
     ref = pd.Series(reference).dropna().to_numpy(dtype=float)
     act = pd.Series(actual).dropna().to_numpy(dtype=float)
     quantiles = np.linspace(0, 1, n_bins + 1)
@@ -69,7 +69,7 @@ def psi_numeric(reference, actual, n_bins=N_BINS):
 
 
 def psi_categorical(reference, actual, categories):
-    """PSI over a fixed category list; missing is its own category."""
+    """PSI over a fixed category list. Missing is its own category."""
     def shares(series):
         filled = pd.Series(series).fillna("missing").astype(str)
         counts = np.array([(filled == c).sum() for c in categories], dtype=float)
@@ -95,7 +95,7 @@ def build_shifted(test, rng_seed=SEED):
     """Shifted test set, exactly as the brief specifies.
 
     distance_km increased by 4, then rows of every other weather value -
-    including rows whose weather is missing - relabelled heavy_rain by random
+    including rows whose weather is missing, relabelled heavy_rain by random
     choice with seed 42 until heavy_rain is exactly 25 percent of rows, rounded
     to the nearest whole row.
     """

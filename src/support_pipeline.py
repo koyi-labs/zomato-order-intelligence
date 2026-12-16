@@ -50,7 +50,7 @@ from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 # Chosen by the official sweep in scripts/partD_oos.py: the threshold with the
 # highest combined correct-behaviour rate, (golden answered + OOS refused) / 24,
 # with the lower threshold taken on a tie. 0.30 and 0.35 both score 21/24 =
-# 0.8750, so 0.30 wins; at 0.30 all 16 golden questions are answered and 5 of 8
+# 0.8750, so 0.30 wins. At 0.30 all 16 golden questions are answered and 5 of 8
 # out-of-scope questions are refused.
 OOS_THRESHOLD = 0.30
 
@@ -59,15 +59,15 @@ OOS_THRESHOLD = 0.30
 # raises precision among answered questions from 0.8125 to 0.9091 but refuses 5
 # of 16 answerable questions, so the overall correct-citation rate FALLS from
 # 0.8125 to 0.6250. Enabling it trades overall accuracy for fewer confidently
-# wrong answers; pass relevance_threshold=ANSWERABILITY_THRESHOLD to turn it on.
-# The honest reading is that a 16-question development set was too small and too
+# wrong answers. Pass relevance_threshold=ANSWERABILITY_THRESHOLD to turn it on.
+# The likely reason is that a 16-question development set was too small and too
 # easy to set this threshold well, which is reported rather than fixed by
 # retuning on the golden set.
 GATE_DISABLED = -1e9
 
 # Whether the pipeline re-scores its candidate pool with the cross-encoder
-# before choosing the document to cite. Measured both ways on the golden set;
-# see docs/verification_log.md for the comparison that set this value.
+# before choosing the document to cite. Measured both ways on the golden set.
+# See docs/verification_log.md for the comparison that set this value.
 USE_CROSS_ENCODER = True
 DEFAULT_METHOD = "hybrid"
 DEFAULT_K = 3
@@ -141,7 +141,7 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                     oos_threshold=OOS_THRESHOLD, docs=None,
                     relevance_threshold=GATE_DISABLED,
                     use_cross_encoder=USE_CROSS_ENCODER):
-    """Run the full pipeline. Never raises on bad input; refuses instead."""
+    """Run the full pipeline. Never raises on bad input. Refuses instead."""
     guardrails = {
         "input_guard": None,
         "oos_check": None,
@@ -209,7 +209,7 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
             resp.confidence = confidence
             return resp
         # Relevance verification: a bi-encoder scores topical similarity, a
-        # cross-encoder scores whether the document actually answers the
+        # cross-encoder scores whether the document answers the
         # question. Grounding alone cannot tell these apart.
         if use_cross_encoder:
             ordered, scores = rerank(question, candidates)
@@ -218,7 +218,7 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                 f"cross-encoder best score {relevance_score:.4f}"
             )
         else:
-            # Trust the retriever's own ordering; the relevance score is still
+            # Trust the retriever's own ordering. The relevance score is still
             # computed for reporting but does not reorder anything.
             ordered = candidates
             relevance_score = score_pairs(question, candidates[:1])[0]

@@ -17,13 +17,13 @@ both usable, including repeated mixed prediction and retrieval calls.
 
 `preload()` makes that order explicit instead of depending on which module
 happens to be imported first. Any process that serves both the sklearn
-prediction pipelines and the ChromaDB support assistant - the FastAPI app, the
-evaluation scripts, the test suite - must call it before importing sklearn,
+prediction pipelines and the ChromaDB support assistant (the FastAPI app, the
+evaluation scripts, the test suite) must call it before importing sklearn,
 joblib or anything that pulls them in.
 
 This is a load-order fix, not a suppression: `KMP_DUPLICATE_LIB_OK` and similar
 overrides let conflicting runtimes coexist by disabling a safety check, which
-can produce wrong numerical results rather than an honest crash. Ordering the
+can produce wrong numerical results rather than a crash. Ordering the
 imports avoids the conflict instead of hiding it.
 """
 
@@ -55,10 +55,10 @@ def preload(with_model=False, warm=False):
 
     If warming fails (no Chroma store, or the models cannot be downloaded) the
     failure is recorded instead of raised, so the ETA and cancellation endpoints
-    still start. The support pipeline then refuses; it must not retry the load
+    still start. The support pipeline then refuses. It must not retry the load
     later, because a late native load is the crash described above.
 
-    Idempotent. Returns True the first time it actually loads anything.
+    Idempotent. Returns True the first time it loads anything.
     """
     global _preloaded, _support_error
     if _preloaded:

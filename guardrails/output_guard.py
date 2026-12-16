@@ -9,7 +9,7 @@ Two independent jobs, kept separate because they fail for different reasons:
    references in place.
 
 2. `check_output(answer, retrieved_docs)` - groundedness. An answer may only
-   ship if it cites a document id that was actually retrieved, or is exactly the
+   ship if it cites a document id that was retrieved, or is exactly the
    fixed refusal. Monetary amounts in the answer must appear in the cited
    document text, so the assistant cannot invent a refund figure.
 
@@ -17,7 +17,7 @@ Two independent jobs, kept separate because they fail for different reasons:
 the order the pipeline needs: redaction can only remove text, so it can never
 turn an ungrounded answer into a grounded one.
 
-The 16-digit rule deliberately uses a digit-group pattern rather than a Luhn
+The 16-digit rule uses a digit-group pattern rather than a Luhn
 check: the goal is to stop card-shaped strings reaching a log or a customer,
 and a Luhn filter would let invalid-but-still-sensitive numbers through.
 """

@@ -3,8 +3,8 @@
 The problem this solves: the pipeline could return an answer that is verbatim
 policy text with a valid citation and still not address the question at all.
 "I never received the paneer roll I paid for" returned the restaurant partner
-payout policy - perfectly grounded, completely irrelevant. Grounding proves the
-text came from a document; it says nothing about whether that document answers
+payout policy, which is grounded but irrelevant. Grounding proves the
+text came from a document. It says nothing about whether that document answers
 the question.
 
 Three mechanisms, in the order they fire:
@@ -17,7 +17,7 @@ Three mechanisms, in the order they fire:
 2. **Cross-encoder relevance scoring.** A bi-encoder embeds question and
    document separately and compares vectors, which rewards topical similarity.
    A cross-encoder reads the pair together and scores whether the document
-   actually answers the question. `cross-encoder/ms-marco-MiniLM-L-6-v2` is
+   answers the question. `cross-encoder/ms-marco-MiniLM-L-6-v2` is
    free, ~90 MB, CPU-only and needs no API key, so it fits the project's
    free-path rule.
 

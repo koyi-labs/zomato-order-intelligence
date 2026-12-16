@@ -4,15 +4,15 @@ Run from the repository root:
     PYTHONPATH=. python scripts/partB_eta_improve.py
 
 Stage 1 chose Lasso (test RMSE 4.9176 min). The data's built-in noise
-floor is roughly ~4.1 min, so this script tries honestly to close the
-gap. Every challenger is chosen on VALIDATION ONLY, the ETA
+floor is roughly ~4.1 min, so this script tries to close the
+gap. Every challenger is chosen on validation only: the ETA
 validation split (the same 80/20 split of the training set, seed 42)
 and 5-fold CV on the training set. The test set is never used to
-choose anything; it is evaluated exactly once, and only if a
+choose anything. It is evaluated exactly once, and only if a
 challenger wins.
 
 Pre-registered decision rule: a challenger replaces Lasso only if it
-beats Lasso's validation RMSE by at least 0.10 min AND beats Lasso's
+beats Lasso's validation RMSE by at least 0.10 min and beats Lasso's
 5-fold CV mean RMSE (4.7917). Otherwise Lasso stays.
 
 Challengers:
@@ -92,7 +92,7 @@ def sha256_file(path):
 
 
 def make_preprocessor(drop_first, dist_impute="median"):
-    """Stage 1 preprocessor; dist_impute optionally changes the
+    """Stage 1 preprocessor. Dist_impute optionally changes the
     imputation strategy for distance_km only (challenger C3)."""
     if dist_impute == "median":
         num_pipe = Pipeline(
@@ -184,7 +184,7 @@ def main():
           f"validation {len(eta_val)}")
 
     # ---- Noise floor estimate, from the generator's own formula ----
-    # eta noise is N(0, 1) * (3 + 0.25 * distance_km); the irreducible
+    # eta noise is N(0, 1) * (3 + 0.25 * distance_km). The irreducible
     # RMSE is sqrt(E[(3 + 0.25*d)^2]) over the training distances.
     d_known = train["distance_km"].dropna().to_numpy()
     floor = float(np.sqrt(np.mean((3.0 + 0.25 * d_known) ** 2)))
@@ -460,12 +460,12 @@ def main():
 Stage 1 chose Lasso (validation RMSE {lasso_val:.4f} minutes, test
 RMSE 4.9176 minutes). The generator's noise term is N(0, 1) ×
 (3 + 0.25 × distance_km), so the irreducible error floor is about
-**{floor:.2f} minutes** (square root of the mean of (3 + 0.25d)² over
-the training distances), Lasso sits about 0.8 minutes above it, and
+{floor:.2f} minutes (square root of the mean of (3 + 0.25d)² over
+the training distances). Lasso sits about 0.8 minutes above it, and
 most of that gap is the missing-distance segment (see below). This
-attempt tried honestly to close it. Every challenger was chosen on
+attempt tried to close it. Every challenger was chosen on
 validation only (the ETA validation split and 5-fold CV on the
-training set); the test set was not used to choose anything.
+training set). The test set was not used to choose anything.
 Pre-registered rule: replace Lasso only with a validation improvement
 of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 
@@ -474,23 +474,23 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 {table_rows()}
 | REFERENCE Lasso (Stage 1) | {lasso_val:.4f} | {lasso_val_missing:.4f} | {LASSO_CV_RMSE:.4f} |
 
-- **(a) Harder-tuned XGBoost (30 configs) and random forest (20
-  configs):** wider grids and more configs than Stage 1. Neither
-  came close to Lasso on validation, tree ensembles keep losing to
+- (a) Harder-tuned XGBoost (30 configs) and random forest (20
+  configs): wider grids and more configs than Stage 1. Neither
+  came close to Lasso on validation. Tree ensembles keep losing to
   the linear model here because the true ETA function is linear in
-  the features, so their extra flexibility buys variance, not signal.
+  the features, so their extra flexibility adds variance, not signal.
 - **(b) Missing-distance handling:** the indicator, the model-based
   imputation and mean imputation all leave the missing-distance
   validation RMSE around {lasso_val_missing:.1f} minutes, barely
   different from Lasso's. The reason is structural: in the generator
   the distance is drawn independently of every other column, so no
-  other feature carries any information about a missing distance,
-  the best any model can do for those orders is the average distance,
-  and the residual error on them is dominated by the irreducible
-  noise term, which itself grows with distance. The missing-distance
+  other feature carries any information about a missing distance.
+  The best any model can do for those orders is assume a typical
+  distance, so their error comes mainly from not knowing the real
+  one. The missing-distance
   segment is therefore largely irreducible, not a modelling failure.
 - **(c) Extra interactions and a wider Ridge grid:** no material
-  gain; the true function has no distance² or distance × prep term,
+  gain. The true function has no distance² or distance × prep term,
   so the extra features add variance, and Ridge's wider grid still
   lands on essentially the same linear fit.
 
@@ -498,7 +498,7 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 
     if not win:
         # Each pre-registered condition is reported from its own result.
-        # win = (validation margin met) AND (CV better); a challenger can fail
+        # win = (validation margin met) and (CV better). A challenger can fail
         # one and pass the other, so neither clause may be hard-coded.
         cond_val = best_val <= lasso_val - WIN_MARGIN
         cond_cv = best_cv < LASSO_CV_RMSE
@@ -508,9 +508,9 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
             f"is below the pre-registered {WIN_MARGIN:.2f}-minute validation bar"
         )
         cv_clause = (
-            f"its 5-fold CV of {best_cv:.4f} minutes does beat Lasso's "
+            f"Its 5-fold CV of {best_cv:.4f} minutes does beat Lasso's "
             f"{LASSO_CV_RMSE:.4f}" if cond_cv else
-            f"its 5-fold CV of {best_cv:.4f} minutes does not beat Lasso's "
+            f"Its 5-fold CV of {best_cv:.4f} minutes does not beat Lasso's "
             f"{LASSO_CV_RMSE:.4f}"
         )
         n_failed = (0 if cond_val else 1) + (0 if cond_cv else 1)
@@ -519,10 +519,10 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
             "so it fails one of the two conditions and the rule requires both"
         )
         section += f"""**Outcome: Lasso stays.** The best challenger was
-**{best_name}** (validation RMSE {best_val:.4f} minutes), an
+{best_name} (validation RMSE {best_val:.4f} minutes), an
 improvement of {lasso_val - best_val:+.4f} minutes over Lasso, which
-{val_clause}; {cv_clause}, {tally}. No model file, log row or
-number in this report was changed by this attempt; the attempt is
+{val_clause}. {cv_clause}, {tally}. No model file, log row or
+number in this report was changed by this attempt. The attempt is
 recorded here and in `scripts/partB_eta_improve.py` so the work is
 auditable.
 """
@@ -623,7 +623,7 @@ auditable.
     report_text = replace_once(
         report_text,
         "The chosen model, lowest validation RMSE among the candidates, is\n"
-        "**lasso** (validation RMSE 4.7789 minutes).",
+        "lasso (validation RMSE 4.7789 minutes).",
         f"The chosen model, lowest validation RMSE among the candidates, is\n"
         f"**{best_name}** (validation RMSE {best_val:.4f} minutes), chosen "
         f"by the 7 December 2026 improvement attempt (see §15), which "
@@ -648,10 +648,10 @@ auditable.
         report_text,
         "Versus the baseline test RMSE of 14.7496 minutes,\n"
         "that is a **66.7% reduction**, the 30% target\n"
-        "(≤ 10.3247 minutes) is **MET**.",
+        "(≤ 10.3247 minutes) is MET.",
         f"Versus the baseline test RMSE of 14.7496 minutes,\n"
         f"that is a **{improvement:.1f}% reduction**, the 30% target\n"
-        f"(≤ 10.3247 minutes) is **MET**.",
+        f"(≤ 10.3247 minutes) is MET.",
         "improvement sentence")
     report_text = replace_once(
         report_text,
@@ -663,7 +663,7 @@ auditable.
         f"  ({model_size:,} bytes, {model_size / 1e6:.2f} MB, under the "
         f"25 MB limit)\n- **SHA-256:** `{model_sha}`",
         "artefact block")
-    section += f"""**Outcome: {best_name} wins and replaces Lasso.** It beat
+    section += f"""Outcome: {best_name} wins and replaces Lasso. It beat
 Lasso's validation RMSE by {lasso_val - best_val:.4f} minutes (bar:
 {WIN_MARGIN:.2f}) and its 5-fold CV of {best_cv:.4f} minutes beats
 Lasso's {LASSO_CV_RMSE:.4f}. Refitted on the full training set and

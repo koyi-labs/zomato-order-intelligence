@@ -3,13 +3,13 @@
 Run from the repository root:
     PYTHONPATH=. python -m pytest tests/test_api_pytest.py -v
 
-The brief requires tests/api_checks.py as plain assert-based Python; that file
+The brief requires tests/api_checks.py as plain assert-based Python. That file
 is the graded one. This suite adds cases beyond it rather than replacing it.
 
 Covers every required endpoint, request validation, guardrail refusals, mixed
 ML and RAG traffic, concurrency, and the offline/API prediction parity check.
 
-The native crash reproduction is deliberately NOT run in-process: it would kill
+The native crash reproduction is not run in-process: it would kill
 the test runner. It lives in tests/integration_smoke.py and is executed here as
 an isolated subprocess.
 """

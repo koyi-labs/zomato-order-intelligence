@@ -49,7 +49,7 @@ def parse_label(raw):
 def classify_ticket(text, prompt, model):
     """Classify one ticket. Returns (label, error) with exactly one non-None.
 
-    `prompt` is a template containing the placeholder {ticket}; the ticket text
+    `prompt` is a template containing the placeholder {ticket}. The ticket text
     is substituted rather than concatenated so the prompt's instructions always
     precede the untrusted ticket content.
     """

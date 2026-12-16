@@ -36,7 +36,7 @@ EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 # At that budget all 18 documents remain single chunks, which the run measures
 # and reports rather than assumes: the longest policy text is 130 characters and
 # the longest indexed string "<doc_id>: <text>" is 142, both well under 300.
-# Splitting these policies would damage them - each is one self-contained rule,
+# Splitting these policies would damage them: each is one self-contained rule,
 # and a fragment such as "receives a refund of at most 50 percent of the food
 # value" retrieved without "An order cancelled after preparation has started"
 # would be cited as policy while meaning something different.
@@ -59,7 +59,7 @@ def category_of(doc_id):
 
 
 def clean_text(text):
-    """Collapse whitespace; the corpus is already plain prose."""
+    """Collapse whitespace. The corpus is already plain prose."""
     return re.sub(r"\s+", " ", text).strip()
 
 

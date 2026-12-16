@@ -10,7 +10,7 @@ XGBoost 3.x model dumps:
 
     ValueError: could not convert string to float: '[5.0333333E-1]'
 
-(reproduced in a clean environment; see docs/environment.md). So `shap` and the
+(reproduced in a clean environment, see docs/environment.md). So `shap` and the
 pinned stack cannot both be satisfied by a plain `pip install`.
 
 XGBoost computes exact TreeSHAP itself via `pred_contribs=True`, which is the
@@ -49,7 +49,7 @@ def tree_shap_values(xgb_model, X):
     sv = explainer.shap_values(X)
     ev = explainer.expected_value
     # shap 0.54 returns a plain (n, p) array and a scalar base value for a
-    # binary XGBoost classifier; older versions return a list or a 3-D array
+    # binary XGBoost classifier. Older versions return a list or a 3-D array
     # with one entry per class.
     if isinstance(sv, list):
         return np.asarray(sv[1]), float(np.asarray(ev).ravel()[1])
@@ -60,7 +60,7 @@ def tree_shap_values(xgb_model, X):
 
 
 def _native_tree_shap(xgb_model, X):
-    """Exact TreeSHAP from XGBoost itself; no `shap` install required."""
+    """Exact TreeSHAP from XGBoost itself. No `shap` install required."""
     import xgboost as xgb
 
     booster = xgb_model.get_booster() if hasattr(xgb_model, "get_booster") else xgb_model

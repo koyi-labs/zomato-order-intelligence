@@ -69,7 +69,7 @@ REPORT_PATH = Path("reports/partB_neural_challenger.md")
 
 class CancelMLP(nn.Module):
     """Input -> 64 -> 32 -> 1. BatchNorm before ReLU on both hidden
-    layers; the single output unit emits a raw logit (no BatchNorm,
+    layers. The single output unit emits a raw logit (no BatchNorm,
     no ReLU, no sigmoid, BCEWithLogitsLoss applies the sigmoid
     internally in a numerically stable way)."""
 
@@ -375,11 +375,11 @@ def write_report(**r):
     else:
         verdict = (
             "Keep the Stage 2 logistic regression. The MLP does not beat "
-            "it on business cost under the same threshold rule, it was "
+            "it on business cost under the same threshold rule. It was "
             "trained on only 80% of the training data, its probabilities "
             "are shifted by the positive-class weighting, and it offers "
             "no coefficients to audit. The cancellation signal in this "
-            "data is mostly linear, so the extra capacity buys nothing. "
+            "data is mostly linear, so the extra capacity adds nothing. "
             "Revisit a neural model only with materially more data and "
             "richer features."
         )
@@ -391,7 +391,7 @@ def write_report(**r):
 
 Stage 2 chose a default logistic regression for cancellation risk and a
 business-cost threshold of {r['threshold']:.2f} (false negative INR 120,
-false positive INR 15). This stage asks whether a small neural network an MLP with two hidden layers, can beat it on the same features and
+false positive INR 15). This stage asks whether a small neural network, an MLP with two hidden layers, can beat it on the same features and
 the same threshold rule. It is a challenger, not a replacement: the
 Stage 2 pipeline stays the production model unless the evidence here is
 clearly better.
@@ -404,9 +404,9 @@ StandardScaler on numerics, full one-hot on categoricals, dense
 matrix). A stratified 20% validation holdout is carved from the
 training set (seed 42): subtrain {r['n_sub']} rows
 ({r['n_sub_pos']} cancelled), validation {r['n_val']} rows
-({r['n_val_pos']} cancelled). All preprocessing, restaurant frequency
-counts, imputers, scaler, one-hot categories, is fit on the subtrain
-only, so validation rows are genuinely unseen during training and
+({r['n_val_pos']} cancelled). All preprocessing (restaurant frequency
+counts, imputers, scaler, one-hot categories) is fit on the subtrain
+only, so validation rows are unseen during training and
 early stopping. The preprocessed input dimension is {r['input_dim']}
 ({len(NUMERIC_FEATURES)} numeric + {r['input_dim'] - len(NUMERIC_FEATURES)}
 one-hot). The test set is touched once, at the end.
@@ -415,14 +415,14 @@ one-hot). The test set is touched once, at the end.
 
 `CancelMLP` subclasses `nn.Module`: Linear({r['input_dim']}, 64) ->
 BatchNorm1d(64) -> ReLU -> Linear(64, 32) -> BatchNorm1d(32) -> ReLU
--> Linear(32, 1). BatchNorm sits before ReLU on both hidden layers;
-the single output unit emits a raw logit with no BatchNorm and no
+-> Linear(32, 1). BatchNorm sits before ReLU on both hidden layers.
+The single output unit emits a raw logit with no BatchNorm and no
 ReLU after it, because `BCEWithLogitsLoss` applies the sigmoid
 internally. Weights use He (Kaiming) initialisation, which scales by
 sqrt(2 / fan_in) to keep activation variance stable through ReLU
-layers; biases start at zero.
+layers. Biases start at zero.
 
-Trainable parameters by formula, each Linear contributes
+Trainable parameters by formula: each Linear contributes
 in*out + out, each BatchNorm 2*features (scale and shift; running
 statistics are buffers, not parameters):
 ({r['input_dim']}*64 + 64) + 2*64 + (64*32 + 32) + 2*32 + (32*1 + 1)
@@ -434,7 +434,7 @@ statistics are buffers, not parameters):
 Loss is `BCEWithLogitsLoss` with positive-class weighting
 pos_weight = negatives/positives = {r['pos_weight']:.4f} in the
 subtrain, so each cancelled order counts about
-{r['pos_weight']:.0f}x a completed one, the neural equivalent of
+{r['pos_weight']:.0f}x a completed one. This is the neural equivalent of
 Stage 2's class weighting. Optimiser Adam, learning rate
 {LEARNING_RATE:.0e}. DataLoader batch size {BATCH_SIZE}, shuffled with
 a seed-42 generator. The training loop is the explicit five steps:
@@ -443,13 +443,13 @@ Evaluation runs in eval mode under `torch.no_grad()`, so BatchNorm
 uses its running statistics and results are deterministic.
 `ReduceLROnPlateau` (factor 0.5, patience 3) lowers the learning rate
 when validation PR-AUC stalls. Early stopping watches validation
-PR-AUC with patience {PATIENCE} and a cap of {MAX_EPOCHS} epochs; the
+PR-AUC with patience {PATIENCE} and a cap of {MAX_EPOCHS} epochs. The
 best epoch's weights are restored. All seeds are 42.
 
 ## 5. Training results
 
 Best epoch {r['best_epoch']} with validation PR-AUC
-{r['best_val_pr_auc']:.4f}; training ran {r['epochs_run']} epochs.
+{r['best_val_pr_auc']:.4f}. Training ran {r['epochs_run']} epochs.
 
 | Epoch | Train loss | Val PR-AUC | LR |
 |---|---|---|---|
@@ -492,12 +492,12 @@ every order and cost INR {r['mlp_at_lr']['cost_per_1000']:.2f}.
 
 The MLP trained on 80% of the training data while the Stage 2 pipeline
 used all of it, so the challenger starts with a data handicap. A
-single validation holdout makes the early-stopping point seed-sensitive;
-cross-validated neural training would be steadier but slower. The
-features are the same tabular set the linear model already uses, no
+single validation holdout makes the early-stopping point seed-sensitive.
+Cross-validated neural training would be steadier but slower. The
+features are the same tabular set the linear model already uses, with no
 embeddings, sequences, or text, so there is little extra structure
 for a network to exploit. Probabilities from a pos_weight-trained
-network are not calibrated; using them for anything beyond ranking and
+network are not calibrated. Using them for anything beyond ranking and
 the fixed-threshold comparison would need recalibration first.
 """
     REPORT_PATH.write_text(report, encoding="utf-8", newline="\n")

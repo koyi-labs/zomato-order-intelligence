@@ -1,17 +1,17 @@
 """Experiment E7: quoting a policy against generating an answer with a local model.
 
-Run from the repository root (the policy index must exist; about 1 GB of free memory):
+Run from the repository root (needs the policy index and about 1 GB of free memory):
     PYTHONPATH=. python scripts/research_generation.py
 
 Both systems share the same guards and the same three retrieved policies. The rule
-was written before any result was seen. Development questions decide; the golden and
+was written before any result was seen. Development questions decide. The golden and
 out-of-scope questions only report. The served assistant is not changed.
 
 Two things are measured separately. "Right policy" means the first citation is the
 expected one. "Correct answer" means the text states the fact that settles the question
 and does not open with the opposite (FACTS below). FACTS was added after the first run,
 so it only reports and is not part of the rule. Rows E7 of
-experiments/betterment_experiments.csv are rewritten; other rows are kept.
+experiments/betterment_experiments.csv are rewritten. Other rows are kept.
 """
 
 import csv

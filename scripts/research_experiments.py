@@ -5,10 +5,10 @@ Run from the repository root (the policy index must exist):
 
 Each experiment states its decision rule in RULES. The rules for E2 to E6 were
 written before their results were seen. E1 follows up the Part E fairness finding,
-so its main result was already known. Choices use training or development data;
-the test set and the golden questions only report. One row per result goes to
-experiments/betterment_experiments.csv. Rows E1 to E6 are rewritten on every run;
-rows E7 belong to scripts/research_generation.py and are kept.
+so its main result was already known. Choices use training or development data.
+The test set and the golden questions only report. One row per result goes to
+experiments/betterment_experiments.csv. Rows E1 to E6 are rewritten on every run.
+Rows E7 belong to scripts/research_generation.py and are kept.
 """
 
 import csv

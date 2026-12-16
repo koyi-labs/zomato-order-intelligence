@@ -16,7 +16,7 @@ endings, so a ticket outside the sample can carry the same text as one inside.
 
 The model is Qwen 2.5 0.5B Instruct run locally on CPU with greedy decoding. If
 it cannot be loaded, the deterministic stub is used instead and labelled as such
-in the output and the report; the two are never presented as equivalent.
+in the output and the report. The two are never presented as equivalent.
 """
 
 import sys

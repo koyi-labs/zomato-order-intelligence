@@ -45,7 +45,7 @@ therefore untested.
 | Copy of the training data with `distance_km` constant | blocked: `distance_km` and `distance_band` are constant | 1 |
 
 The 5 percent minority-share limit is configurable because cancellations are
-naturally rare at about 6.5 percent; a stricter limit would reject healthy data.
+naturally rare at about 6.5 percent. A stricter limit would reject healthy data.
 
 ## 4. Logging and metrics
 
@@ -67,7 +67,7 @@ and 0 errors. The gauge covers up to the last 100 cancellation predictions. Only
 
 Over all 200 requests: P50 13.875 ms, P95 167.546 ms, P99 224.742 ms. P99 matters more than
 the average because the average hides the slow requests that some customers
-actually experience; here they are the support questions.
+experience. Here they are the support questions.
 
 ## 5. Drift
 
@@ -160,7 +160,7 @@ Ranking quality is unchanged in cross-validation and the ratio rises above 0.80.
 The trade-off is a test cost INR 81.52 higher per 1,000 orders (1.5 percent),
 although the out-of-fold training cost is INR 76.81 lower. On real data, where
 cities may truly differ, the loss could be larger. The served model has not been
-changed; the recommendation is to adopt this in a future version. Repeated
+changed. The recommendation is to adopt this in a future version. Repeated
 cross-validation and intervals are in `docs/scientific_model_improvements.md`.
 
 ### Privacy
@@ -213,7 +213,7 @@ Pseudonymisation replaces an identifier with a token that can still be linked
 back to the person by whoever holds the key. Anonymisation removes that
 possibility for everyone, permanently.
 
-**Decision: prediction logs store no identifiers, not even pseudonymised ones.**
+**Decision:** prediction logs store no identifiers, not even pseudonymised ones.
 Monitoring needs predictions, confidence and latency, and none of those require
 knowing the customer. A pseudonymised id would still be personal data and would
 need a protected key. A random request id lets the calling system trace a request

@@ -435,7 +435,7 @@ promo_share, late_night_share) for {int(seg['profiles']['n_customers'].sum())}
 customers are standardised (zero mean, unit variance) so no column
 dominates distance by its units, then clustered with K-Means
 (10 inits, seed 42) for K = 2..7. The Dunn index is computed from its
-definition, smallest between-cluster point distance divided by the
+definition: the smallest between-cluster point distance divided by the
 largest within-cluster diameter, on the scaled features.
 
 | K | WCSS | Dunn index | Cluster sizes |
@@ -465,7 +465,7 @@ action each:
 PCA on the same scaled features: explained variance ratios
 {', '.join(f'{v:.4f}' for v in seg['explained'])}, cumulative
 {', '.join(f'{v:.4f}' for v in seg['cumulative'])}. Reaching 95% of
-variance needs {seg['n_for_95']} components; the first two alone keep
+variance needs {seg['n_for_95']} components. The first two alone keep
 {seg['cumulative'][1]:.1%}. Segment centroids projected into PC1-PC2:
 
 | Segment | PC1 | PC2 |
@@ -473,8 +473,8 @@ variance needs {seg['n_for_95']} components; the first two alone keep
 {centroid_rows}
 
 The centroids sit far apart in the plane, consistent with the Dunn
-result. Limitation: PCA is a linear, variance-maximising projection,
-its axes are statistical directions, not business levers, the 2D view
+result. Limitation: PCA is a linear, variance-maximising projection.
+Its axes are statistical directions, not business levers. The 2D view
 discards the remaining {1 - seg['cumulative'][1]:.1%} of variance and
 distorts true distances, and the components themselves depend on the
 standardisation choice. It is a visualisation and sanity check, not
@@ -499,9 +499,9 @@ rider load at contamination 0.01, seed 42.
 | IQR rule (order value) | {iqr['flagged']} | {iqr['tp']} | {iqr['precision']:.4f} | {iqr['recall']:.4f} | {iqr['f1']:.4f} |
 | Isolation forest (contamination 0.01) | {ano['sensitivity'][0.01]['flagged']} | {ano['sensitivity'][0.01]['tp']} | {ano['sensitivity'][0.01]['precision']:.4f} | {ano['sensitivity'][0.01]['recall']:.4f} | {ano['sensitivity'][0.01]['f1']:.4f} |
 
-Isolation-forest sensitivity, contamination is effectively a flag
+Isolation-forest sensitivity: contamination is effectively a flag
 budget: at 0.005 it may only flag about 60 orders, so recall is capped
-near 0.5 however good the ranking; at 0.02 it must flag about 240, so
+near 0.5 however good the ranking. At 0.02 it must flag about 240, so
 precision is capped near 0.5. The 0.01 setting matches the true
 anomaly rate (120 of {ano['n_orders']}) and lands near-perfect.
 
@@ -514,14 +514,14 @@ Deployment note: {deployment}
 ## 4. Restaurant recommender
 
 `data/interactions.csv` holds {rec['n_ratings']} ratings from
-{rec['n_users']} users over {rec['n_items']} restaurants; sparsity is
+{rec['n_users']} users over {rec['n_items']} restaurants. Sparsity is
 {rec['sparsity']:.4f}, so about {rec['sparsity']:.0%} of the
 user-restaurant matrix is empty. A 20% rating holdout (seed 42) gives
 {rec['n_train']} train and {rec['n_test']} test ratings. Method: user
 mean-centring on the training ratings, item-item cosine similarity on
 the centred columns (missing entries count as 0 after centring),
 neighbours restricted to positive similarity, top 10, ties broken by
-smaller restaurant ID; prediction is the user mean plus the
+smaller restaurant ID. The prediction is the user mean plus the
 similarity-weighted average of the user's centred ratings on the
 neighbours, falling back to the user mean, then the global mean, when
 no neighbour or no user history exists.
@@ -540,19 +540,19 @@ predicted rating in brackets):
 
 User 3's list is the fallback made visible: every candidate predicts
 at the same value, so the tie-break by smaller restaurant ID decides
-the order, an honest sign that this user has too little usable
+the order. This is a sign that this user has too little usable
 neighbour signal, not a personalised ranking.
 
 ## 5. Limitations
 
 Segmentation uses only four behavioural columns and K-Means' spherical
-clusters; city and tenure are ignored, and segment membership is a
+clusters. City and tenure are ignored, and segment membership is a
 snapshot, not a lifecycle state. Anomaly ground truth is injected and
 extreme, so detector scores here are an upper bound on production
-performance against subtler abuse; contamination must be set from an
+performance against subtler abuse. Contamination must be set from an
 expected flag budget, not tuned to the truth. The recommender is
-memory-based collaborative filtering on ratings alone, no restaurant
-content, no cold-start handling beyond fallbacks, and popularity bias
+memory-based collaborative filtering on ratings alone, with no
+restaurant content and no cold-start handling beyond fallbacks, and popularity bias
 is unmeasured. All three analyses inherit the synthetic generator's
 simplifications.
 """
