@@ -366,9 +366,8 @@ def write_report(**r):
             "basis for replacing a calibrated, interpretable logistic "
             "regression: the MLP was trained on 80% of the training "
             "data, its probabilities are shifted by the positive-class "
-            "weighting, and it offers no coefficients to audit. Treat "
-            "this as evidence the signal is mostly linear, keep logistic "
-            "regression in production, and revisit a neural model only "
+            "weighting, and it offers no coefficients to audit. Keep "
+            "logistic regression in production, and revisit a neural model only "
             "with more data and a threshold re-chosen for its own "
             "probability scale."
         )
@@ -378,8 +377,9 @@ def write_report(**r):
             "it on business cost under the same threshold rule. It was "
             "trained on only 80% of the training data, its probabilities "
             "are shifted by the positive-class weighting, and it offers "
-            "no coefficients to audit. The cancellation signal in this "
-            "data is mostly linear, so the extra capacity adds nothing. "
+            "no coefficients to audit. Serving it would add PyTorch to the "
+            "prediction endpoints, a running cost with no measured benefit "
+            "in return. "
             "Revisit a neural model only with materially more data and "
             "richer features."
         )
@@ -495,16 +495,20 @@ fair test of whether the linear model was missing something. The result gives no
 sign of that. On the test set the MLP misses {mlp['fn'] - lr['fn']} more cancellations and raises
 {mlp['fp'] - lr['fp']} more false flags, which costs INR {mlp['cost_per_1000'] - lr['cost_per_1000']:.2f} more per 1,000 orders.
 
-Two patterns in the training table explain why. Training loss keeps falling to
-the last epoch, while validation PR-AUC stops improving after epoch {r['best_epoch']}. That is
-overfitting, and early stopping limits it. Validation PR-AUC also moves up and
-down between epochs, because the validation set holds only {r['n_val_pos']} cancellations.
+The training table shows overfitting. Training loss keeps falling to
+the last epoch, while validation PR-AUC stops improving after epoch {r['best_epoch']}. Early
+stopping limits this. Validation PR-AUC also moves up and down between epochs,
+probably because the validation set holds only {r['n_val_pos']} cancellations.
 The best epoch was picked from that noisy series, so its {r['best_val_pr_auc']:.4f} is probably
 optimistic. The test value is {r['mlp_pr_auc']:.4f}.
 
-For the business, the simpler model is cheaper to run, easier to explain and
-better on this evidence. The network would add a second framework to the serving
-path without a measured benefit.
+The network had less training data, shifted probabilities and one random seed. Its
+deficit was not divided between these causes, so the result shows that this network
+is worse here, not that every network would be.
+
+For the business, the simpler model has the lower cost on this test set and is easier
+to explain. The network would add PyTorch to the prediction endpoints without a
+measured benefit. The running cost of the two models was not measured.
 
 ## 9. Limitations
 

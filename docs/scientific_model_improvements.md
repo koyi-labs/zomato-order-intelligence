@@ -136,8 +136,8 @@ Chosen on development questions: cross-encoder order (served).
 three get 13 of 16 golden questions right, though not always the same 13. Blending
 the two rankings is not an improvement.
 
-**Limitations.** Ten development questions are few. The remaining errors come from
-wording, such as "delivery partner" against "rider", so the next step is better
+**Limitations.** Ten development questions are few. At least one remaining
+error comes from wording, "delivery partner" against "rider", so the next step is better
 policy wording or a synonym list tested on new questions.
 
 ## 5. Calibrating the cancellation probability
@@ -209,7 +209,7 @@ Rule met: yes. Over 20 random splits the 90 percent window covers 0.9027 on aver
 
 **Finding.** The windows are valid, and the 90 percent width is close to the one in
 experiment 2. Windows per distance band cost almost no extra width on
-average and, as experiment 2 shows, are much fairer to orders with no distance.
+average and, as experiment 2 shows, cover orders with no distance much better.
 
 **Limitations.** The guarantee assumes new orders resemble the calibration orders. It
 would fail in the monsoon scenario, where distance and weather both shift. The served
@@ -307,7 +307,7 @@ only. All orders are still scored. The example is a cash order for three items o
 
 Rule met: no. PR-AUC is lower in all 25 folds.
 
-**Cause.** Confirmed. Only 94 of 9,568 training orders are abnormal, but their values are
+**Cause.** The refit supports this explanation. Only 94 of 9,568 training orders are abnormal, but their values are
 far above all others and 3.2 percent of them were cancelled, against 6.6 percent of the
 rest. They pull the slope down. Without them it is +1.32 per INR 1,000, close to the 1.2
 used by the generator, and the item count no longer matters. In the served model the item

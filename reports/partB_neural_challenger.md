@@ -119,7 +119,7 @@ every order and cost INR 12466.56.
 
 ## 8. Recommendation
 
-Keep the Stage 2 logistic regression. The MLP does not beat it on business cost under the same threshold rule. It was trained on only 80% of the training data, its probabilities are shifted by the positive-class weighting, and it offers no coefficients to audit. The cancellation signal in this data is mostly linear, so the extra capacity adds nothing. Revisit a neural model only with materially more data and richer features.
+Keep the Stage 2 logistic regression. The MLP does not beat it on business cost under the same threshold rule. It was trained on only 80% of the training data, its probabilities are shifted by the positive-class weighting, and it offers no coefficients to audit. Serving it would add PyTorch to the prediction endpoints, a running cost with no measured benefit in return. Revisit a neural model only with materially more data and richer features.
 
 ### Discussion
 
@@ -128,16 +128,20 @@ fair test of whether the linear model was missing something. The result gives no
 sign of that. On the test set the MLP misses 7 more cancellations and raises
 20 more false flags, which costs INR 476.59 more per 1,000 orders.
 
-Two patterns in the training table explain why. Training loss keeps falling to
-the last epoch, while validation PR-AUC stops improving after epoch 13. That is
-overfitting, and early stopping limits it. Validation PR-AUC also moves up and
-down between epochs, because the validation set holds only 125 cancellations.
+The training table shows overfitting. Training loss keeps falling to
+the last epoch, while validation PR-AUC stops improving after epoch 13. Early
+stopping limits this. Validation PR-AUC also moves up and down between epochs,
+probably because the validation set holds only 125 cancellations.
 The best epoch was picked from that noisy series, so its 0.3071 is probably
 optimistic. The test value is 0.2677.
 
-For the business, the simpler model is cheaper to run, easier to explain and
-better on this evidence. The network would add a second framework to the serving
-path without a measured benefit.
+The network had less training data, shifted probabilities and one random seed. Its
+deficit was not divided between these causes, so the result shows that this network
+is worse here, not that every network would be.
+
+For the business, the simpler model has the lower cost on this test set and is easier
+to explain. The network would add PyTorch to the prediction endpoints without a
+measured benefit. The running cost of the two models was not measured.
 
 ## 9. Limitations
 

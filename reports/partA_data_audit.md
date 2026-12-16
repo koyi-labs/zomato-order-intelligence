@@ -136,8 +136,7 @@ Maximum absolute difference (NumPy vs pandas): 1.07e-13
 Delivery time is mildly right-skewed and the log transform brings it close
 to symmetric. Order value is strongly right-skewed (the injected abnormal
 baskets stretch the tail). The log transform reduces the skew sharply but
-does not remove it, which is why the extreme baskets are kept for Part C
-rather than trimmed here.
+does not remove it. The extreme baskets are kept because Part C needs them.
 
 ### Features most correlated with delivery_time_min
 
@@ -147,7 +146,7 @@ rather than trimmed here.
 | prep_time_min | 0.3703 |
 | rider_load | 0.1915 |
 
-Distance is by far the strongest driver of delivery time, followed by
+Distance has by far the strongest correlation with delivery time, followed by
 preparation time and rider load. All three enter the ETA formula the
 generator used, so this is the expected pattern and a sanity check on the
 data rather than a discovery.
@@ -167,22 +166,23 @@ data rather than a discovery.
 
 ### Test 1: Normality and mean delivery time, clear vs rain
 
-- H0: delivery_time_min is normally distributed within each weather group,
-  and the two groups have equal mean delivery time.
-- H1: delivery time is not normal in at least one group, or the group means differ.
+- Normality check. H0: delivery_time_min is normally distributed within the
+  weather group. H1: it is not.
+- Comparison. H0: delivery time is the same in clear and rain weather.
+  H1: it differs.
 - Shapiro-Wilk on a random sample of 500 rows each (seed 42):
   clear W = 0.9619, p = 4.316e-10;
   rain W = 0.9763, p = 3.072e-07.
   Both p-values are far below 0.05, so normality is rejected and the
   non-parametric Mann-Whitney U test was used instead of a t-test.
 - Mann-Whitney U test: statistic = 91352.0000, p-value = 1.73e-13.
-- Decision: Reject H0: mean delivery time differs between clear and rain weather. In business language: rain slows
-  deliveries down, so the ETA shown to customers should add a weather
-  allowance rather than treating clear and rainy days the same.
+- Decision: Reject H0: delivery time differs between clear and rain weather. In business language:
+  deliveries take longer in rain, so the ETA shown to customers should
+  depend on the weather.
 
-A Type I error here would mean concluding that rain changes delivery time
+A Type I error here would mean concluding that delivery time differs in rain
 when in fact it does not. A Type II error would mean missing a real
-rain effect and showing customers the same ETA on rainy days as on clear days.
+difference and showing customers the same ETA on rainy days as on clear days.
 
 ### Test 2: Mean delivery time across the five cities
 
@@ -238,19 +238,19 @@ confounded.
 
 ## 8. Discussion
 
-**Purpose.** Every later part uses these files, so an error here would affect all
+**Purpose.** Parts B, C and E use these files, so an error here would affect their
 results. Two choices protect them. The text `NA` is loaded as text, so that missing
 weather is counted and handled in the documented step. The split comes before any
 median, mode or fence is computed, so nothing about the test orders reaches training.
 
 **What the results mean.** Distance, preparation time and rider load are the
-strongest numeric drivers of delivery time, and rain adds about
-6 minutes on average. Cities do not differ measurably. Cash-on-delivery
-orders are cancelled at 13.6%, against 4.9% for the other payment modes. This is the
-reason distance, weather and payment mode are kept as model inputs in Part B.
+numeric columns most correlated with delivery time, and orders in rain take about
+6 minutes longer on average. No difference between cities was found. Cash-on-delivery
+orders are cancelled at 13.6%, against 4.9% for the other payment modes. These
+results support using distance, weather and payment mode as model inputs in Part B.
 
 **What this means for the business.** Estimates should allow for rain and distance,
-and one model can serve all five cities. Payment mode can decide who receives a
+and these tests give no reason to build a separate model for each city. Payment mode can decide who receives a
 helpful reminder. It should not be used to restrict cash on delivery, for the
 reasons given in `docs/model_card_cancel_risk.md`.
 
@@ -258,5 +258,5 @@ reasons given in `docs/model_card_cancel_risk.md`.
 through ranks, not means, so statements about means also rely on the averages in
 section 4. Not rejecting H0 for cities is a lack of evidence, not proof that cities
 are equal. The tests use imputed data: 193 training rows with missing weather were
-labelled clear, which slightly hides the effect of rain. The data is synthetic, so
+labelled clear, so the clear group probably contains some rainy orders. The data is synthetic, so
 these tests mainly confirm how it was generated.

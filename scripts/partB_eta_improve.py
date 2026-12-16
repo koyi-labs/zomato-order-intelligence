@@ -11,7 +11,7 @@ and 5-fold CV on the training set. The test set is never used to
 choose anything. It is evaluated exactly once, and only if a
 challenger wins.
 
-Pre-registered decision rule: a challenger replaces Lasso only if it
+Decision rule, fixed in advance: a challenger replaces Lasso only if it
 beats Lasso's validation RMSE by at least 0.10 min and beats Lasso's
 5-fold CV mean RMSE (4.7917). Otherwise Lasso stays.
 
@@ -429,7 +429,7 @@ def main():
         RandomForestRegressor(random_state=SEED, n_jobs=-1, **best_rf[1]),
         drop_first=False)
 
-    # ---- Decision (pre-registered rule, validation only) ----
+    # ---- Decision (rule fixed in advance, validation only) ----
     print("\nChallenger summary (validation RMSE, fit on 80%):")
     for name, v, vm, cv, _ in results:
         print(f"  {name}: val {v:.4f} | val missing-dist {vm:.4f} | "
@@ -466,7 +466,7 @@ most of that gap is the missing-distance segment (see below). This
 attempt tried to close it. Every challenger was chosen on
 validation only (the ETA validation split and 5-fold CV on the
 training set). The test set was not used to choose anything.
-Pre-registered rule: replace Lasso only with a validation improvement
+Rule fixed in advance: replace Lasso only with a validation improvement
 of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 
 | Challenger | Validation RMSE (min) | Validation missing-distance RMSE (min) | 5-fold CV RMSE (min) |
@@ -476,9 +476,8 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
 
 - (a) Harder-tuned XGBoost (30 configs) and random forest (20
   configs): wider grids and more configs than Stage 1. Neither
-  came close to Lasso on validation. Tree ensembles keep losing to
-  the linear model here because the true ETA function is linear in
-  the features, so their extra flexibility adds variance, not signal.
+  beat Lasso on validation. This fits a generator that adds its effects
+  in straight lines, which leaves little for a tree ensemble to add.
 - **(b) Missing-distance handling:** the indicator, the model-based
   imputation and mean imputation all leave the missing-distance
   validation RMSE around {lasso_val_missing:.1f} minutes, barely
@@ -491,21 +490,21 @@ of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
   segment is therefore largely irreducible, not a modelling failure.
 - **(c) Extra interactions and a wider Ridge grid:** no material
   gain. The true function has no distance² or distance × prep term,
-  so the extra features add variance, and Ridge's wider grid still
-  lands on essentially the same linear fit.
+  so no gain was expected from the interactions. Ridge's wider grid
+  gives almost the same result as the first grid.
 
 """
 
     if not win:
-        # Each pre-registered condition is reported from its own result.
+        # Each condition is reported from its own result.
         # win = (validation margin met) and (CV better). A challenger can fail
         # one and pass the other, so neither clause may be hard-coded.
         cond_val = best_val <= lasso_val - WIN_MARGIN
         cond_cv = best_cv < LASSO_CV_RMSE
         val_clause = (
-            f"meets the pre-registered {WIN_MARGIN:.2f}-minute validation bar"
+            f"meets the {WIN_MARGIN:.2f}-minute validation bar"
             if cond_val else
-            f"is below the pre-registered {WIN_MARGIN:.2f}-minute validation bar"
+            f"is below the {WIN_MARGIN:.2f}-minute validation bar"
         )
         cv_clause = (
             f"Its 5-fold CV of {best_cv:.4f} minutes does beat Lasso's "

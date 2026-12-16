@@ -192,6 +192,10 @@ for the same reason. None of this changes which model is chosen.
 - `train.csv` / `test.csv`: Part A 80/20 split (seed 42, stratified on cancelled), including the `is_value_outlier` flag. Missing values are kept.
 - `train_imputed.csv` / `test_imputed.csv`: same split with training only median/mode imputation applied. No values are missing.
 
+## AI Assistance
+
+AI coding assistants were used to support implementation, debugging, testing, experimental analysis and documentation.
+
 ## Author
 
 Srinath Koyi. Submitted as an individual AI/ML capstone project, December 2026.

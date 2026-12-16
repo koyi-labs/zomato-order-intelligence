@@ -113,7 +113,7 @@ inputs that were changed and on nothing else.
 **Retraining rule.** Retrain when an input stays above PSI 0.2 for two daily
 checks in a row, or when it exceeds 0.2 and a model gate also fails on fresh
 labelled data. A single day above 0.2 starts a data investigation, because a
-one-day jump is more often a broken feed than a change in customers.
+one-day jump may come from a broken feed.
 
 **What this shows.** The checks react to the change that was made and stay quiet
 otherwise. The shift is large and artificial, so this does not show how early a slow,
@@ -172,7 +172,7 @@ cross-validation and intervals are in `docs/scientific_model_improvements.md`.
 City is not the only group that is treated differently. At the same threshold
 46.3 percent of cash-on-delivery orders are flagged, against 11.8 percent for card and
 11.2 percent for UPI. Cash orders are also cancelled more often, so part of this
-difference is real. It is still a reason to keep every action helpful. The figures are
+difference reflects a higher cancellation rate. It is still a reason to keep every action helpful. The figures are
 in `docs/model_card_cancel_risk.md`.
 
 ### Privacy
@@ -277,14 +277,16 @@ because, with thousands of orders, a KS p-value can react to a difference too sm
 matter, while PSI measures its size.
 
 **What the results mean.** Predictions take tens of milliseconds and support answers
-take about eight times longer, because each question runs two neural models. The API
+take about eight times longer. Each question runs two neural models, which is the likely
+reason. The API
 matches offline predictions exactly. The fairness check found a real problem that the
 accuracy figures did not show.
 
-**What this means for the business.** The predictions are fast enough to use while an
-order is being placed. The oversight bands only save money if contact succeeds in about
+**What this means for the business.** On this computer the predictions return in tens of
+milliseconds, but speed under real load has not been measured. The oversight bands only save money if contact succeeds in about
 86 percent of cases, so a pilot should come before adoption. Removing `city` from the
-cancellation model costs little and is the clearest improvement to make next.
+cancellation model is the change with the strongest evidence, with a small and uncertain
+effect on cost.
 
 **Limitations.**
 - Requests were sent one after another from the same computer. The timings do not

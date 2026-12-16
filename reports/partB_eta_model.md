@@ -8,8 +8,8 @@
 - **Success metric:** root mean squared error (RMSE) in minutes on the
   held-out test set (`data/test.csv`, 2,392 orders). RMSE is used
   because it is in the same units as the estimate the customer sees
-  and it penalises large misses: a 20-minute miss matters far more
-  than two 10-minute misses when a customer is waiting for food.
+  and it penalises large misses: one 20-minute miss counts more
+  than two 10-minute misses.
 - **Success criterion:** the final model must cut test RMSE by at least
   30% versus the baseline (predict the training-set mean for every
   order).
@@ -148,9 +148,9 @@ set (shuffle, seed 42). Mean CV RMSE per k:
 Best k = 15 (CV RMSE 6.9267 ±
 0.2173 minutes; validation RMSE 6.8724
 minutes). CV RMSE falls as k grows from 3 (very local, high
-variance) and flattens out in the mid-teens, because the extra neighbours
-stop adding signal once the neighbourhood is wide enough to average
-out the order-to-order noise.
+variance), reaches its minimum here, then rises slowly. This is the usual
+trade-off: few neighbours follow the noise of single orders, while many
+neighbours include orders that are less alike.
 
 ## 7. Ridge, Lasso, ElasticNet
 
@@ -195,9 +195,9 @@ scored on the same 20% validation split.
   vs validation R² 0.8647 (validation RMSE
   5.2637 minutes). OOB R² is computed on the out-of-bag
   orders of the 80% fit part; the validation R² is on the untouched
-  20%. They are close, which is the expected pattern when the model
-  is not overfitting the fit part. The OOB estimate is a fair
-  internal estimate of held-out performance. Test R²
+  20%. They are close, so the OOB score is a fair estimate of
+  held-out performance here. It does not show whether the forest overfits,
+  which would need its score on the fitted orders as well. Test R²
   0.8654 is a reporting figure only. It was not used to
   choose anything and does not appear in the experiment log.
 - XGBoost (learning rate 0.05, max depth 6, subsample 0.8,
@@ -350,9 +350,9 @@ two orders in three arrive between 41 and 49 minutes.
 ### Limitations
 
 The least reliable segment is the orders with a missing `distance_km` (RMSE 13.8 minutes, 2.8x the overall 4.9), far worse than even the long-distance band (5.6 minutes): with no distance the model falls back to the median distance and the estimate is essentially a guess, so for those orders the app should show a very wide window, or mark the estimate provisional until the distance is known. Among cities, Pune is the
-worst (RMSE 5.5 minutes), but most of that gap
-comes from orders with no distance. When the distance is known, the
-cities range only from 4.0 to 4.4
+worst (RMSE 5.5 minutes). Orders with no distance
+account for about half of the difference between cities. When the distance is
+known, the cities range only from 4.0 to 4.4
 minutes. The model also leans on the kitchen's quoted prep time and
 the rider's load at assignment, so if either ever stops being
 available at the moment the estimate is shown (see §2), accuracy
@@ -367,24 +367,27 @@ cross-validation error is higher (4.7963 against
 4.7917). Cross-validation uses every training order instead
 of one split, so the first setting was kept. The four linear models are
 within 0.01 minutes of each other
-on validation, so Lasso is not clearly more accurate than the others. It
-is preferred because it also removes 8 coefficients.
+on validation, so Lasso is not clearly more accurate than the others. An
+added benefit is that it removes 8 coefficients.
 
 **Why simpler models won.** The large gap is between model families:
 4.78 minutes for Lasso, 4.97 for XGBoost,
 5.21 for the best random forest and 6.87 for kNN. The
 generator adds the effect of distance, preparation time, rider load and
-weather, which is the form a linear model assumes. Trees must approximate
-a straight line with steps. kNN gives every scaled column the same weight,
-including columns that have no effect on delivery time.
+weather, which is the form a linear model assumes. This is the most likely
+reason for the ranking, although no separate test was run to confirm it. Trees
+must approximate a straight line with steps, and kNN gives every scaled column
+the same weight, including columns that have no effect on delivery time.
 
 **What the error consists of.** Orders with no distance are
 3.8% of the test set but cause 30% of the
-squared error. Without them the test RMSE is 4.20 minutes. A
-better algorithm cannot recover a distance that was never recorded.
+squared error. Without them the test RMSE is 4.20 minutes. In
+this data the missing distances are random, so no algorithm can recover them.
 
-**What this means for the business.** Recording the distance on every
-order would improve estimates more than any model tested here. The app
+**What this means for the business.** If orders without a distance could be
+predicted as well as the others, the RMSE would fall to about that level. No
+model in section 15 came near such a gain, so recording every distance should
+come before a more complex model. The app
 should quote a range and widen it with distance. Experiments 2 and 6 in
 `docs/scientific_model_improvements.md` measure how wide it should be.
 
@@ -429,7 +432,7 @@ most of that gap is the missing-distance segment (see below). This
 attempt tried to close it. Every challenger was chosen on
 validation only (the ETA validation split and 5-fold CV on the
 training set). The test set was not used to choose anything.
-Pre-registered rule: replace Lasso only with a validation improvement
+Rule fixed in advance: replace Lasso only with a validation improvement
 of at least 0.10 minutes AND a better 5-fold CV mean.
 
 | Challenger | Validation RMSE (min) | Validation missing-distance RMSE (min) | 5-fold CV RMSE (min) |
@@ -445,9 +448,8 @@ of at least 0.10 minutes AND a better 5-fold CV mean.
 
 - (a) Harder-tuned XGBoost (30 configs) and random forest (20
   configs): wider grids and more configs than Stage 1. Neither
-  came close to Lasso on validation. Tree ensembles keep losing to
-  the linear model here because the true ETA function is linear in
-  the features, so their extra flexibility adds variance, not signal.
+  beat Lasso on validation. This fits a generator that adds its effects
+  in straight lines, which leaves little for a tree ensemble to add.
 - **(b) Missing-distance handling:** the indicator, the model-based
   imputation and mean imputation all leave the missing-distance
   validation RMSE around 13.1 minutes, barely
@@ -460,13 +462,13 @@ of at least 0.10 minutes AND a better 5-fold CV mean.
   segment is therefore largely irreducible, not a modelling failure.
 - **(c) Extra interactions and a wider Ridge grid:** no material
   gain. The true function has no distance² or distance × prep term,
-  so the extra features add variance, and Ridge's wider grid still
-  lands on essentially the same linear fit.
+  so no gain was expected from the interactions. Ridge's wider grid
+  gives almost the same result as the first grid.
 
 **Outcome: Lasso stays.** The best challenger was
 Lasso + mean imputation for distance_km (validation RMSE 4.7705 minutes), an
 improvement of +0.0084 minutes over Lasso, which
-is below the pre-registered 0.10-minute validation bar. Its 5-fold CV of 4.7803 minutes does beat Lasso's 4.7917, so it fails one of the two conditions and the rule requires both. No model file, log row or
+is below the 0.10-minute validation bar. Its 5-fold CV of 4.7803 minutes does beat Lasso's 4.7917, so it fails one of the two conditions and the rule requires both. No model file, log row or
 number in this report was changed by this attempt. The attempt is
 recorded here and in `scripts/partB_eta_improve.py` so the work is
 auditable.

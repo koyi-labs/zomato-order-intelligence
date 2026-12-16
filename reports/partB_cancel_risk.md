@@ -33,9 +33,9 @@ A plain logistic regression trained once with `refund_issued` and
 `delivery_time_min` as features scores test ROC-AUC
 0.9979 (reporting figure only). That score is misleading.
 In the training data, `refund_issued` is 1 for
-100.0% of cancelled orders. A refund is only
-issued *after* an order is cancelled, so the column is a record of the
-outcome, not a predictor of it. `delivery_time_min` is likewise only
+100.0% of cancelled orders. A refund is
+recorded after the order outcome, so the column describes the
+outcome and cannot be used to predict it. `delivery_time_min` is likewise only
 known once the order has been delivered (or failed). At order time
 there is no delivery time to feed the model. Both columns are removed
 for everything that follows, and the leak-free feature set is the
@@ -329,11 +329,11 @@ test set. The raw output explained is the log-odds margin
 
 ### In plain language (as an operations manager would read it)
 
-- **Highest risk:** This order looks the most likely to be cancelled of all 2,392 test orders, so the operations team should confirm it first. The model's biggest reason is `rider_load` (+1.28 log-odds), followed by `payment_mode_cod`.
+- **Highest risk:** This order looks the most likely to be cancelled of all 2,392 test orders, so the operations team should confirm it first. The feature that raises its predicted risk most is `rider_load` (+1.28 log-odds), followed by `payment_mode_cod`.
 
-- **Near median:** This order sits in the middle of the pack, so it needs no special attention. Its risk drivers roughly cancel out, and its predicted probability (0.13) is close to the typical order.
+- **Near median:** This order sits in the middle of the pack, so it needs no special attention. Its SHAP values largely offset one another, and its predicted probability (0.13) is close to the typical order.
 
-- **Lowest risk:** This order looks the safest of all 2,392 test orders, so the team can leave it alone. Its biggest protective factor is `order_value_inr` (-2.73 log-odds).
+- **Lowest risk:** This order looks the safest of all 2,392 test orders, so the team can leave it alone. The feature that lowers its predicted risk most is `order_value_inr` (-2.73 log-odds).
 
 The additivity check (base value + sum of SHAP values = model raw
 output) holds for all three orders to within 1e-4 (asserted in code).
@@ -342,12 +342,12 @@ output) holds for all three orders to within 1e-4 (asserted in code).
 
 **Why the default logistic regression was selected.** It has the highest
 mean PR-AUC, although the lead is smaller than one fold standard deviation.
-Class weights and SMOTE raise recall at 0.5 because they push every
-probability upward, but they do not rank the orders better. Choosing the
-threshold by cost already solves the problem they address. The forest and
-XGBoost rank worse, which fits a generator that adds the log-odds effects of
-each feature. The default model also keeps usable probabilities, as
-experiment 5 in `docs/scientific_model_improvements.md` shows.
+Class weights and SMOTE raise recall at 0.5, but they do not rank the orders
+better. Experiment 5 shows why for class weights: they raise the probabilities
+and leave the ranking almost unchanged. Choosing the threshold by cost has the
+same aim and keeps the probabilities usable. The forest and XGBoost rank worse,
+which fits a generator that adds the log-odds effects of each feature. The
+experiments are in `docs/scientific_model_improvements.md`.
 
 **What the results mean.** A test PR-AUC of 0.34 is about
 5 times the no-skill value, so the ranking is

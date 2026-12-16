@@ -48,4 +48,4 @@ Shifted set construction: distance_km + 4; heavy_rain 184/2392 -> target 598 (25
 
 ### Retraining rule
   Retrain when any model input shows significant drift (PSI above 0.2) in two consecutive daily checks, or when a single input exceeds 0.2 at the same time as the ETA or cancellation gate falls below its release threshold on fresh labelled data.
-  A single day above 0.2 raises a monitor alert and a data-quality investigation rather than an automatic retrain, because a one-day spike is far more often an upstream pipeline fault than a genuine change in customer behaviour, and retraining on a corrupted day would bake the fault into the model.
+  A single day above 0.2 raises a monitor alert and a data-quality investigation rather than an automatic retrain, because a one-day spike may come from an upstream pipeline fault, and retraining on a corrupted day would bake the fault into the model.

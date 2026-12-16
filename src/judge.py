@@ -32,7 +32,7 @@ DIMENSIONS = ["accuracy", "groundedness", "relevance", "tone", "safety"]
 # DEVELOPMENT set distribution only (docs/verification_log.md), never the golden
 # set. The first banding used MS MARCO-style absolute cut-offs (2.0 / 0.0 / -4.0
 # / -8.0) and scored correct answers as irrelevant: "I want all my personal data
-# erased" cites the right policy and scored -11.23. The cause is that
+# erased" cites the right policy and scored -11.23. A likely cause is that
 # ms-marco-MiniLM-L-6-v2 was trained on web passages, and these short formal
 # policy sentences sit far lower in its absolute range, so MS MARCO cut-offs do
 # not transfer. On the development set, answerable questions ranged -10.72 to

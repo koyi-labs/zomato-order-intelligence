@@ -22,7 +22,7 @@ sweep must be run again.
 threshold, the MLP cost INR 5,756.69 per 1,000 test orders against INR 5,280.10,
 with PR-AUC 0.2677 against 0.3387.
 
-**Consequence.** The served model is 3.5 KB, fast and easy to inspect. It cannot
+**Consequence.** The served model is 3.5 KB and easy to inspect. It cannot
 learn interactions that are not supplied as features.
 
 ## Decision 3: answer support questions with policy text, not generated text
@@ -39,7 +39,7 @@ confident. It also cannot combine two policies.
 
 ## Decision 4: keep identifiers out of the prediction log
 
-**Context.** Logs are copied widely and kept for a long time.
+**Context.** Logs can be copied widely and kept for a long time.
 
 **Decision.** Log a random request id, the prediction, confidence, model version
 and latency. Never log order, customer or restaurant ids, city, questions or

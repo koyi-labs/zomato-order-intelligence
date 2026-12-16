@@ -2461,8 +2461,11 @@ no corrections confirmed
   Git history.
 - Two saved outputs contained a local folder path. The path was shortened to the part
   inside the repository. No result was changed.
-- `pip-audit` checked the 116 installed packages and reported nine different advisories
-  in three of them:
+- `pip-audit` checked the 116 installed packages and printed "Found 11 known
+  vulnerabilities in 3 packages". These 11 lines are nine different advisories, because
+  `PYSEC-2026-311` (chromadb) and `PYSEC-2024-110` (scikit-learn) are each listed twice
+  with the same identifiers. Both numbers come from the same scan. No package was
+  changed and no advisory was fixed or left out. The nine are:
 
 | Package | Advisories | Does it apply here? |
 | --- | --- | --- |
@@ -2520,7 +2523,8 @@ The files in `models/`, the data and `experiments/experiment_log.csv` were not c
 
 - **Pune.** The delivery-time report said that long trips in Pune need the widest window.
   The test data does not support this. With a known distance, the five cities have an
-  RMSE between 4.01 and 4.43 minutes. Orders without a distance cause most of the gap.
+  RMSE between 4.01 and 4.43 minutes, against 4.62 and 5.47 for all orders. Orders
+  without a distance account for about half of the difference.
 - **Order value.** The cancellation model gives order value a negative coefficient,
   although the generator makes expensive orders riskier. Experiment 8 shows that 94
   abnormal training baskets cause this. Training without them repairs the direction but
@@ -2536,3 +2540,21 @@ The files in `models/`, the data and `experiments/experiment_log.csv` were not c
 The discussions were drafted with AI assistance and are for the author to review. The
 number check confirms that figures agree with their source. It does not prove that every
 interpretation is correct.
+
+## Claim review (15 December 2026)
+
+Every conclusion added during the compliance review was compared with the saved outputs.
+The measured results did not change. These statements were corrected:
+
+| Report | Earlier statement | Evidence | Corrected statement |
+| --- | --- | --- | --- |
+| Part B, Stage 1 | Orders without a distance explain most of the difference between cities | The range of city RMSE falls from 0.85 to 0.42 minutes | They account for about half of it |
+| Part B, Stage 1 | Simple models won because the generator is linear | No experiment isolated this cause | It is described as the most likely reason |
+| Part B, Stage 3 | The reasons for the network's lower score were presented as established | The causes were not tested separately | They are listed as possible causes |
+| Part C | The late-night group spends the most | It has the highest value per order, not per month | It has the highest average order value |
+| Part D | The remaining errors come only from ranking | One of the three errors is a retrieval failure | Both causes are named |
+
+Verification after the corrections: `tests/api_checks.py` passed all 29 checks, `pytest
+tests` passed 23 tests and `mlops/pipeline_gates.py` printed ALL GATES PASSED. The
+reports of Parts A and C were generated again and match exactly. The rater confirmed
+that the eight original ratings remain final.

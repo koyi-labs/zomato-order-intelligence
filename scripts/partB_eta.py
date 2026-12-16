@@ -875,8 +875,8 @@ def main():
 - **Success metric:** root mean squared error (RMSE) in minutes on the
   held-out test set (`data/test.csv`, 2,392 orders). RMSE is used
   because it is in the same units as the estimate the customer sees
-  and it penalises large misses: a 20-minute miss matters far more
-  than two 10-minute misses when a customer is waiting for food.
+  and it penalises large misses: one 20-minute miss counts more
+  than two 10-minute misses.
 - **Success criterion:** the final model must cut test RMSE by at least
   30% versus the baseline (predict the training-set mean for every
   order).
@@ -999,9 +999,9 @@ set (shuffle, seed 42). Mean CV RMSE per k:
 Best k = {best_k} (CV RMSE {best_knn_cv_mean:.4f} ±
 {best_knn_cv_std:.4f} minutes; validation RMSE {knn_val:.4f}
 minutes). CV RMSE falls as k grows from 3 (very local, high
-variance) and flattens out in the mid-teens, because the extra neighbours
-stop adding signal once the neighbourhood is wide enough to average
-out the order-to-order noise.
+variance), reaches its minimum here, then rises slowly. This is the usual
+trade-off: few neighbours follow the noise of single orders, while many
+neighbours include orders that are less alike.
 
 ## 7. Ridge, Lasso, ElasticNet
 
@@ -1046,9 +1046,9 @@ scored on the same 20% validation split.
   vs validation R² {rf_val_r2:.4f} (validation RMSE
   {rf_val_rmse:.4f} minutes). OOB R² is computed on the out-of-bag
   orders of the 80% fit part; the validation R² is on the untouched
-  20%. They are close, which is the expected pattern when the model
-  is not overfitting the fit part. The OOB estimate is a fair
-  internal estimate of held-out performance. Test R²
+  20%. They are close, so the OOB score is a fair estimate of
+  held-out performance here. It does not show whether the forest overfits,
+  which would need its score on the fitted orders as well. Test R²
   {rf_test_r2:.4f} is a reporting figure only. It was not used to
   choose anything and does not appear in the experiment log.
 - XGBoost (learning rate 0.05, max depth 6, subsample 0.8,
@@ -1174,9 +1174,9 @@ two orders in three arrive between 41 and 49 minutes.
 ### Limitations
 
 {least_seg_sentence} Among cities, {least_reliable_city[0]} is the
-worst (RMSE {least_reliable_city[2]:.1f} minutes), but most of that gap
-comes from orders with no distance. When the distance is known, the
-cities range only from {known_city[0][1]:.1f} to {known_city[-1][1]:.1f}
+worst (RMSE {least_reliable_city[2]:.1f} minutes). Orders with no distance
+account for about half of the difference between cities. When the distance is
+known, the cities range only from {known_city[0][1]:.1f} to {known_city[-1][1]:.1f}
 minutes. The model also leans on the kitchen's quoted prep time and
 the rider's load at assignment, so if either ever stops being
 available at the moment the estimate is shown (see §2), accuracy
@@ -1191,24 +1191,27 @@ cross-validation error is higher ({lasso_second[1]:.4f} against
 {lasso_cv_mean:.4f}). Cross-validation uses every training order instead
 of one split, so the first setting was kept. The four linear models are
 within {max(lin_val, ridge_val, elnet_val) - lasso_val:.2f} minutes of each other
-on validation, so Lasso is not clearly more accurate than the others. It
-is preferred because it also removes {len(lasso_zero_names)} coefficients.
+on validation, so Lasso is not clearly more accurate than the others. An
+added benefit is that it removes {len(lasso_zero_names)} coefficients.
 
 **Why simpler models won.** The large gap is between model families:
 {lasso_val:.2f} minutes for Lasso, {xgb_val_rmse:.2f} for XGBoost,
 {rs_best_val:.2f} for the best random forest and {knn_val:.2f} for kNN. The
 generator adds the effect of distance, preparation time, rider load and
-weather, which is the form a linear model assumes. Trees must approximate
-a straight line with steps. kNN gives every scaled column the same weight,
-including columns that have no effect on delivery time.
+weather, which is the form a linear model assumes. This is the most likely
+reason for the ranking, although no separate test was run to confirm it. Trees
+must approximate a straight line with steps, and kNN gives every scaled column
+the same weight, including columns that have no effect on delivery time.
 
 **What the error consists of.** Orders with no distance are
 {(~known).mean():.1%} of the test set but cause {missing_sq_share:.0%} of the
-squared error. Without them the test RMSE is {known_rmse:.2f} minutes. A
-better algorithm cannot recover a distance that was never recorded.
+squared error. Without them the test RMSE is {known_rmse:.2f} minutes. In
+this data the missing distances are random, so no algorithm can recover them.
 
-**What this means for the business.** Recording the distance on every
-order would improve estimates more than any model tested here. The app
+**What this means for the business.** If orders without a distance could be
+predicted as well as the others, the RMSE would fall to about that level. No
+model in section 15 came near such a gain, so recording every distance should
+come before a more complex model. The app
 should quote a range and widen it with distance. Experiments 2 and 6 in
 `docs/scientific_model_improvements.md` measure how wide it should be.
 

@@ -190,13 +190,11 @@ def main():
           "release threshold on fresh labelled data.")
     print("  A single day above 0.2 raises a monitor alert and a data-quality "
           "investigation rather than an automatic retrain, because a one-day "
-          "spike is far more often an upstream pipeline fault than a genuine "
-          "change in customer behaviour, and retraining on a corrupted day "
+          "spike may come from an upstream pipeline fault, and retraining on a "
+          "corrupted day "
           "would bake the fault into the model.")
 
-    any_significant = any(r["band"] == "significant drift"
-                          for r in shifted_results.values())
-    return 0 if any_significant else 0
+    return 0
 
 
 if __name__ == "__main__":

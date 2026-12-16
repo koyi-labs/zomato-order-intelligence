@@ -130,10 +130,10 @@ roll question and for the policy-id question.
 **Failure 1: "The delivery partner is not picking up calls".** The policy says the
 "rider cannot be reached", so this is a vocabulary mismatch. BM25 has no match and
 the other retrievers place it 5th to 8th. None of the four fixes it. An alias list
-(delivery partner = rider) or a query rewrite would.
+(delivery partner = rider) or a query rewrite would be the next thing to test.
 
 **Failure 2: "What does ZPOL-GC-04 say?".** This is a missing exact term for dense
-retrieval, which ranks it 10th because embeddings carry little meaning for an id.
+retrieval, which ranks it 10th. Embeddings probably carry little meaning for an id.
 BM25 ranks it 1st and fixes it. In the assistant, a quoted id is looked up
 directly.
 
@@ -287,8 +287,8 @@ information.
 Question 5 fails at retrieval. Questions 1 and 3 retrieve the right policy in the
 top 3 but cite another one, so they fail when the first document is chosen. No
 golden question is stopped by the threshold. Low relevance on questions 8 and 10
-is a judge weakness: both answers are correct, and the cross-encoder scores short
-policy sentences harshly.
+is probably a judge weakness: both answers cite the expected policy, but the
+cross-encoder gives them a low score.
 
 ### Human comparison
 
@@ -344,24 +344,26 @@ Two further limits apply. The judge's scores were already in this report when th
 ratings were made, so independence cannot be guaranteed. After the comparison, the
 rater was shown the judge's scores and told which ratings did not seem to fit the
 scale. Any later correction is therefore not independent. It would be listed here with
-its reason, beside the original rating, and the figures above would stay. No correction
-has been confirmed so far.
+its reason, beside the original rating, and the figures above would stay. After this
+review the rater kept all eight original ratings.
 
 ## 7. Discussion
 
 **Purpose.** Support messages need two decisions: which team should handle a ticket, and
-which policy answers a question. A wrong promise about money is worse than no answer, so
-the assistant was designed to refuse or quote, not to write freely.
+which policy answers a question. A wrong promise about money was treated as worse than
+no answer, so the assistant was designed to refuse or quote, not to write freely.
 
-**Why these methods.** Customers rarely use the words of a policy, which is why dense
-retrieval is needed. They sometimes quote a code such as ZF-330, which is why BM25 is
-needed. Fusion by rank combines them without having to compare two different kinds of
+**Why these methods.** Several golden questions use different words from their policy.
+BM25 misses five of them, while dense retrieval ranks four of those five first or second.
+Dense retrieval in turn ranks the policy-id question 10th, where BM25 ranks it first. Fusion by rank combines them without having to compare two different kinds of
 score. Quoting a policy word for word makes every answer checkable.
 
 **What the results mean.** Hybrid retrieval places the right policy in the top three for
-15 of 16 questions, but the final answer is right for 13. The remaining problem is
-choosing the first policy, not finding it. The cross-encoder does not solve this: it
-lowers the retrieval scores and gives the same 13 correct answers as the hybrid order. It
+15 of 16 questions, but the final answer is right for 13. In two of the
+three failures the right policy was retrieved but not placed first. In the third it was
+not in the top three. The cross-encoder does not solve this: it
+lowers the retrieval scores and gives the same number of correct answers as the hybrid
+order. It
 was kept because it was better on the ten development questions
 (`docs/scientific_model_improvements.md`, experiment 4). Groundedness is 5.0 by design,
 since answers are copied. It shows that nothing was invented, not that the answer helps.
@@ -376,6 +378,7 @@ shown and reaching a person stays easy.
 - The evaluation has 16 golden questions, so one question changes the rate by 6.25
   points. The out-of-scope threshold was chosen on these same 16 questions and eight
   out-of-scope ones, so its 0.8750 is not an independent estimate.
-- There are 18 short policies. A real help centre is larger and contradicts itself.
+- There are 18 short policies. A real help centre would probably be larger and less
+  consistent.
 - The guardrail prompts were written by the project, not by real attackers.
 - Agreement between the human ratings and the judge is weak, as section 6 explains.

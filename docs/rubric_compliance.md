@@ -77,7 +77,7 @@ Evidence is in the named report and in `docs/verification_log.md` (VL).
 | D3 | 5 | Four retrievers, 16-row table, two failure analyses | Report section 3 | PASS |
 | D4 | 2.5 | Prompted answers, threshold sweep, exact refusal | Threshold 0.30; stub generator stated | PASS |
 | D5 | 3 | Two-level input guard, harmful policy, output guard | 20 prompts, 8 messages, 8 responses | PASS |
-| D6 | 2.5 | Five-dimension judge, failure table, human ratings | Judge and table done; 8 of 8 human ratings compared: mean absolute difference 1.8750, 3 of 8 within one point | PASS |
+| D6 | 2.5 | Five-dimension judge, failure table, human ratings | Judge and table done; 8 of 8 original human ratings compared and confirmed by the rater: mean absolute difference 1.8750, 3 of 8 within one point | PASS |
 
 **Note on D6.** The comparison is complete, but agreement is weak. Section 6 of the Part D
 report shows every rating and what it does and does not prove.
@@ -111,7 +111,8 @@ followed by the merge to `main`.
 | Callable assistant functions under `app/` | `answer` and `classify_ticket` imported from `app/assistant.py`; 29 API checks and 23 tests pass afterwards | PASS |
 | No secrets | Pattern search of all tracked files and the full Git history: no match | PASS |
 | Private notes and logs not tracked | `.gitignore` rules tested. An early `CLAUDE.md` without credentials remains in the branch history, because history is not rewritten | PASS, with this note |
-| Disclosure of AI assistance | Commit trailers record it. A sentence for `README.md` awaits the author's approval | PARTIAL |
+| Claims supported by evidence | Statements in all reports compared with the saved outputs. Untested causes are now described as likely explanations (VL, claim review) | PASS |
+| Disclosure of AI assistance | Stated in `README.md` and recorded in the commit messages | PASS |
 
 ## Submission rules
 

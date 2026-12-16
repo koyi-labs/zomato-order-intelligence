@@ -610,22 +610,22 @@ def main():
         "highest risk": (
             f"This order looks the most likely to be cancelled of all "
             f"{len(test):,} test orders, so the operations team should "
-            f"confirm it first. The model's biggest reason is "
+            f"confirm it first. The feature that raises its predicted risk most is "
             f"`{order_cases[0]['contribs'][0][0]}` "
             f"({order_cases[0]['contribs'][0][1]:+.2f} log-odds), "
             f"followed by `{order_cases[0]['contribs'][1][0]}`."
         ),
         "near median": (
             f"This order sits in the middle of the pack, so it needs no "
-            f"special attention. Its risk drivers roughly cancel out, "
-            f"and its predicted probability "
+            f"special attention. Its SHAP values largely offset "
+            f"one another, and its predicted probability "
             f"({order_cases[1]['proba']:.2f}) is close to the typical "
             f"order."
         ),
         "lowest risk": (
             f"This order looks the safest of all {len(test):,} test "
-            f"orders, so the team can leave it alone. Its biggest "
-            f"protective factor is "
+            f"orders, so the team can leave it alone. The feature "
+            f"that lowers its predicted risk most is "
             f"`{order_cases[2]['contribs'][0][0]}` "
             f"({order_cases[2]['contribs'][0][1]:+.2f} log-odds)."
         ),
@@ -692,9 +692,9 @@ A plain logistic regression trained once with `refund_issued` and
 `delivery_time_min` as features scores test ROC-AUC
 {leak_test_roc_auc:.4f} (reporting figure only). That score is misleading.
 In the training data, `refund_issued` is 1 for
-{refund_rate_cancelled:.1%} of cancelled orders. A refund is only
-issued *after* an order is cancelled, so the column is a record of the
-outcome, not a predictor of it. `delivery_time_min` is likewise only
+{refund_rate_cancelled:.1%} of cancelled orders. A refund is
+recorded after the order outcome, so the column describes the
+outcome and cannot be used to predict it. `delivery_time_min` is likewise only
 known once the order has been delivered (or failed). At order time
 there is no delivery time to feed the model. Both columns are removed
 for everything that follows, and the leak-free feature set is the
@@ -898,12 +898,12 @@ output) holds for all three orders to within 1e-4 (asserted in code).
 
 **Why the default logistic regression was selected.** It has the highest
 mean PR-AUC, although the lead is smaller than one fold standard deviation.
-Class weights and SMOTE raise recall at 0.5 because they push every
-probability upward, but they do not rank the orders better. Choosing the
-threshold by cost already solves the problem they address. The forest and
-XGBoost rank worse, which fits a generator that adds the log-odds effects of
-each feature. The default model also keeps usable probabilities, as
-experiment 5 in `docs/scientific_model_improvements.md` shows.
+Class weights and SMOTE raise recall at 0.5, but they do not rank the orders
+better. Experiment 5 shows why for class weights: they raise the probabilities
+and leave the ranking almost unchanged. Choosing the threshold by cost has the
+same aim and keeps the probabilities usable. The forest and XGBoost rank worse,
+which fits a generator that adds the log-odds effects of each feature. The
+experiments are in `docs/scientific_model_improvements.md`.
 
 **What the results mean.** A test PR-AUC of {test_pr_auc:.2f} is about
 {test_pr_auc / no_skill_pr_auc:.0f} times the no-skill value, so the ranking is

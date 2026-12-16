@@ -36,8 +36,8 @@ gate, the next model would be trained with no distance signal.
 Trips are 4 km longer and a quarter of orders are in heavy rain. Observed: inputs with significant drift: distance_km, weather; mean ETA 53.8 to 72.1 min; orders flagged per 1,000: 181 to 465.
 
 Drift detection names the two inputs that changed and no others. The practical
-effect is on staffing: confirmation contacts rise about 2.6 times, so the team would
-be overloaded well before any retraining. The predictions themselves cannot be
+effect is on staffing: confirmation contacts rise about 2.6 times, so a team
+sized for normal days might not cope. The predictions themselves cannot be
 checked, because there are no true outcomes for these simulated conditions.
 
 ## 3. Broken requests
@@ -71,7 +71,7 @@ Policies returned, best first: ZPOL-RF-02, ZPOL-RP-09, ZPOL-RF-03.
 
 **Cause.** The right policy, ZPOL-RF-01, speaks of "wrong or missing items". The
 customer says "never received" and "compensated". Hybrid retrieval still finds it in
-the top 3, but the cross-encoder then prefers policies about payment and drops it.
+the top 3, but the cross-encoder then moves it out of the top 3.
 
 This is real policy text that does not answer the question. Every automatic check
 passes because the quotation is accurate. Until it is fixed, answers about refunds

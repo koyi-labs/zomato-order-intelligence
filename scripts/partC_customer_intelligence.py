@@ -549,31 +549,32 @@ neighbour signal, not a personalised ranking.
 become comparable after scaling. The choice of K is clear here because the
 generator creates three customer groups. Real customers usually overlap more, so
 the two criteria may disagree and the choice would need judgement. For the
-business, the main result is that one discount policy does not fit everyone: the
-late-night group spends the most and uses few promotions, while the frequent group
-depends on them. The actions in section 1 are proposals and have not been tested.
+business, the groups differ enough to justify testing different offers. The
+late-night group has the highest average order value and uses few promotions, while
+the frequent group uses them on almost half of its orders. The actions in section 1 are proposals and have not been tested.
 
-**Anomaly detection.** The z-score rule wins because the injected baskets are
-extreme in a single column. The IQR rule also finds all of them but flags
+**Anomaly detection.** The z-score rule has the best F1. All injected baskets lie
+far above its limit on order value, so one column is enough to find them. The IQR rule also finds all of them but flags
 {iqr['flagged'] - iqr['tp']} ordinary large orders, because its fence follows the bulk of a skewed
 distribution. The isolation forest considers five columns, which is an advantage
-only when an order is unusual in combination and not in value alone. This data has
-no such cases, so the result does not show which detector is better in general.
+only when an order is unusual in combination and not in value alone. The
+labelled baskets are not of that kind, so the result does not show which detector is better in general.
 
-**Recommender.** Item-based filtering was used because there are far more users
-than restaurants: on average {rec['n_ratings'] / rec['n_items']:.0f} ratings per restaurant but only
-{rec['n_ratings'] / rec['n_users']:.1f} per user, so restaurant similarities rest on more evidence. It lowers
+**Recommender.** The item-based predictor has the lower error. About 92% of the
+matrix is empty, but the ratings are spread over few restaurants: on average {rec['n_ratings'] / rec['n_items']:.0f} ratings per restaurant but only
+{rec['n_ratings'] / rec['n_users']:.1f} per user. This makes similarities between restaurants better supported than
+similarities between users would be. Item-based filtering lowers
 the error by {1 - rec['item_rmse'] / rec['global_rmse']:.0%} against the global mean. An error of about one point on a
-five-point scale is enough to order a list, but not to show a customer a
-predicted rating.
+five-point scale is too large to show a customer a predicted rating. Whether the
+top-5 lists are good recommendations was not measured.
 
 ## 5. Limitations
 
 Segmentation uses only four behavioural columns and K-Means' spherical
 clusters. City and tenure are ignored, and segment membership is a
 snapshot, not a lifecycle state. Anomaly ground truth is injected and
-extreme, so detector scores here are an upper bound on production
-performance against subtler abuse. Contamination must be set from an
+extreme, so detector scores here are probably higher than they would be
+against subtler abuse. Contamination must be set from an
 expected flag budget, not tuned to the truth. The recommender is
 memory-based collaborative filtering on ratings alone, with no
 restaurant content and no cold-start handling beyond fallbacks, and popularity bias
