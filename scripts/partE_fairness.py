@@ -7,7 +7,8 @@ At the saved threshold, on the test set, reports per city the sample count,
 positive count, selection rate, true-positive rate, false-positive rate and
 precision, then the demographic parity difference, the equal-opportunity
 difference and the selection ratio (lowest selection rate divided by highest,
-flagged below 0.80).
+flagged below 0.80). The same group metrics are printed by payment mode for the
+model card.
 
 City is the only attribute in this dataset that can stand in for a protected
 characteristic. It is not itself protected, but it correlates with geography and
@@ -113,6 +114,18 @@ def main():
     print("  A difference of one or two cancelled orders moves a city's TPR by "
           "several percentage points, so the equal-opportunity difference above "
           "should not be read as a stable property of the model.")
+    print("\n### Test cancellation rate by city")
+    print("  " + ", ".join(f"{c} {rows[c]['positives'] / rows[c]['n']:.4f}"
+                           for c in CITIES))
+    print("\n### The same measures by payment mode")
+    print("| payment mode | n | positives | selection rate | TPR | FPR | precision |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for mode in ("cod", "card", "upi", "wallet"):
+        mask = (test["payment_mode"] == mode).to_numpy()
+        m = group_metrics(y[mask], flag[mask])
+        print(f"| {mode} | {m['n']} | {m['positives']} | "
+              f"{m['selection_rate']:.4f} | {m['tpr']:.4f} | {m['fpr']:.4f} | "
+              f"{m['precision']:.4f} |")
     city_effect(model, train, test, threshold)
     return rows, {"dpd": dpd, "eod": eod, "ratio": ratio}
 
@@ -146,6 +159,7 @@ def city_effect(model, train, test, threshold):
           "per 1,000 | selection ratio |")
     print("| --- | ---: | ---: | ---: | ---: | ---: |")
     blind_tr, blind_te = (d.assign(city="Bengaluru") for d in (train, test))
+    costs = []
     for label, tr, te in (("saved (with city)", train, test),
                           ("without city", blind_tr, blind_te)):
         oof = cross_val_predict(clone(model), tr, y, cv=folds,
@@ -158,6 +172,9 @@ def city_effect(model, train, test, threshold):
         print(f"| {label} | {cv_ap:.4f} | {cost(y, oof, threshold):.2f} | "
               f"{average_precision_score(yt, p):.4f} | "
               f"{cost(yt, p, threshold):.2f} | {min(rates) / max(rates):.4f} |")
+        costs.append((cost(y, oof, threshold), cost(yt, p, threshold)))
+    print(f"\nCost change without city, INR per 1,000: training out-of-fold "
+          f"{costs[1][0] - costs[0][0]:+.2f}, test {costs[1][1] - costs[0][1]:+.2f}")
 
 
 def cost(y, proba, threshold):

@@ -543,6 +543,30 @@ at the same value, so the tie-break by smaller restaurant ID decides
 the order. This is a sign that this user has too little usable
 neighbour signal, not a personalised ranking.
 
+### Discussion
+
+**Segmentation.** K-Means suits this data because all four columns are numeric and
+become comparable after scaling. The choice of K is clear here because the
+generator creates three customer groups. Real customers usually overlap more, so
+the two criteria may disagree and the choice would need judgement. For the
+business, the main result is that one discount policy does not fit everyone: the
+late-night group spends the most and uses few promotions, while the frequent group
+depends on them. The actions in section 1 are proposals and have not been tested.
+
+**Anomaly detection.** The z-score rule wins because the injected baskets are
+extreme in a single column. The IQR rule also finds all of them but flags
+{iqr['flagged'] - iqr['tp']} ordinary large orders, because its fence follows the bulk of a skewed
+distribution. The isolation forest considers five columns, which is an advantage
+only when an order is unusual in combination and not in value alone. This data has
+no such cases, so the result does not show which detector is better in general.
+
+**Recommender.** Item-based filtering was used because there are far more users
+than restaurants: on average {rec['n_ratings'] / rec['n_items']:.0f} ratings per restaurant but only
+{rec['n_ratings'] / rec['n_users']:.1f} per user, so restaurant similarities rest on more evidence. It lowers
+the error by {1 - rec['item_rmse'] / rec['global_rmse']:.0%} against the global mean. An error of about one point on a
+five-point scale is enough to order a list, but not to show a customer a
+predicted rating.
+
 ## 5. Limitations
 
 Segmentation uses only four behavioural columns and K-Means' spherical

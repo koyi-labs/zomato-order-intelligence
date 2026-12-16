@@ -30,6 +30,17 @@ test set 2392 orders, 157 cancellations (0.0656)
     Pune        positives  41 | TPR 0.5366 +- 0.1526 (95% Wald)
   A difference of one or two cancelled orders moves a city's TPR by several percentage points, so the equal-opportunity difference above should not be read as a stable property of the model.
 
+### Test cancellation rate by city
+  Bengaluru 0.0637, Delhi 0.0556, Hyderabad 0.0681, Mumbai 0.0552, Pune 0.0867
+
+### The same measures by payment mode
+| payment mode | n | positives | selection rate | TPR | FPR | precision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| cod | 482 | 63 | 0.4627 | 0.7937 | 0.4129 | 0.2242 |
+| card | 466 | 23 | 0.1180 | 0.4783 | 0.0993 | 0.2000 |
+| upi | 1227 | 62 | 0.1117 | 0.4839 | 0.0918 | 0.2190 |
+| wallet | 217 | 9 | 0.0783 | 0.3333 | 0.0673 | 0.1765 |
+
 ### Is city a model input?
   city_Delhi       -0.1070 log-odds against Bengaluru
   city_Hyderabad   +0.0163 log-odds against Bengaluru
@@ -50,3 +61,5 @@ test set 2392 orders, 157 cancellations (0.0656)
 | --- | ---: | ---: | ---: | ---: | ---: |
 | saved (with city) | 0.2626 | 5676.73 | 0.3387 | 5280.10 | 0.6959 |
 | without city | 0.2630 | 5599.92 | 0.3439 | 5361.62 | 0.9209 |
+
+Cost change without city, INR per 1,000: training out-of-fold -76.82, test +81.52

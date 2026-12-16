@@ -488,6 +488,24 @@ every order and cost INR {r['mlp_at_lr']['cost_per_1000']:.2f}.
 
 {verdict}
 
+### Discussion
+
+A network can learn interactions that logistic regression cannot, so it was a
+fair test of whether the linear model was missing something. The result gives no
+sign of that. On the test set the MLP misses {mlp['fn'] - lr['fn']} more cancellations and raises
+{mlp['fp'] - lr['fp']} more false flags, which costs INR {mlp['cost_per_1000'] - lr['cost_per_1000']:.2f} more per 1,000 orders.
+
+Two patterns in the training table explain why. Training loss keeps falling to
+the last epoch, while validation PR-AUC stops improving after epoch {r['best_epoch']}. That is
+overfitting, and early stopping limits it. Validation PR-AUC also moves up and
+down between epochs, because the validation set holds only {r['n_val_pos']} cancellations.
+The best epoch was picked from that noisy series, so its {r['best_val_pr_auc']:.4f} is probably
+optimistic. The test value is {r['mlp_pr_auc']:.4f}.
+
+For the business, the simpler model is cheaper to run, easier to explain and
+better on this evidence. The network would add a second framework to the serving
+path without a measured benefit.
+
 ## 9. Limitations
 
 The MLP trained on 80% of the training data while the Stage 2 pipeline

@@ -78,13 +78,18 @@ def main():
           "per 1,000 | cancel rate | action cost INR per 1,000 | loss at stake "
           "INR per 1,000 |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
-    total = 0
+    total = spend = stake = 0
     for name, rng, action, unit, m in bands:
         n, k = int(m.sum()), int(yt[m].sum())
         total += n
+        if unit:
+            spend += n * per * unit
+            stake += k * per * MISS_COST
         print(f"| {name} | {rng} | {action} | {n * per:.1f} | {k * per:.1f} | "
               f"{k / n:.4f} | {n * per * unit:.0f} | {k * per * MISS_COST:.0f} |")
     assert total == len(yt), "bands must partition the test set"
+    print(f"\nContact cost INR {spend:.0f} per 1,000 orders, aimed at INR {stake:.0f} "
+          f"of expected loss. Break-even success rate {spend / stake:.1%}")
 
     print("\nSensitivity of the upper edge to the assumed call cost")
     print("| assumed call cost INR | upper edge | calls per 1,000 test orders |")

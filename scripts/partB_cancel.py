@@ -522,6 +522,18 @@ def main():
         for name, val in contribs:
             print(f"    {name}: {val:+.4f}")
 
+    # ---- Figures for the discussion ----
+    n_flagged = m_thresh["tp"] + m_thresh["fp"]
+    flagged_per_1000 = n_flagged / len(test) * 1000
+    no_action_cost = FN_COST * n_test_pos / len(test) * 1000
+    lr_coefs = dict(zip(NUMERIC_FEATURES, lr_pipe.named_steps["model"].coef_.ravel()))
+    items_value_corr = float(train["items"].corr(train["order_value_inr"]))
+    print(f"Flagged per 1,000 test orders {flagged_per_1000:.1f} | cost if "
+          f"nothing is flagged INR {no_action_cost:.2f} / 1,000")
+    print(f"Coefficients (standardised): items {lr_coefs['items']:+.4f}, "
+          f"order_value_inr {lr_coefs['order_value_inr']:+.4f} | training "
+          f"correlation between them {items_value_corr:.4f}")
+
     # ---- Save the final pipeline + threshold ----
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(final_pipe, MODEL_PATH, compress=3)
@@ -881,6 +893,45 @@ test set. The raw output explained is the log-odds margin
 
 The additivity check (base value + sum of SHAP values = model raw
 output) holds for all three orders to within 1e-4 (asserted in code).
+
+### Discussion
+
+**Why the default logistic regression was selected.** It has the highest
+mean PR-AUC, although the lead is smaller than one fold standard deviation.
+Class weights and SMOTE raise recall at 0.5 because they push every
+probability upward, but they do not rank the orders better. Choosing the
+threshold by cost already solves the problem they address. The forest and
+XGBoost rank worse, which fits a generator that adds the log-odds effects of
+each feature. The default model also keeps usable probabilities, as
+experiment 5 in `docs/scientific_model_improvements.md` shows.
+
+**What the results mean.** A test PR-AUC of {test_pr_auc:.2f} is about
+{test_pr_auc / no_skill_pr_auc:.0f} times the no-skill value, so the ranking is
+useful but far from certain. At the chosen threshold the team would contact
+about {flagged_per_1000:.0f} of every 1,000 orders. Roughly
+{(1 - m_thresh['precision']) * 10:.0f} in 10 of those would have completed anyway, and
+{1 - m_thresh['recall']:.0%} of cancellations are still missed.
+
+**What this means for the business.** Doing nothing would cost INR
+{no_action_cost:.0f} per 1,000 test orders and the model brings that to INR
+{m_thresh['cost_per_1000']:.0f}. This saving of about INR
+{no_action_cost - m_thresh['cost_per_1000']:.0f} is an upper estimate. The cost
+formula in the assignment assumes that contacting a risky order always
+prevents the loss and costs nothing when the order was truly at risk.
+
+**A weakness in the fitted model.** The coefficient of `order_value_inr` is
+{lr_coefs['order_value_inr']:+.2f} per standard deviation, although the generator makes larger
+orders riskier. The injected abnormal baskets have very high values and were
+added after cancellations were drawn, so they rarely cancel and pull the slope
+down. Item count is highly correlated with value ({items_value_corr:.2f}) and takes a
+positive coefficient ({lr_coefs['items']:+.2f}) instead, so it acts as a stand-in for value.
+The ranking still works on ordinary baskets, but the two coefficients must not be
+read as reasons.
+Experiment 8 measures the effect and tests a repair.
+
+**Other limitations.** The threshold depends on two assumed costs
+(experiment 3). The test set has only {n_test_pos} cancellations. The SHAP values
+explain XGBoost, not the served model.
 
 ## 8. Artefact
 

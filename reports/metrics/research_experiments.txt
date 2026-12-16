@@ -95,3 +95,33 @@ Fitted on 7176 orders, calibrated on 2392, tested on 2392.
 
 Over 20 random splits the 90 percent window covers 0.9027 on average (0.8930 to 0.9122).
 Rule met: yes.
+
+## E8. Training without the abnormal baskets
+Rule: Recommend training without the abnormal baskets only if mean PR-AUC over 25 folds rises and out-of-fold cost at its own tuned threshold falls.
+
+Abnormal baskets in training: 94 of 9568, cancellation rate 0.0319 against 0.0658 for the rest.
+
+| measure | served | without abnormal baskets |
+| --- | ---: | ---: |
+| mean PR-AUC, 25 folds | 0.2608 | 0.2211 |
+| tuned threshold | 0.1000 | 0.1300 |
+| training cost per 1,000 | 5676.7349 | 5519.9624 |
+| log-odds per INR 1,000 of order value | -0.2761 | 1.3242 |
+| log-odds per item | 0.2246 | -0.0161 |
+| risk, example order at INR 300 | 0.4385 | 0.2560 |
+| risk, example order at INR 1,500 | 0.3592 | 0.6277 |
+| test PR-AUC | 0.3387 | 0.2437 |
+| test recall | 0.5987 | 0.5223 |
+| test cost per 1,000 | 5280.1003 | 5436.8729 |
+
+PR-AUC change over folds: mean -0.0397, better in 0 of 25 folds.
+Rule met: no. The served model is unchanged.
+
+Why the result came out this way (added after it was seen)
+| measure | served | without abnormal baskets |
+| --- | ---: | ---: |
+| training PR-AUC, normal orders only | 0.2575 | 0.2815 |
+| test PR-AUC, normal orders only | 0.3425 | 0.3593 |
+| test cost per 1,000, normal orders only | 5319.1040 | 5338.1234 |
+| mean risk given to abnormal test baskets | 0.0591 | 1.0000 |
+Abnormal test baskets: 26, of which 1 were cancelled.

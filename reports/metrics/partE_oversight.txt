@@ -7,6 +7,8 @@ upper edge 0.26: first threshold with out-of-fold precision >= 0.375 (INR 45 / 1
 | medium | 0.10 <= p < 0.26 | proactive confirmation message | 136.3 | 20.9 | 0.1534 | 2044 | 2508 |
 | high | p >= 0.26 | human support call | 44.3 | 18.4 | 0.4151 | 1994 | 2207 |
 
+Contact cost INR 4038 per 1,000 orders, aimed at INR 4716 of expected loss. Break-even success rate 85.6%
+
 Sensitivity of the upper edge to the assumed call cost
 | assumed call cost INR | upper edge | calls per 1,000 test orders |
 | ---: | ---: | ---: |

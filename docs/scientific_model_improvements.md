@@ -4,9 +4,10 @@ These go beyond the assignment. None of them changes a served model, threshold o
 setting. Choices use training or development data. The test set and golden
 questions only report. The rules for experiments 2 to 7 were written before their
 results were seen. Experiment 1 follows the Part E fairness finding, so its main
-result was already known when its rule was written.
+result was already known when its rule was written. For experiment 8 the coefficients
+were known, but no performance figure was.
 
-Scripts: `scripts/research_experiments.py` for experiments 1 to 6 and
+Scripts: `scripts/research_experiments.py` for experiments 1 to 6 and 8, and
 `scripts/research_generation.py` for experiment 7. Values:
 `experiments/betterment_experiments.csv`.
 
@@ -19,6 +20,7 @@ Scripts: `scripts/research_experiments.py` for experiments 1 to 6 and
 | 5 | Does the cancellation probability need calibrating? | No practical gain |
 | 6 | Do the windows hold on a separate calibration set? | Yes, within 1.3 points of nominal |
 | 7 | Should a small language model write the answers? | No; it is slower and invents facts |
+| 8 | Do abnormal baskets distort the cancellation model? | Yes, but leaving them out is not enough on its own |
 
 ## 1. Removing city from the cancellation model
 
@@ -276,3 +278,63 @@ after the first run, when reading the answers showed that citations alone were
 misleading, so it is reported but is not part of the rule. The first count of invented
 numbers included list numbering. Correcting it did not change the decision. One 0.5B model and one prompt
 were tested.
+
+## 8. Training without the abnormal baskets
+
+**Question.** The served model gives order value a negative coefficient, so for the same
+number of items a more expensive order looks safer. The generator does the opposite. Is this caused by the
+abnormal baskets that were injected for Part C, and does leaving them out help?
+
+**Method.** Training orders above the Part C z-score limit (mean plus three standard
+deviations) are removed before fitting. The limit is calculated from the fitted rows
+only. All orders are still scored. The example is a cash order for three items over
+8 km, with only its value changed.
+
+**Decision rule.** Recommend training without the abnormal baskets only if mean PR-AUC over 25 folds rises and out-of-fold cost at its own tuned threshold falls.
+
+| measure | served | without abnormal baskets |
+| --- | ---: | ---: |
+| mean PR-AUC, 25 folds | 0.2608 | 0.2211 |
+| tuned threshold | 0.10 | 0.13 |
+| training cost per 1,000 | 5676.73 | 5519.96 |
+| log-odds per INR 1,000 of order value | -0.2761 | +1.3242 |
+| log-odds per item | +0.2246 | -0.0161 |
+| risk, example order at INR 300 | 0.4385 | 0.2560 |
+| risk, example order at INR 1,500 | 0.3592 | 0.6277 |
+| test PR-AUC | 0.3387 | 0.2437 |
+| test recall | 0.5987 | 0.5223 |
+| test cost per 1,000 | 5280.10 | 5436.87 |
+
+Rule met: no. PR-AUC is lower in all 25 folds.
+
+**Cause.** Confirmed. Only 94 of 9,568 training orders are abnormal, but their values are
+far above all others and 3.2 percent of them were cancelled, against 6.6 percent of the
+rest. They pull the slope down. Without them it is +1.32 per INR 1,000, close to the 1.2
+used by the generator, and the item count no longer matters. In the served model the item
+count acts as a stand-in for value, because ordinary orders with more items also cost
+more. That is why the served ranking still works.
+
+**Why the score still fell.** This table was added after the result was seen and is not
+part of the rule.
+
+| measure | served | without abnormal baskets |
+| --- | ---: | ---: |
+| training PR-AUC, normal orders only | 0.2575 | 0.2815 |
+| test PR-AUC, normal orders only | 0.3425 | 0.3593 |
+| test cost per 1,000, normal orders only | 5319.10 | 5338.12 |
+| mean risk given to abnormal test baskets | 0.0591 | 1.0000 |
+
+On normal orders the new model ranks better. It fails on the abnormal ones: it extends
+the slope to INR 14,000 and above and calls every such basket a certain cancellation.
+Only one of the 26 in the test set was cancelled, so they fill the top of the ranking
+with false flags.
+
+**Outcome.** The served model is unchanged. A better design would send abnormal baskets
+to review with the Part C rule and score the rest with a model trained on normal orders.
+That combination has not been built or tested as a whole. On normal orders the test cost
+is almost the same for both models, so the main gain would be explanations that point in
+the right direction.
+
+**Limitations.** The injected baskets were added after cancellations were drawn, which
+real large orders would not be. The finding is about how a few extreme values can
+reverse a linear coefficient, not about how large orders behave.

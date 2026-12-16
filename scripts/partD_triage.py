@@ -17,6 +17,7 @@ endings, so a ticket outside the sample can carry the same text as one inside.
 The model is Qwen 2.5 0.5B Instruct run locally on CPU with greedy decoding. If
 it cannot be loaded, the deterministic stub is used instead and labelled as such
 in the output and the report. The two are never presented as equivalent.
+The option `--stub` runs the stub on purpose, for the comparison in the report.
 """
 
 import sys
@@ -167,7 +168,7 @@ def main():
     print(f"\nprompts written: triage_zero_shot.txt ({len(zero_template)} chars), "
           f"triage_few_shot.txt ({len(few_template)} chars)")
 
-    model, description = load_backend(prefer_local=True)
+    model, description = load_backend(prefer_local="--stub" not in sys.argv)
     print(f"\nmodel: {description}")
 
     y_true = list(eval_set["category"])

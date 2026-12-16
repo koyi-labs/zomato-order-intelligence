@@ -101,6 +101,18 @@ not installed on Windows here and the Linux environment is reserved for other wo
 **Gap in E7.** Commits are needed on three more days between 16 and 20 December,
 followed by the merge to `main`.
 
+## Documentation and analysis review
+
+| Requirement | What was checked on 15 December | Status |
+| --- | --- | --- |
+| Analysis in every report | Purpose, method, choice of model, meaning, limits and business effect read in all seven reports. A discussion was added where one was missing | PASS, drafts await the author's review |
+| Every number traceable | Saved models scored again and decimals matched with saved outputs (`docs/metric_traceability.md`) | PASS |
+| Reports agree with scripts | Parts A, B and C generated again in a separate copy. Differences are limited to file hashes, the neural network's fourth decimal and XGBoost figures | PASS |
+| Callable assistant functions under `app/` | `answer` and `classify_ticket` imported from `app/assistant.py`; 29 API checks and 23 tests pass afterwards | PASS |
+| No secrets | Pattern search of all tracked files and the full Git history: no match | PASS |
+| Private notes and logs not tracked | `.gitignore` rules tested. An early `CLAUDE.md` without credentials remains in the branch history, because history is not rewritten | PASS, with this note |
+| Disclosure of AI assistance | Commit trailers record it. A sentence for `README.md` awaits the author's approval | PARTIAL |
+
 ## Submission rules
 
 | Rule | Status |

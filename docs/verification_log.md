@@ -2497,3 +2497,42 @@ Checks after the edits:
   these had not been recorded before: the tuned XGBoost row in section 15 of the ETA
   report gave validation RMSE 4.9125 here and 4.9094 in the report. Lasso, at 4.7789,
   is better in both.
+
+## Compliance and analysis review (15 December 2026)
+
+### Runs
+
+| Command | Result |
+| --- | --- |
+| `scripts/partA_clean_and_audit.py`, `partB_eta.py`, `partB_cancel.py`, `partB_neural.py`, `partC_customer_intelligence.py`, in a separate copy | All exit 0. Tables equal the committed reports, except for the known differences |
+| `scripts/research_experiments.py` | Experiment 8 added. Rows of experiments 1 to 6 unchanged |
+| `scripts/partD_guardrails.py --model` | Exit 0. Local model precision 0.4444, recall 0.4000 |
+| `scripts/partD_triage.py --stub` | 0.8900 zero-shot, 0.6000 few-shot |
+| `scripts/partE_fairness.py`, `scripts/partE_oversight.py` | Exit 0. Earlier figures unchanged |
+| `tests/api_checks.py` | All 29 checks passed |
+| `pytest tests` | 23 passed |
+| `mlops/pipeline_gates.py` | ALL GATES PASSED |
+| `scripts/operational_scenarios.py` | 10 of 12 scenarios handled |
+
+The files in `models/`, the data and `experiments/experiment_log.csv` were not changed.
+
+### Corrections
+
+- **Pune.** The delivery-time report said that long trips in Pune need the widest window.
+  The test data does not support this. With a known distance, the five cities have an
+  RMSE between 4.01 and 4.43 minutes. Orders without a distance cause most of the gap.
+- **Order value.** The cancellation model gives order value a negative coefficient,
+  although the generator makes expensive orders riskier. Experiment 8 shows that 94
+  abnormal training baskets cause this. Training without them repairs the direction but
+  lowers the overall PR-AUC, so the decision rule was not met and the model was kept. The
+  problem is listed in the README and the model card.
+- **Rounding.** Two figures in the Part E report were corrected: INR 4,716 and INR 76.82.
+- **Saved outputs.** The stub accuracy, the local model's guardrail result and the
+  payment-mode rates were reported but missing from the saved outputs. The scripts now
+  print them.
+
+### Limits of this review
+
+The discussions were drafted with AI assistance and are for the author to review. The
+number check confirms that figures agree with their source. It does not prove that every
+interpretation is correct.

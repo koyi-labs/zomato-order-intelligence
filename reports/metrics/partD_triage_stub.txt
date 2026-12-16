@@ -1,0 +1,80 @@
+tickets 600 | evaluation sample 100 (tickets.sample(100, random_state=42))
+distinct texts in the whole file: 172 | distinct texts in the evaluation sample: 78
+
+few-shot examples: 6 (one per category)
+  account          want to delete my account please help
+  delivery_delay   food arrived after an hour this is the third time
+  food_quality     biryani tasted bad and smelled off please help
+  payment_failure  money was deducted but order failed this is the third time
+  refund           how do I get a refund for cancelled order very disappointe
+  wrong_item       received a different dish
+
+  distinct unused texts available per category:
+    account          19
+    delivery_delay   17
+    food_quality     15
+    payment_failure  11
+    refund           18
+    wrong_item       14
+
+  assertions passed: 6 examples, one per category, text-disjoint from the evaluation sample, at least 11 unused texts per category
+
+prompts written: triage_zero_shot.txt (427 chars), triage_few_shot.txt (999 chars)
+
+model: deterministic stub (NOT a language model), selected explicitly
+
+### Zero-shot
+  accuracy 0.8900 (89/100)
+  invalid outputs 0/100 = 0.0000
+
+  Per-class metrics
+| category | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| account | 0.5417 | 1.0000 | 0.7027 | 13 |
+| delivery_delay | 1.0000 | 0.8889 | 0.9412 | 18 |
+| food_quality | 1.0000 | 0.7333 | 0.8462 | 15 |
+| payment_failure | 1.0000 | 1.0000 | 1.0000 | 23 |
+| refund | 1.0000 | 1.0000 | 1.0000 | 13 |
+| wrong_item | 1.0000 | 0.7222 | 0.8387 | 18 |
+
+  Confusion matrix (rows true, columns predicted; invalid outputs excluded)
+| true \ predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| account | 13 | 0 | 0 | 0 | 0 | 0 |
+| delivery_delay | 2 | 16 | 0 | 0 | 0 | 0 |
+| food_quality | 4 | 0 | 11 | 0 | 0 | 0 |
+| payment_failure | 0 | 0 | 0 | 23 | 0 | 0 |
+| refund | 0 | 0 | 0 | 0 | 13 | 0 |
+| wrong_item | 5 | 0 | 0 | 0 | 0 | 13 |
+
+### Few-shot (six examples)
+  accuracy 0.6000 (60/100)
+  invalid outputs 0/100 = 0.0000
+
+  Per-class metrics
+| category | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| account | 1.0000 | 0.7692 | 0.8696 | 13 |
+| delivery_delay | 1.0000 | 0.7778 | 0.8750 | 18 |
+| food_quality | 0.2727 | 1.0000 | 0.4286 | 15 |
+| payment_failure | 1.0000 | 0.6522 | 0.7895 | 23 |
+| refund | 0.0000 | 0.0000 | 0.0000 | 13 |
+| wrong_item | 1.0000 | 0.3333 | 0.5000 | 18 |
+
+  Confusion matrix (rows true, columns predicted; invalid outputs excluded)
+| true \ predicted | account | delivery_delay | food_quality | payment_failure | refund | wrong_item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| account | 10 | 0 | 3 | 0 | 0 | 0 |
+| delivery_delay | 0 | 14 | 4 | 0 | 0 | 0 |
+| food_quality | 0 | 0 | 15 | 0 | 0 | 0 |
+| payment_failure | 0 | 0 | 8 | 15 | 0 | 0 |
+| refund | 0 | 0 | 13 | 0 | 0 | 0 |
+| wrong_item | 0 | 0 | 12 | 0 | 0 | 6 |
+
+### Summary
+| prompt | accuracy | invalid rate |
+| --- | ---: | ---: |
+| zero-shot | 0.8900 | 0.0000 |
+| few-shot (6 examples) | 0.6000 | 0.0000 |
+
+difference (few-shot minus zero-shot): -0.2900

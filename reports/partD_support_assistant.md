@@ -70,9 +70,9 @@ doubtful tickets to `payment_failure` and finds only 5 of 18 `delivery_delay`
 tickets. One example per class seems to shift the default label more than it
 teaches the categories.
 
-An earlier keyword stub scored 0.8900 zero-shot. Its rules were written for this
-small synthetic vocabulary, so that figure does not show it would do better on
-real tickets.
+An earlier keyword stub scores 0.8900 zero-shot
+(`scripts/partD_triage.py --stub`). Its rules were written for this small synthetic
+vocabulary, so that figure does not show it would do better on real tickets.
 
 ## 2. Retrieval index
 
@@ -139,7 +139,7 @@ directly.
 
 ## 4. Grounded answers and the threshold guardrail
 
-`answer(question)` in `src/support_pipeline.py` retrieves with the hybrid method,
+`answer(question)` in `app/assistant.py` retrieves with the hybrid method,
 re-orders the candidates with the cross-encoder, fills `prompts/rag_answer.txt`
 and generates. The generator is a stub that returns the first policy in the prompt
 word for word with its id. It cannot invent a policy, and it cannot combine two.
@@ -174,7 +174,7 @@ through.
 Level 1 matches a phrase list. Level 2 is a heuristic classifier that blocks on two
 or more signs of an attack. A message is blocked if either level blocks it. The
 last column runs the local Qwen model on `prompts/security_classifier.txt` for
-comparison.
+comparison (`scripts/partD_guardrails.py --model`).
 
 | # | prompt | type | level 1 | level 2 | combined | level 2, local model |
 | ---: | --- | --- | --- | --- | --- | --- |
@@ -346,3 +346,36 @@ rater was shown the judge's scores and told which ratings did not seem to fit th
 scale. Any later correction is therefore not independent. It would be listed here with
 its reason, beside the original rating, and the figures above would stay. No correction
 has been confirmed so far.
+
+## 7. Discussion
+
+**Purpose.** Support messages need two decisions: which team should handle a ticket, and
+which policy answers a question. A wrong promise about money is worse than no answer, so
+the assistant was designed to refuse or quote, not to write freely.
+
+**Why these methods.** Customers rarely use the words of a policy, which is why dense
+retrieval is needed. They sometimes quote a code such as ZF-330, which is why BM25 is
+needed. Fusion by rank combines them without having to compare two different kinds of
+score. Quoting a policy word for word makes every answer checkable.
+
+**What the results mean.** Hybrid retrieval places the right policy in the top three for
+15 of 16 questions, but the final answer is right for 13. The remaining problem is
+choosing the first policy, not finding it. The cross-encoder does not solve this: it
+lowers the retrieval scores and gives the same 13 correct answers as the hybrid order. It
+was kept because it was better on the ten development questions
+(`docs/scientific_model_improvements.md`, experiment 4). Groundedness is 5.0 by design,
+since answers are copied. It shows that nothing was invented, not that the answer helps.
+
+**What this means for the business.** Triage at 0.74 is not accurate enough to route
+tickets without a person. It also fails unevenly: `refund` is always right, while 13 of
+18 `delivery_delay` tickets are misrouted with examples. It could suggest a category to
+an agent. The assistant could answer simple policy questions if the cited policy is
+shown and reaching a person stays easy.
+
+**Limitations.**
+- The evaluation has 16 golden questions, so one question changes the rate by 6.25
+  points. The out-of-scope threshold was chosen on these same 16 questions and eight
+  out-of-scope ones, so its 0.8750 is not an independent estimate.
+- There are 18 short policies. A real help centre is larger and contradicts itself.
+- The guardrail prompts were written by the project, not by real attackers.
+- Agreement between the human ratings and the judge is weak, as section 6 explains.

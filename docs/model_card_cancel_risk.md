@@ -52,6 +52,11 @@ are excluded because they are only known after the outcome.
   check, not evidence that a customer will cancel.
 - Two in five cancellations are missed at the chosen threshold.
 - The threshold depends on the assumed INR 120 and INR 15 costs.
+- Order value has the wrong direction. Abnormal baskets in the training data give it a
+  negative coefficient. For the same number of items, a more expensive order receives
+  a lower risk when it should be higher (experiment 8 in
+  `docs/scientific_model_improvements.md`). The coefficients of `items` and
+  `order_value_inr` must not be used to explain a decision.
 - Segment recall rests on 9 to 63 cancellations and is uncertain.
 - The data is synthetic. None of this describes a real city or customer group.
 

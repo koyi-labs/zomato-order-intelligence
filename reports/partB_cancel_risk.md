@@ -338,6 +338,45 @@ test set. The raw output explained is the log-odds margin
 The additivity check (base value + sum of SHAP values = model raw
 output) holds for all three orders to within 1e-4 (asserted in code).
 
+### Discussion
+
+**Why the default logistic regression was selected.** It has the highest
+mean PR-AUC, although the lead is smaller than one fold standard deviation.
+Class weights and SMOTE raise recall at 0.5 because they push every
+probability upward, but they do not rank the orders better. Choosing the
+threshold by cost already solves the problem they address. The forest and
+XGBoost rank worse, which fits a generator that adds the log-odds effects of
+each feature. The default model also keeps usable probabilities, as
+experiment 5 in `docs/scientific_model_improvements.md` shows.
+
+**What the results mean.** A test PR-AUC of 0.34 is about
+5 times the no-skill value, so the ranking is
+useful but far from certain. At the chosen threshold the team would contact
+about 181 of every 1,000 orders. Roughly
+8 in 10 of those would have completed anyway, and
+40% of cancellations are still missed.
+
+**What this means for the business.** Doing nothing would cost INR
+7876 per 1,000 test orders and the model brings that to INR
+5280. This saving of about INR
+2596 is an upper estimate. The cost
+formula in the assignment assumes that contacting a risky order always
+prevents the loss and costs nothing when the order was truly at risk.
+
+**A weakness in the fitted model.** The coefficient of `order_value_inr` is
+-0.75 per standard deviation, although the generator makes larger
+orders riskier. The injected abnormal baskets have very high values and were
+added after cancellations were drawn, so they rarely cancel and pull the slope
+down. Item count is highly correlated with value (0.88) and takes a
+positive coefficient (+0.74) instead, so it acts as a stand-in for value.
+The ranking still works on ordinary baskets, but the two coefficients must not be
+read as reasons.
+Experiment 8 measures the effect and tests a repair.
+
+**Other limitations.** The threshold depends on two assumed costs
+(experiment 3). The test set has only 157 cancellations. The SHAP values
+explain XGBoost, not the served model.
+
 ## 8. Artefact
 
 - **File:** `models/cancel_pipeline.joblib`

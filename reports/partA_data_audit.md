@@ -235,3 +235,28 @@ confounded.
   95% of the intervals constructed this way would contain the true mean
   delivery time. It is not a statement that 95% of individual deliveries
   fall inside this interval.
+
+## 8. Discussion
+
+**Purpose.** Every later part uses these files, so an error here would affect all
+results. Two choices protect them. The text `NA` is loaded as text, so that missing
+weather is counted and handled in the documented step. The split comes before any
+median, mode or fence is computed, so nothing about the test orders reaches training.
+
+**What the results mean.** Distance, preparation time and rider load are the
+strongest numeric drivers of delivery time, and rain adds about
+6 minutes on average. Cities do not differ measurably. Cash-on-delivery
+orders are cancelled at 13.6%, against 4.9% for the other payment modes. This is the
+reason distance, weather and payment mode are kept as model inputs in Part B.
+
+**What this means for the business.** Estimates should allow for rain and distance,
+and one model can serve all five cities. Payment mode can decide who receives a
+helpful reminder. It should not be used to restrict cash on delivery, for the
+reasons given in `docs/model_card_cancel_risk.md`.
+
+**Limitations.** The Mann-Whitney and Kruskal-Wallis tests compare distributions
+through ranks, not means, so statements about means also rely on the averages in
+section 4. Not rejecting H0 for cities is a lack of evidence, not proof that cities
+are equal. The tests use imputed data: 193 training rows with missing weather were
+labelled clear, which slightly hides the effect of rain. The data is synthetic, so
+these tests mainly confirm how it was generated.

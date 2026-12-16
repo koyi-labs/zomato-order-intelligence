@@ -64,5 +64,6 @@ restaurant frequency counts come from training data only.
 - Underestimates push pressure onto riders. The estimate must not become a rider
   target, and the safer error is to quote a wider window.
 - `city` is an input. Error differs by city (4.62 to 5.47 minutes), so customers
-  in Pune receive slightly less reliable estimates.
+  in Pune receive slightly less reliable estimates. Most of the gap comes from orders
+  with no distance. When it is known, the range is 4.01 to 4.43 minutes.
 - No customer identifier is a feature, and none is logged.

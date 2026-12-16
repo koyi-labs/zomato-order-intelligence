@@ -135,6 +135,34 @@ E6,"single, 95%",coverage,0.9494
 E6,"by band, 95%",half width min,8.8588
 E6,"by band, 95%",coverage,0.9482
 E6,"single, 90%, 20 splits",mean coverage,0.9027
+E8,served,"mean PR-AUC, 25 folds",0.2608
+E8,without abnormal baskets,"mean PR-AUC, 25 folds",0.2211
+E8,served,tuned threshold,0.1
+E8,without abnormal baskets,tuned threshold,0.13
+E8,served,"training cost per 1,000",5676.7349
+E8,without abnormal baskets,"training cost per 1,000",5519.9624
+E8,served,"log-odds per INR 1,000 of order value",-0.2761
+E8,without abnormal baskets,"log-odds per INR 1,000 of order value",1.3242
+E8,served,log-odds per item,0.2246
+E8,without abnormal baskets,log-odds per item,-0.0161
+E8,served,"risk, example order at INR 300",0.4385
+E8,without abnormal baskets,"risk, example order at INR 300",0.256
+E8,served,"risk, example order at INR 1,500",0.3592
+E8,without abnormal baskets,"risk, example order at INR 1,500",0.6277
+E8,served,test PR-AUC,0.3387
+E8,without abnormal baskets,test PR-AUC,0.2437
+E8,served,test recall,0.5987
+E8,without abnormal baskets,test recall,0.5223
+E8,served,"test cost per 1,000",5280.1003
+E8,without abnormal baskets,"test cost per 1,000",5436.8729
+E8,served,"training PR-AUC, normal orders only",0.2575
+E8,without abnormal baskets,"training PR-AUC, normal orders only",0.2815
+E8,served,"test PR-AUC, normal orders only",0.3425
+E8,without abnormal baskets,"test PR-AUC, normal orders only",0.3593
+E8,served,"test cost per 1,000, normal orders only",5319.104
+E8,without abnormal baskets,"test cost per 1,000, normal orders only",5338.1234
+E8,served,mean risk given to abnormal test baskets,0.0591
+E8,without abnormal baskets,mean risk given to abnormal test baskets,1.0
 E7,"development, answerable","right policy, quoted",9
 E7,"development, answerable","right policy, generated",4
 E7,"development, answerable","correct answer, quoted",9

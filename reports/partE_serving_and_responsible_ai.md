@@ -61,13 +61,15 @@ and 0 errors. The gauge covers up to the last 100 cancellation predictions. Only
 
 | endpoint | n | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| /predict/eta | 90 | 13.868 | 15.255 | 17.937 |
-| /predict/cancel-risk | 90 | 13.413 | 21.080 | 24.624 |
-| /support/ask | 20 | 167.546 | 230.580 | 284.106 |
+| /predict/eta | 90 | 19.585 | 32.760 | 46.719 |
+| /predict/cancel-risk | 90 | 20.480 | 26.943 | 31.373 |
+| /support/ask | 20 | 160.329 | 228.562 | 246.178 |
 
-Over all 200 requests: P50 13.875 ms, P95 167.546 ms, P99 224.742 ms. P99 matters more than
-the average because the average hides the slow requests that some customers
-experience. Here they are the support questions.
+Over all 200 requests: P50 21.039 ms, P95 160.329 ms, P99 188.958 ms. These are from the
+saved run in `reports/metrics/partE_monitoring.txt`. Timings depend on what else the
+computer is doing. An earlier run, kept in the verification log, gave P50 13.875 ms and
+P99 224.742 ms. P99 matters more than the average because the average hides the slow
+requests that some customers experience. Here they are the support questions.
 
 ## 5. Drift
 
@@ -112,6 +114,10 @@ inputs that were changed and on nothing else.
 checks in a row, or when it exceeds 0.2 and a model gate also fails on fresh
 labelled data. A single day above 0.2 starts a data investigation, because a
 one-day jump is more often a broken feed than a change in customers.
+
+**What this shows.** The checks react to the change that was made and stay quiet
+otherwise. The shift is large and artificial, so this does not show how early a slow,
+real change would be noticed.
 
 ## 6. Responsible AI
 
@@ -158,10 +164,16 @@ equal-opportunity difference of 0.1531 may be sampling noise.
 
 Ranking quality is unchanged in cross-validation and the ratio rises above 0.80.
 The trade-off is a test cost INR 81.52 higher per 1,000 orders (1.5 percent),
-although the out-of-fold training cost is INR 76.81 lower. On real data, where
+although the out-of-fold training cost is INR 76.82 lower. On real data, where
 cities may truly differ, the loss could be larger. The served model has not been
 changed. The recommendation is to adopt this in a future version. Repeated
 cross-validation and intervals are in `docs/scientific_model_improvements.md`.
+
+City is not the only group that is treated differently. At the same threshold
+46.3 percent of cash-on-delivery orders are flagged, against 11.8 percent for card and
+11.2 percent for UPI. Cash orders are also cancelled more often, so part of this
+difference is real. It is still a reason to keep every action helpful. The figures are
+in `docs/model_card_cancel_risk.md`.
 
 ### Privacy
 
@@ -241,7 +253,7 @@ contact) is an assumption:
 | 45 | 0.26 | 44.3 |
 | 60 | 0.44 | 14.2 |
 
-Contacting customers costs about INR 4,038 per 1,000 orders and targets INR 4,715
+Contacting customers costs about INR 4,038 per 1,000 orders and targets INR 4,716
 of expected loss. The plan therefore pays only if contact prevents roughly 86
 percent of those losses. That is a demanding figure, so contact success should be
 measured in a pilot before the bands are adopted. The bands never cancel an order
@@ -251,3 +263,33 @@ automatically.
 
 `docs/model_card_eta.md`, `docs/model_card_cancel_risk.md`, and
 `docs/decisions.md`, which holds six decision records and the risk register.
+
+## 7. Discussion
+
+**Purpose.** A model in a notebook does not help an operations team. This part makes
+the models callable, stops a bad release, shows when the input data has changed and
+records where the system could harm someone.
+
+**Why it was built this way.** The saved pipelines contain the feature code, so the API
+cannot prepare an order differently from training. The gates test data, models and
+outputs separately, so a failed release names its cause. Both KS and PSI are reported
+because, with thousands of orders, a KS p-value can react to a difference too small to
+matter, while PSI measures its size.
+
+**What the results mean.** Predictions take tens of milliseconds and support answers
+take about eight times longer, because each question runs two neural models. The API
+matches offline predictions exactly. The fairness check found a real problem that the
+accuracy figures did not show.
+
+**What this means for the business.** The predictions are fast enough to use while an
+order is being placed. The oversight bands only save money if contact succeeds in about
+86 percent of cases, so a pilot should come before adoption. Removing `city` from the
+cancellation model costs little and is the clearest improvement to make next.
+
+**Limitations.**
+- Requests were sent one after another from the same computer. The timings do not
+  describe real traffic or a network.
+- Counters are kept in memory, so they restart with the process.
+- The Docker image has not been built.
+- Fairness is measured for city and payment mode only, with few cancellations per group.
+- The INR 45 cost of a support call is an assumption.

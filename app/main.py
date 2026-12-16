@@ -4,7 +4,7 @@ Run from the repository root:
     PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Routing only. Schemas live in app/schemas.py, model loading and prediction in
-app/services.py, and the support assistant in src/support_pipeline.py, so the
+app/services.py, and the support assistant in app/assistant.py, so the
 same code the API serves is the code the Part D evaluations measured.
 
 Error handling returns structured messages and never a stack trace: unexpected
@@ -29,7 +29,7 @@ from mlops.monitoring import monitor
 logger = logging.getLogger("zoi.api")
 
 # Imported after app.services so ChromaDB is already loaded before sklearn.
-from src.support_pipeline import DEFAULT_METHOD, answer_question  # noqa: E402
+from app.assistant import DEFAULT_METHOD, answer_question    # noqa: E402
 
 
 @asynccontextmanager

@@ -777,6 +777,23 @@ def main():
     print(f"Distance missing: n={missing_row[0]} RMSE {missing_row[1]:.4f} "
           f"resid std {missing_row[2]:.4f}")
 
+    # ---- What drives the error (used in the discussion) ----
+    abs_error = np.abs(residuals)
+    within_4, within_8 = (float((abs_error <= m).mean()) for m in (4, 8))
+    known = test["distance_km"].notna().to_numpy()
+    known_rmse = rmse(y_test[known], y_test_pred[known])
+    missing_sq_share = float((residuals[~known] ** 2).sum() / (residuals ** 2).sum())
+    known_city = sorted(
+        ((c, rmse(g[TARGET], g["predicted"]))
+         for c, g in seg[known].groupby("city", observed=True)),
+        key=lambda t: t[1])
+    print(f"Share of test orders within 4 minutes {within_4:.4f}, "
+          f"within 8 minutes {within_8:.4f}")
+    print(f"With a known distance: RMSE {known_rmse:.4f}, by city "
+          f"{[(c, round(v, 4)) for c, v in known_city]}")
+    print(f"Missing-distance orders: {(~known).mean():.4f} of orders, "
+          f"{missing_sq_share:.4f} of the squared error")
+
     # ---- Save the final pipeline ----
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(final_pipe, MODEL_PATH, compress=3)
@@ -1149,20 +1166,51 @@ same precision everywhere.
 
 A typical estimate is off by {final_test_mae:.1f} minutes (mean
 absolute error), and the RMSE of {final_test_rmse:.1f} minutes means
-an occasional miss is larger than that. In other words, if the app
-quotes 45 minutes, the food usually arrives within about
-{final_test_mae:.0f} minutes of that, but the customer should be
-told to allow roughly twice that on a bad day.
+an occasional miss is larger than that. On the test set
+{within_4:.0%} of orders arrived within 4 minutes of the estimate and
+{within_8:.0%} within 8 minutes. If the app quotes 45 minutes, about
+two orders in three arrive between 41 and 49 minutes.
 
 ### Limitations
 
 {least_seg_sentence} Among cities, {least_reliable_city[0]} is the
-worst (RMSE {least_reliable_city[2]:.1f} minutes), so long trips in
-that city are where the estimate should be quoted with the widest
-window. The model also leans on the kitchen's quoted prep time and
+worst (RMSE {least_reliable_city[2]:.1f} minutes), but most of that gap
+comes from orders with no distance. When the distance is known, the
+cities range only from {known_city[0][1]:.1f} to {known_city[-1][1]:.1f}
+minutes. The model also leans on the kitchen's quoted prep time and
 the rider's load at assignment, so if either ever stops being
 available at the moment the estimate is shown (see §2), accuracy
 will drop and the model would need retraining without those features.
+
+### Discussion
+
+**Why Lasso was selected.** Cross-validation chose the penalty strength
+and validation RMSE chose the model family. Run LASSO-02 has a slightly
+lower validation RMSE ({lasso2_val:.4f} against {lasso_val:.4f}), but its
+cross-validation error is higher ({lasso_second[1]:.4f} against
+{lasso_cv_mean:.4f}). Cross-validation uses every training order instead
+of one split, so the first setting was kept. The four linear models are
+within {max(lin_val, ridge_val, elnet_val) - lasso_val:.2f} minutes of each other
+on validation, so Lasso is not clearly more accurate than the others. It
+is preferred because it also removes {len(lasso_zero_names)} coefficients.
+
+**Why simpler models won.** The large gap is between model families:
+{lasso_val:.2f} minutes for Lasso, {xgb_val_rmse:.2f} for XGBoost,
+{rs_best_val:.2f} for the best random forest and {knn_val:.2f} for kNN. The
+generator adds the effect of distance, preparation time, rider load and
+weather, which is the form a linear model assumes. Trees must approximate
+a straight line with steps. kNN gives every scaled column the same weight,
+including columns that have no effect on delivery time.
+
+**What the error consists of.** Orders with no distance are
+{(~known).mean():.1%} of the test set but cause {missing_sq_share:.0%} of the
+squared error. Without them the test RMSE is {known_rmse:.2f} minutes. A
+better algorithm cannot recover a distance that was never recorded.
+
+**What this means for the business.** Recording the distance on every
+order would improve estimates more than any model tested here. The app
+should quote a range and widen it with distance. Experiments 2 and 6 in
+`docs/scientific_model_improvements.md` measure how wide it should be.
 
 ## 13. Artefact
 

@@ -24,6 +24,9 @@ Residuals: mean -0.0450 | std 4.9184
 RMSE by city: [('Bengaluru', 4.6189), ('Delhi', 4.7394), ('Hyderabad', 4.9281), ('Mumbai', 4.8216), ('Pune', 5.4666)]
 RMSE by band: [('short', 3.5894), ('medium', 4.199), ('long', 5.5861)]
 Distance missing: n=91 RMSE 13.7904 resid std 13.8380
+Share of test orders within 4 minutes 0.6643, within 8 minutes 0.9260
+With a known distance: RMSE 4.1974, by city [('Delhi', 4.0099), ('Bengaluru', 4.0489), ('Hyderabad', 4.1098), ('Mumbai', 4.3587), ('Pune', 4.4258)]
+Missing-distance orders: 0.0380 of orders, 0.2992 of the squared error
 Model saved: models\eta_pipeline.joblib (3,468 bytes, 0.00 MB) SHA-256 0fbd500b315bae850e2fa1eca3b59aafff9d0de99c05525de25dda52a810bd2b
 Load check: 5 test rows predicted: [49.7, 57.1, 58.9, 35.3, 58.5]
 Report written: reports\partB_eta_model.md

@@ -342,20 +342,51 @@ same precision everywhere.
 
 A typical estimate is off by 3.5 minutes (mean
 absolute error), and the RMSE of 4.9 minutes means
-an occasional miss is larger than that. In other words, if the app
-quotes 45 minutes, the food usually arrives within about
-4 minutes of that, but the customer should be
-told to allow roughly twice that on a bad day.
+an occasional miss is larger than that. On the test set
+66% of orders arrived within 4 minutes of the estimate and
+93% within 8 minutes. If the app quotes 45 minutes, about
+two orders in three arrive between 41 and 49 minutes.
 
 ### Limitations
 
 The least reliable segment is the orders with a missing `distance_km` (RMSE 13.8 minutes, 2.8x the overall 4.9), far worse than even the long-distance band (5.6 minutes): with no distance the model falls back to the median distance and the estimate is essentially a guess, so for those orders the app should show a very wide window, or mark the estimate provisional until the distance is known. Among cities, Pune is the
-worst (RMSE 5.5 minutes), so long trips in
-that city are where the estimate should be quoted with the widest
-window. The model also leans on the kitchen's quoted prep time and
+worst (RMSE 5.5 minutes), but most of that gap
+comes from orders with no distance. When the distance is known, the
+cities range only from 4.0 to 4.4
+minutes. The model also leans on the kitchen's quoted prep time and
 the rider's load at assignment, so if either ever stops being
 available at the moment the estimate is shown (see §2), accuracy
 will drop and the model would need retraining without those features.
+
+### Discussion
+
+**Why Lasso was selected.** Cross-validation chose the penalty strength
+and validation RMSE chose the model family. Run LASSO-02 has a slightly
+lower validation RMSE (4.7758 against 4.7789), but its
+cross-validation error is higher (4.7963 against
+4.7917). Cross-validation uses every training order instead
+of one split, so the first setting was kept. The four linear models are
+within 0.01 minutes of each other
+on validation, so Lasso is not clearly more accurate than the others. It
+is preferred because it also removes 8 coefficients.
+
+**Why simpler models won.** The large gap is between model families:
+4.78 minutes for Lasso, 4.97 for XGBoost,
+5.21 for the best random forest and 6.87 for kNN. The
+generator adds the effect of distance, preparation time, rider load and
+weather, which is the form a linear model assumes. Trees must approximate
+a straight line with steps. kNN gives every scaled column the same weight,
+including columns that have no effect on delivery time.
+
+**What the error consists of.** Orders with no distance are
+3.8% of the test set but cause 30% of the
+squared error. Without them the test RMSE is 4.20 minutes. A
+better algorithm cannot recover a distance that was never recorded.
+
+**What this means for the business.** Recording the distance on every
+order would improve estimates more than any model tested here. The app
+should quote a range and widen it with distance. Experiments 2 and 6 in
+`docs/scientific_model_improvements.md` measure how wide it should be.
 
 ## 13. Artefact
 

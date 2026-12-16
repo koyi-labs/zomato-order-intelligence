@@ -5,10 +5,11 @@ Run from the repository root (the policy index must exist):
 
 Each experiment states its decision rule in RULES. The rules for E2 to E6 were
 written before their results were seen. E1 follows up the Part E fairness finding,
-so its main result was already known. Choices use training or development data.
+so its main result was already known. For E8 the coefficients were known when the rule was
+written, but no performance figure was. Choices use training or development data.
 The test set and the golden questions only report. One row per result goes to
-experiments/betterment_experiments.csv. Rows E1 to E6 are rewritten on every run.
-Rows E7 belong to scripts/research_generation.py and are kept.
+experiments/betterment_experiments.csv. Rows E1 to E6 and E8 are rewritten on every
+run. Rows E7 belong to scripts/research_generation.py and are kept.
 """
 
 import csv
@@ -55,6 +56,8 @@ RULES = {
           "out-of-fold cost at its own tuned threshold.",
     "E6": "Call the windows valid if test coverage is within 2 points of nominal "
           "at 80, 90 and 95 percent.",
+    "E8": "Recommend training without the abnormal baskets only if mean PR-AUC over "
+          "25 folds rises and out-of-fold cost at its own tuned threshold falls.",
 }
 LOG = []
 
@@ -328,6 +331,88 @@ def split_conformal(train, test, model):
     print(f"Rule met: {'yes' if ok else 'no'}.")
 
 
+def abnormal_baskets(train, test, model):
+    print(f"\n## E8. Training without the abnormal baskets\nRule: {RULES['E8']}\n")
+    y, yt = train["cancelled"].to_numpy(), test["cancelled"].to_numpy()
+    value = train["order_value_inr"].to_numpy()
+
+    def normal(v):                    # the Part C z-score rule, from fitted rows only
+        return v <= v.mean() + 3 * v.std(ddof=1)
+
+    def fit(rows, drop):
+        rows = rows[normal(value[rows])] if drop else rows
+        return clone(model).fit(train.iloc[rows], y[rows])
+
+    everything = np.arange(len(y))
+    names = ("served", "without abnormal baskets")
+    quote = pd.DataFrame([dict(
+        restaurant_id=42, city="Pune", items=3, order_value_inr=v, distance_km=8.0,
+        prep_time_min=18.0, rider_load=4.0, weather="clear", payment_mode="cod",
+        promo_used=0, order_ts=pd.Timestamp("2026-02-14 19:30"))
+        for v in (300.0, 1500.0)])
+    out, after, ap = {}, {}, {}
+    limit = value.mean() + 3 * value.std(ddof=1)
+    for name, drop in zip(names, (False, True)):
+        scores = []
+        for repeat in range(5):
+            folds = StratifiedKFold(5, shuffle=True, random_state=SEED + repeat)
+            oof = np.zeros(len(y))
+            for tr, va in folds.split(train, y):
+                oof[va] = fit(tr, drop).predict_proba(train.iloc[va])[:, 1]
+                scores.append(average_precision_score(y[va], oof[va]))
+            if repeat == 0:
+                first = oof
+        ap[name] = np.array(scores)
+        t = min(GRID, key=lambda g: cost(y, first >= g))
+        m = fit(everything, drop)
+        p = m.predict_proba(test)[:, 1]
+        scale = m[1].named_transformers_["num"].named_steps["scaler"].scale_
+        slope = dict(zip(m[1].transformers_[0][2],
+                         m[-1].coef_.ravel()[:len(scale)] / scale))
+        low, high = m.predict_proba(quote)[:, 1]
+        out[name] = {
+            "mean PR-AUC, 25 folds": ap[name].mean(), "tuned threshold": t,
+            "training cost per 1,000": cost(y, first >= t),
+            "log-odds per INR 1,000 of order value": slope["order_value_inr"] * 1000,
+            "log-odds per item": slope["items"],
+            "risk, example order at INR 300": low,
+            "risk, example order at INR 1,500": high,
+            "test PR-AUC": average_precision_score(yt, p),
+            "test recall": (p >= t)[yt == 1].mean(),
+            "test cost per 1,000": cost(yt, p >= t)}
+        # Diagnostics added after the result, to explain it. Not part of the rule.
+        ok_tr, big = normal(value), test["order_value_inr"].to_numpy() > limit
+        after[name] = {
+            "training PR-AUC, normal orders only":
+                average_precision_score(y[ok_tr], first[ok_tr]),
+            "test PR-AUC, normal orders only":
+                average_precision_score(yt[~big], p[~big]),
+            "test cost per 1,000, normal orders only": cost(yt[~big], p[~big] >= t),
+            "mean risk given to abnormal test baskets": p[big].mean()}
+    dropped = ~normal(value)
+    print(f"Abnormal baskets in training: {dropped.sum()} of {len(y)}, cancellation "
+          f"rate {y[dropped].mean():.4f} against {y[~dropped].mean():.4f} for the rest.\n")
+    print("| measure | " + " | ".join(names) + " |\n| --- | ---: | ---: |")
+    for k in out["served"]:
+        print(f"| {k} | " + " | ".join(f"{out[n][k]:.4f}" for n in names) + " |")
+        for n in names:
+            record("E8", n, k, out[n][k])
+    a, b = (out[n] for n in names)
+    diff = ap[names[1]] - ap[names[0]]
+    ok = diff.mean() > 0 and b["training cost per 1,000"] < a["training cost per 1,000"]
+    print(f"\nPR-AUC change over folds: mean {diff.mean():+.4f}, better in "
+          f"{(diff > 0).sum()} of {len(diff)} folds.")
+    print(f"Rule met: {'yes' if ok else 'no'}. The served model is unchanged.")
+    print("\nWhy the result came out this way (added after it was seen)")
+    print("| measure | " + " | ".join(names) + " |\n| --- | ---: | ---: |")
+    for k in after["served"]:
+        print(f"| {k} | " + " | ".join(f"{after[n][k]:.4f}" for n in names) + " |")
+        for n in names:
+            record("E8", n, k, after[n][k])
+    big = test["order_value_inr"].to_numpy() > limit
+    print(f"Abnormal test baskets: {big.sum()}, of which {yt[big].sum()} were cancelled.")
+
+
 def main():
     train, test = (pd.read_csv(ROOT / "data" / f"{n}.csv",
                                parse_dates=["order_ts"]) for n in ("train", "test"))
@@ -339,6 +424,7 @@ def main():
     first_document()
     calibration(train, test, cancel)
     split_conformal(train, test, eta)
+    abnormal_baskets(train, test, cancel)
     path = ROOT / "experiments" / "betterment_experiments.csv"
     if path.exists():
         with open(path, newline="", encoding="utf-8") as fh:

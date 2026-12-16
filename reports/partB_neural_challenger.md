@@ -121,6 +121,24 @@ every order and cost INR 12466.56.
 
 Keep the Stage 2 logistic regression. The MLP does not beat it on business cost under the same threshold rule. It was trained on only 80% of the training data, its probabilities are shifted by the positive-class weighting, and it offers no coefficients to audit. The cancellation signal in this data is mostly linear, so the extra capacity adds nothing. Revisit a neural model only with materially more data and richer features.
 
+### Discussion
+
+A network can learn interactions that logistic regression cannot, so it was a
+fair test of whether the linear model was missing something. The result gives no
+sign of that. On the test set the MLP misses 7 more cancellations and raises
+20 more false flags, which costs INR 476.59 more per 1,000 orders.
+
+Two patterns in the training table explain why. Training loss keeps falling to
+the last epoch, while validation PR-AUC stops improving after epoch 13. That is
+overfitting, and early stopping limits it. Validation PR-AUC also moves up and
+down between epochs, because the validation set holds only 125 cancellations.
+The best epoch was picked from that noisy series, so its 0.3071 is probably
+optimistic. The test value is 0.2677.
+
+For the business, the simpler model is cheaper to run, easier to explain and
+better on this evidence. The network would add a second framework to the serving
+path without a measured benefit.
+
 ## 9. Limitations
 
 The MLP trained on 80% of the training data while the Stage 2 pipeline

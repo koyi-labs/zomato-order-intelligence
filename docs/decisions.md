@@ -78,6 +78,7 @@ known problem. People, not the model, decide on high-risk orders.
 | Assistant quotes a real but wrong policy | High (3 of 16) | High | Citation shown, similarity threshold | Better first-rank selection; more human raters, as one rater and the judge agreed on only 3 of 8 |
 | City bias in cancellation flags | High (ratio 0.6959) | Medium | Reported per city, people decide in the top band | Drop `city` in a future version |
 | Input data breaks upstream | Medium | High | Data-quality gate, KS and PSI checks | Run the drift check daily |
+| Abnormal baskets distort the cancellation model | High (measured) | Medium | Disclosed in the model card, people decide in the top band | Send abnormal baskets to review and train on the rest (experiment 8) |
 | Costs behind the threshold are wrong | Medium | High | Costs stated, sweep is repeatable | Confirm costs with operations; experiment 3 shows up to 73% extra cost |
 | Prompt injection reworded past the filter | Medium (2 of 10 missed) | Low | Two-level input guard, answers limited to policy text | Extend the test set with new rewordings |
 | Tampered model file runs code on load | Low | High | SHA-256 recorded for each artefact | Check the hash before loading |

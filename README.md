@@ -23,7 +23,7 @@ All figures are on held-out data unless stated otherwise.
 | D. Assistant | 13 of 16 golden questions cite the right policy; ticket triage accuracy 0.74 | `reports/partD_support_assistant.md` |
 | E. Service | API matches offline predictions; release gates pass; fairness check flagged | `reports/partE_serving_and_responsible_ai.md` |
 
-Beyond the assignment, `docs/scientific_model_improvements.md` describes seven further
+Beyond the assignment, `docs/scientific_model_improvements.md` describes eight further
 experiments, and `docs/real_world_operational_scenarios.md` tests twelve simulated
 situations, such as heavy rain, broken requests and a failed release check.
 
@@ -32,6 +32,9 @@ situations, such as heavy rain, broken requests and a failed release check.
 - The cancellation model uses `city`, and its selection ratio across cities is
   0.696, below the 0.80 guideline. Removing `city` raises it to 0.921. The served
   model still includes it.
+- A small number of abnormal baskets in the training data give order value the wrong
+  direction in the cancellation model. For the same number of items, a more expensive
+  order receives a lower risk, when it should be higher.
 - Three of 16 golden questions receive a real policy that does not answer them.
 - The assistant refuses only 1 of 4 test questions that sound like food delivery but
   are not covered by any policy.
@@ -56,7 +59,7 @@ situations, such as heavy rain, broken requests and a failed release check.
 | `tests/` | API checks |
 | `reports/` | One report per Part or stage |
 | `reports/metrics/` | Printed output of each evaluation script |
-| `docs/` | Verification log, model cards, decisions, rubric matrix, further experiments and scenarios |
+| `docs/` | Source of each reported number (`metric_traceability.md`), verification log, model cards, decisions, rubric matrix, further experiments and scenarios |
 
 `logs/` and `chroma_store/` are created locally and are not committed.
 
@@ -119,7 +122,7 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/partD_tune_relevance.py` | `Selected answerability threshold: -6` |
 | `scripts/partD_oos.py` | `Selected threshold: 0.30` |
 | `scripts/partD_rag_eval.py` | `hybrid 16 0 13` |
-| `scripts/partD_guardrails.py` | `correct action: 8 of 8` |
+| `scripts/partD_guardrails.py --model` | `correct action: 8 of 8` |
 | `scripts/partD_judge.py` | `accuracy`, 4.3750 |
 | `scripts/partD_human_agreement.py` | `original ratings: mean absolute difference 1.8750` |
 | `scripts/partE_eta_confidence.py` | `wrote models/eta_confidence.json` |

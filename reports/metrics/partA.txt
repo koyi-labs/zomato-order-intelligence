@@ -18,4 +18,6 @@ Test 1 Shapiro clear W=0.9619 p=4.316e-10; rain W=0.9763 p=3.072e-07; Mann-Whitn
 Test 2 Kruskal-Wallis test stat=2.9936 p=0.5589
 Test 3 chi-square stat=182.2249 dof=3 p=2.917e-39
 Test 4 mean ETA 53.9166, 95% CI (53.6249, 54.2083)
+Cancellation rate, cash on delivery 0.1356, other modes 0.0489
+Mean delivery time, clear 51.5229, rain 57.4687 | training rows with imputed weather 193
 Report written: reports/partA_data_audit.md

@@ -86,7 +86,7 @@ Test @ chosen threshold 0.10: cost INR 5280.10 / 1,000 | recall 0.5987 | precisi
 Test @ 0.5: cost INR 7267.98 / 1,000 | recall 0.0828 | precision 0.6500 | CM [[2228, 7], [144, 13]]
 Chosen model (Logistic regression (default)) test PR-AUC 0.3387 | ROC-AUC 0.8060
 SHAP backend: XGBoost 3.4.1 built-in TreeSHAP (pred_contribs)
-SHAP (XGBoost (fitted for this task; not the chosen model)): base value (log-odds) 0.4029 | values shape (2392, 36)
+SHAP (XGBoost (fitted for this task, not the chosen model)): base value (log-odds) 0.4029 | values shape (2392, 36)
 SHAP global top 5 (mean |value|): [('order_value_inr', 0.6116), ('distance_km', 0.6031), ('rider_load', 0.5759), ('payment_mode_cod', 0.4348), ('promo_used', 0.2876)]
 SHAP highest risk order 104817: P(cancel)=0.9627 base=0.4029 margin=3.2511 recon=3.2511 diff=8.05e-07
     rider_load: +1.2757
@@ -100,6 +100,8 @@ SHAP lowest risk order 108900: P(cancel)=0.0008 base=0.4029 margin=-7.1583 recon
     order_value_inr: -2.7263
     avg_prep_min: -1.4447
     distance_km: -0.8433
+Flagged per 1,000 test orders 180.6 | cost if nothing is flagged INR 7876.25 / 1,000
+Coefficients (standardised): items +0.7443, order_value_inr -0.7477 | training correlation between them 0.8780
 Model saved: models\cancel_pipeline.joblib (3,572 bytes, 0.00 MB) SHA-256 001c6e38ae2d934a5bb6884070f9d28f43d4482e838cf8f2defe20b4f91b3bc5
 Load check: 5 test rows predicted probabilities: [0.019, 0.2006, 0.0114, 0.0074, 0.5313]
 Threshold saved: models\cancel_threshold.json (threshold 0.10)
