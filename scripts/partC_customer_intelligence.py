@@ -4,11 +4,11 @@ and a restaurant recommender.
 Run from the repository root:
     PYTHONPATH=. python scripts/partC_customer_intelligence.py
 
-Three analyses on the Part A data:
+This script runs three analyses on the Part A data:
 
-  1. Segmentation: the four customer behavioural columns
+  1. Segmentation: the four customer behavioral columns
      (monthly_orders, avg_order_value_inr, promo_share,
-     late_night_share) are standardised and clustered with K-Means
+     late_night_share) are standardized and clustered with K-Means
      for K = 2..7 (10 inits, seed 42). K is chosen using both the
      WCSS elbow and the Dunn index computed from its definition.
      Segments are profiled on unscaled means and given business
@@ -24,8 +24,8 @@ Three analyses on the Part A data:
      true positives, precision, recall, F1. Isolation-forest
      sensitivity at contamination 0.005 / 0.01 / 0.02 is reported.
   3. Recommender on data/interactions.csv: sparsity, a 20% rating
-     holdout (seed 42), user mean-centring, item-item cosine
-     similarity on the centred columns, neighbours = positive
+     holdout (seed 42), user mean-centering, item-item cosine
+     similarity on the centered columns, neighbors with positive
      similarity, top 10, ties broken by smaller restaurant ID,
      fallbacks to the user mean then the global mean. Global-mean
      vs item-based test RMSE, then a refit on all ratings for top-5
@@ -46,7 +46,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 SEED = 42
-BEHAVIOURAL_COLS = [
+BEHAVIORAL_COLS = [
     "monthly_orders",
     "avg_order_value_inr",
     "promo_share",
@@ -94,41 +94,42 @@ def segment_name_and_action(profile_row, profiles):
     Deterministic rules on the unscaled profile means, so the names
     in the report always match the numbers above them."""
     is_max = {
-        col: profile_row[col] >= profiles[col].max() for col in BEHAVIOURAL_COLS
+        col: profile_row[col] >= profiles[col].max() for col in BEHAVIORAL_COLS
     }
     is_min = {
-        col: profile_row[col] <= profiles[col].min() for col in BEHAVIOURAL_COLS
+        col: profile_row[col] <= profiles[col].min() for col in BEHAVIORAL_COLS
     }
     if is_max["late_night_share"] and is_max["avg_order_value_inr"]:
         return (
             "Late-night premium diners",
-            "Protect the late-night experience (rider availability and "
-            "restaurant choice after 10 pm) and sell premium bundles; "
-            "this segment pays full price, so do not discount it.",
+            "Maintain reliable late-night service through rider "
+            "availability and restaurant choice after 10 pm, and offer "
+            "premium bundles. This segment uses few promotions, so "
+            "discounts are not recommended.",
         )
     if is_max["promo_share"] and is_max["monthly_orders"]:
         return (
             "Frequent promo-driven regulars",
-            "Keep a targeted promo calendar for this segment and test "
-            "shallower discounts plus loyalty points, so frequency "
-            "survives with less margin given away.",
+            "Maintain targeted promotions for this segment, and test "
+            "smaller discounts combined with loyalty points to protect both "
+            "order frequency and margin.",
         )
     if is_min["monthly_orders"] and is_min["avg_order_value_inr"]:
         return (
             "Occasional budget orderers",
-            "Low-cost reactivation only (push/email nudges, first-order-"
-            "of-the-month offers); do not spend rider incentives or deep "
-            "discounts here until frequency rises.",
+            "Use low-cost reactivation methods, such as push notifications, "
+            "email reminders and an offer on the first order of the month. "
+            "Avoid large discounts until order frequency increases.",
         )
     return (
         "Mixed regulars",
-        "Monitor monthly; no dedicated spend until a clearer trait "
-        "emerges.",
+        "Review this segment monthly, and allocate no dedicated budget "
+        "until a clear pattern appears.",
     )
 
 
 def segmentation(customers):
-    X = StandardScaler().fit_transform(customers[BEHAVIOURAL_COLS])
+    X = StandardScaler().fit_transform(customers[BEHAVIORAL_COLS])
     rows = []
     fits = {}
     for k in range(2, 8):
@@ -162,7 +163,7 @@ def segmentation(customers):
     chosen_k = elbow_k
 
     km = fits[chosen_k]
-    profiles = customers[BEHAVIOURAL_COLS].groupby(km.labels_).mean()
+    profiles = customers[BEHAVIORAL_COLS].groupby(km.labels_).mean()
     profiles["n_customers"] = np.bincount(km.labels_)
     names_actions = [
         segment_name_and_action(profiles.loc[c], profiles)
@@ -265,31 +266,31 @@ def anomaly_detection():
 # 3. Recommender
 # ----------------------------------------------------------------------
 def build_recommender(ratings):
-    """User means, centred rating matrix, item-item cosine similarity
-    on the centred columns (missing entries count as 0 after
-    centring, i.e. 'this user would rate it at their own mean')."""
+    """User means, centered rating matrix, item-item cosine similarity
+    on the centered columns (missing entries count as 0 after
+    centering, which assumes the user's own mean rating)."""
     user_means = ratings.groupby("user_id")["rating"].mean()
     pivot = ratings.pivot_table(
         index="user_id", columns="restaurant_id", values="rating"
     )
-    centred = pivot.sub(user_means, axis=0)
-    matrix = centred.fillna(0).to_numpy()
+    centered = pivot.sub(user_means, axis=0)
+    matrix = centered.fillna(0).to_numpy()
     norms = np.linalg.norm(matrix, axis=0)
     norms[norms == 0] = 1.0
     similarity = (matrix.T @ matrix) / np.outer(norms, norms)
-    return user_means, pivot, centred, similarity
+    return user_means, pivot, centered, similarity
 
 
 def predict_rating(model, global_mean, user_id, restaurant_id):
-    user_means, pivot, centred, similarity = model
+    user_means, pivot, centered, similarity = model
     items = list(pivot.columns)
     if user_id not in user_means.index:
         return float(global_mean)
     if restaurant_id not in items:
         return float(user_means[user_id])
     target = items.index(restaurant_id)
-    rated = centred.loc[user_id].dropna()
-    # Neighbour rule, exactly: positive similarity only, top 10,
+    rated = centered.loc[user_id].dropna()
+    # Neighbor rule: positive similarity only, top 10,
     # ties broken by smaller restaurant ID.
     candidates = [
         (similarity[target, items.index(r)], r)
@@ -413,16 +414,17 @@ def write_report(seg, ano, rec):
     )
 
     deployment = (
-        "Deploy the z-score rule: it has the best F1 in the table (1.0000 "
-        "against 0.9750) and is the easiest to explain. A z-score rule fails "
-        "under strong skew and when many extreme values inflate the mean and "
-        "standard deviation that they are judged against (masking). Both "
-        "conditions are present here: order value has a skewness of 10.58 and "
-        "its standard deviation, INR 2,721, is inflated by the injected "
-        "baskets. The rule still works only because those baskets sit far "
-        "above its cut-off of about INR 9,184; a fraudulent INR 6,000 basket "
-        "would pass. Run the isolation forest beside it as a weekly review "
-        "list, and switch if smaller abnormal baskets appear."
+        "Deploy the z-score rule. It has the highest F1 score in the table "
+        "(1.0000 compared with 0.9750) and is the easiest detector to explain. "
+        "A z-score rule can fail when the data is strongly skewed or when "
+        "extreme values inflate the mean and standard deviation used to judge "
+        "them (masking). Both conditions exist here. Order "
+        "value has a skewness of 10.58, and the injected baskets inflate its "
+        "standard deviation to INR 2,721. The rule succeeds only because those "
+        "baskets are far above the limit of about INR 9,184. A fraudulent "
+        "basket of INR 6,000 would not be detected. Also run the isolation "
+        "forest to produce a weekly review list, and adopt it if smaller "
+        "abnormal baskets appear."
     )
     assert len(deployment.split()) <= 120
 
@@ -430,31 +432,26 @@ def write_report(seg, ano, rec):
 
 ## 1. Customer segmentation
 
-The four behavioural columns (monthly_orders, avg_order_value_inr,
-promo_share, late_night_share) for {int(seg['profiles']['n_customers'].sum())}
-customers are standardised (zero mean, unit variance) so no column
-dominates distance by its units, then clustered with K-Means
-(10 inits, seed 42) for K = 2..7. The Dunn index is computed from its
-definition: the smallest between-cluster point distance divided by the
-largest within-cluster diameter, on the scaled features.
+Four behavioral columns describe {int(seg['profiles']['n_customers'].sum())} customers: `monthly_orders`,
+`avg_order_value_inr`, `promo_share` and `late_night_share`. Each column was standardized to
+zero mean and unit variance so that differences in units do not affect the distances. The
+customers were then clustered with K-Means for values of K from 2 to 7, using 10
+initializations and seed 42. The Dunn index was computed from its definition on the scaled
+features. It is the smallest distance between points in different clusters divided by the
+largest cluster diameter.
 
 | K | WCSS | Dunn index | Cluster sizes |
 |---|---|---|---|
 {k_table}
 
-K is chosen using both criteria. The WCSS elbow is at
-K = {seg['chosen_k']}: WCSS falls {seg['drops'][seg['chosen_k']]:.1%}
-from K = {seg['chosen_k'] - 1} to K = {seg['chosen_k']} and only
-single-digit percentages after that. The Dunn index also peaks at
-K = {seg['chosen_k']} ({max(r['dunn'] for r in seg['rows']):.4f},
-against at most
-{sorted((r['dunn'] for r in seg['rows']), reverse=True)[1]:.4f} for any
-other K), so the segments are simultaneously the elbow choice and the
-most compact-and-separated choice. The script asserts the two criteria
-agree.
+Both criteria were used to choose K. The WCSS elbow occurs at K = {seg['chosen_k']}, where WCSS falls by
+{seg['drops'][seg['chosen_k']]:.1%} between K = {seg['chosen_k'] - 1} and K = {seg['chosen_k']}. Each further increase in K reduces it by less than 10%.
+The Dunn index is also highest at K = {seg['chosen_k']}, with a value of {max(r['dunn'] for r in seg['rows']):.4f} compared with at most
+{sorted((r['dunn'] for r in seg['rows']), reverse=True)[1]:.4f} for any other K. The selected segments are therefore both compact and well separated.
+The script includes an assertion that the two criteria agree.
 
-Segment profiles on unscaled means, with a business name and one
-action each:
+The following table shows the mean of each unscaled feature by segment, together with a
+business name and one recommended action.
 
 | Segment | Customers | Monthly orders | Avg value (INR) | Promo share | Late-night share | Action |
 |---|---|---|---|---|---|---|
@@ -462,36 +459,36 @@ action each:
 
 ## 2. PCA view of the segments
 
-PCA on the same scaled features: explained variance ratios
+PCA was applied to the same scaled features. The explained variance ratios are
 {', '.join(f'{v:.4f}' for v in seg['explained'])}, cumulative
-{', '.join(f'{v:.4f}' for v in seg['cumulative'])}. Reaching 95% of
-variance needs {seg['n_for_95']} components. The first two alone keep
-{seg['cumulative'][1]:.1%}. Segment centroids projected into PC1-PC2:
+{', '.join(f'{v:.4f}' for v in seg['cumulative'])}. At least
+{seg['n_for_95']} components are required to retain 95% of the variance. The first two components retain
+{seg['cumulative'][1]:.1%}. The segment centroids have the following coordinates on these two components:
 
 | Segment | PC1 | PC2 |
 |---|---|---|
 {centroid_rows}
 
-The centroids sit far apart in the plane, consistent with the Dunn
-result. Limitation: PCA is a linear, variance-maximising projection.
-Its axes are statistical directions, not business levers. The 2D view
-discards the remaining {1 - seg['cumulative'][1]:.1%} of variance and
-distorts true distances, and the components themselves depend on the
-standardisation choice. It is a visualisation and sanity check, not
-evidence about what causes customers to behave differently.
+The centroids are far apart in this two-dimensional view, which is consistent with the Dunn
+index. PCA has several limitations. It is a linear projection that maximizes variance, so
+its axes are statistical directions and do not correspond to business variables. The
+two-dimensional view omits the remaining {1 - seg['cumulative'][1]:.1%} of the variance and distorts some
+distances. The components also depend on how the features were standardized. PCA is therefore
+useful for visualizing the segments, but it does not explain why customers behave
+differently.
 
 ## 3. Anomaly detection
 
-Cleaned orders, train + test together ({ano['n_orders']} rows),
-numerics median-imputed. Ground truth is the {ano['n_true']} injected
-anomalies in `data/anomaly_truth.csv` (baskets of 25-39 items,
-INR 14,000-40,000). Order value has mean INR {ano['value_mean']:.0f},
-standard deviation INR {ano['value_std']:.0f} and maximum INR
-{ano['value_max']:.0f}, so the |z| > 3 rule flags values above about
-INR {ano['z_threshold']:.0f}. The IQR fences are INR {ano['lower']:.0f}
-to INR {ano['upper']:.0f} (Q1 {ano['q1']:.0f}, Q3 {ano['q3']:.0f}).
-The isolation forest uses items, order value, distance, prep time and
-rider load at contamination 0.01, seed 42.
+This analysis uses all {ano['n_orders']} cleaned orders from the training and test sets. Missing
+numeric values were replaced with the median. The ground truth consists of the {ano['n_true']} injected
+anomalies in `data/anomaly_truth.csv`, which are baskets of 25 to 39 items worth INR 14,000
+to INR 40,000. Order value has a mean of INR {ano['value_mean']:.0f},
+a standard
+deviation of INR {ano['value_std']:.0f} and a maximum of INR {ano['value_max']:.0f}. The |z| > 3 rule therefore flags
+values above approximately INR {ano['z_threshold']:.0f}. The IQR limits are INR {ano['lower']:.0f} and INR
+{ano['upper']:.0f}, based on Q1 = {ano['q1']:.0f} and Q3 = {ano['q3']:.0f}. The isolation forest uses the number of
+items, order value, distance, preparation time and rider load, with a contamination of 0.01
+and seed 42.
 
 | Detector | Flagged | True positives | Precision | Recall | F1 |
 |---|---|---|---|---|---|
@@ -499,87 +496,86 @@ rider load at contamination 0.01, seed 42.
 | IQR rule (order value) | {iqr['flagged']} | {iqr['tp']} | {iqr['precision']:.4f} | {iqr['recall']:.4f} | {iqr['f1']:.4f} |
 | Isolation forest (contamination 0.01) | {ano['sensitivity'][0.01]['flagged']} | {ano['sensitivity'][0.01]['tp']} | {ano['sensitivity'][0.01]['precision']:.4f} | {ano['sensitivity'][0.01]['recall']:.4f} | {ano['sensitivity'][0.01]['f1']:.4f} |
 
-Isolation-forest sensitivity: contamination is effectively a flag
-budget: at 0.005 it may only flag about 60 orders, so recall is capped
-near 0.5 however good the ranking. At 0.02 it must flag about 240, so
-precision is capped near 0.5. The 0.01 setting matches the true
-anomaly rate (120 of {ano['n_orders']}) and lands near-perfect.
+The contamination parameter determines how many orders the isolation forest flags. At 0.005,
+it flags about 60 orders, so recall cannot exceed approximately 0.5. At 0.02, it flags about
+240 orders, so precision cannot exceed approximately 0.5. The value 0.01 matches the true
+anomaly rate of 120 in 11,960 orders, which explains the high precision and recall.
 
 | Contamination | Flagged | True positives | Precision | Recall | F1 |
 |---|---|---|---|---|---|
 {sens_rows}
 
-Deployment note: {deployment}
+**Deployment recommendation.** {deployment}
 
 ## 4. Restaurant recommender
 
-`data/interactions.csv` holds {rec['n_ratings']} ratings from
-{rec['n_users']} users over {rec['n_items']} restaurants. Sparsity is
-{rec['sparsity']:.4f}, so about {rec['sparsity']:.0%} of the
-user-restaurant matrix is empty. A 20% rating holdout (seed 42) gives
-{rec['n_train']} train and {rec['n_test']} test ratings. Method: user
-mean-centring on the training ratings, item-item cosine similarity on
-the centred columns (missing entries count as 0 after centring),
-neighbours restricted to positive similarity, top 10, ties broken by
-smaller restaurant ID. The prediction is the user mean plus the
-similarity-weighted average of the user's centred ratings on the
-neighbours, falling back to the user mean, then the global mean, when
-no neighbour or no user history exists.
+The file `data/interactions.csv` contains {rec['n_ratings']} ratings from {rec['n_users']} users for
+{rec['n_items']} restaurants. The sparsity is {rec['sparsity']:.4f}, which means that about
+{rec['sparsity']:.0%} of the user-restaurant matrix is empty. Holding out 20% of the ratings with
+seed 42 gives {rec['n_train']} training ratings and {rec['n_test']} test ratings.
+
+The method has three steps. First, each user's mean training rating is subtracted from that
+user's ratings. Second, cosine similarity is computed between the centered restaurant
+columns, with missing entries treated as 0. Third, the prediction combines the user's mean
+with the similarity-weighted average of the user's centered ratings for the neighboring
+restaurants. The neighbors are the 10 most similar restaurants with positive similarity that
+the user has rated, and ties are broken by the smaller restaurant ID. If no neighbor exists,
+the prediction is the user's mean. If the user has no history, it is the global mean.
 
 | Model | Test RMSE |
 |---|---|
 | Global mean ({rec['global_mean']:.3f}) | {rec['global_rmse']:.4f} |
 | Item-based collaborative filtering | {rec['item_rmse']:.4f} |
 
-Refit on all ratings, top-5 recommendations (already-rated excluded,
-predicted rating in brackets):
+The recommender was then refitted on all ratings. The table lists the five highest predicted
+ratings for each user, excluding restaurants that the user has already rated:
 
 | User | Top 5 (restaurant_id, predicted rating) |
 |---|---|
 {top5_rows}
 
-User 3's list is the fallback made visible: every candidate predicts
-at the same value, so the tie-break by smaller restaurant ID decides
-the order. This is a sign that this user has too little usable
-neighbour signal, not a personalised ranking.
+The list for user 3 shows the effect of the fallback rule. Every candidate has the same
+predicted rating, so the order is determined only by restaurant ID. This user has too few
+useful neighbors, and the list is not a personalized ranking.
 
 ### Discussion
 
-**Segmentation.** K-Means suits this data because all four columns are numeric and
-become comparable after scaling. The choice of K is clear here because the
-generator creates three customer groups. Real customers usually overlap more, so
-the two criteria may disagree and the choice would need judgement. For the
-business, the groups differ enough to justify testing different offers. The
-late-night group has the highest average order value and uses few promotions, while
-the frequent group uses them on almost half of its orders. The actions in section 1 are proposals and have not been tested.
+**Segmentation.** K-Means is suitable for this data because all four columns are numeric and
+comparable after scaling. The choice of K is clear because the data generator creates three
+customer groups. Real customer groups usually overlap more, so the two criteria might
+disagree and the choice of K would require judgment. The differences between the groups are
+large enough to justify testing different offers. The late-night group has the highest
+average order value and uses few promotions, whereas the frequent group uses promotions for
+almost half of its orders. The actions in section 1 are proposals and have not been tested.
 
-**Anomaly detection.** The z-score rule has the best F1. All injected baskets lie
-far above its limit on order value, so one column is enough to find them. The IQR rule also finds all of them but flags
-{iqr['flagged'] - iqr['tp']} ordinary large orders, because its fence follows the bulk of a skewed
-distribution. The isolation forest considers five columns, which is an advantage
-only when an order is unusual in combination and not in value alone. The
-labelled baskets are not of that kind, so the result does not show which detector is better in general.
+**Anomaly detection.** The z-score rule achieves the highest F1 score. Every injected basket
+has an order value far above its limit, so one variable is sufficient to identify them. The
+IQR rule also detects every anomaly, but it incorrectly flags {iqr['flagged'] - iqr['tp']} large but normal orders
+because its limit is based on the central part of a skewed distribution. The isolation forest
+considers five variables, which is helpful only when the combination of values is unusual.
+The injected baskets do not test this ability, so the result does not show which detector is
+better in general.
 
-**Recommender.** The item-based predictor has the lower error. About 92% of the
-matrix is empty, but the ratings are spread over few restaurants: on average {rec['n_ratings'] / rec['n_items']:.0f} ratings per restaurant but only
-{rec['n_ratings'] / rec['n_users']:.1f} per user. This makes similarities between restaurants better supported than
-similarities between users would be. Item-based filtering lowers
-the error by {1 - rec['item_rmse'] / rec['global_rmse']:.0%} against the global mean. An error of about one point on a
-five-point scale is too large to show a customer a predicted rating. Whether the
-top-5 lists are good recommendations was not measured.
+**Recommender.** The item-based method has the lower prediction error. Although about 92%
+of the matrix is empty, the ratings cover only a small number of restaurants. Each restaurant
+has {rec['n_ratings'] / rec['n_items']:.0f} ratings on average, whereas each user has only
+{rec['n_ratings'] / rec['n_users']:.1f}. Similarities between restaurants are therefore based on more
+data than similarities between users would be. Item-based filtering reduces the error by
+{1 - rec['item_rmse'] / rec['global_rmse']:.0%} compared with the global mean. However, an error of about
+one point on a five-point scale is too large for predicted ratings to be shown to customers.
+The quality of the top-5 lists was not measured.
 
 ## 5. Limitations
 
-Segmentation uses only four behavioural columns and K-Means' spherical
-clusters. City and tenure are ignored, and segment membership is a
-snapshot, not a lifecycle state. Anomaly ground truth is injected and
-extreme, so detector scores here are probably higher than they would be
-against subtler abuse. Contamination must be set from an
-expected flag budget, not tuned to the truth. The recommender is
-memory-based collaborative filtering on ratings alone, with no
-restaurant content and no cold-start handling beyond fallbacks, and popularity bias
-is unmeasured. All three analyses inherit the synthetic generator's
-simplifications.
+The segmentation uses only four behavioral columns, and K-Means assumes approximately
+spherical clusters. City and length of membership were not considered, and each segment
+describes customers at a single point in time. The labeled anomalies are injected and
+extreme, so the detectors would probably perform less well on subtle forms of abuse. In
+practice, contamination must be set from the number of orders the team can review, because
+the true anomaly rate is unknown. The recommender uses ratings only. It does not use
+information about the restaurants, it relies on simple fallback values for new users, and its
+popularity bias was not measured. All three analyses share the simplifications of the
+synthetic data generator.
 """
     REPORT_PATH.write_text(report, encoding="utf-8", newline="\n")
 

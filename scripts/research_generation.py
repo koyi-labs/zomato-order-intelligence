@@ -1,17 +1,18 @@
-"""Experiment E7: quoting a policy against generating an answer with a local model.
+"""Experiment E7: quoting a policy compared with generating an answer with a local model.
 
-Run from the repository root (needs the policy index and about 1 GB of free memory):
+Run from the repository root (requires the policy index and about 1 GB of free memory):
     PYTHONPATH=. python scripts/research_generation.py
 
-Both systems share the same guards and the same three retrieved policies. The rule
-was written before any result was seen. Development questions decide. The golden and
-out-of-scope questions only report. The served assistant is not changed.
+Both systems use the same guards and the same three retrieved policies. The decision rule was
+written before the results were known. The decision is based on the development questions. The
+golden and out-of-scope questions are used only to report results. The deployed assistant is not
+changed.
 
-Two things are measured separately. "Right policy" means the first citation is the
-expected one. "Correct answer" means the text states the fact that settles the question
-and does not open with the opposite (FACTS below). FACTS was added after the first run,
-so it only reports and is not part of the rule. Rows E7 of
-experiments/betterment_experiments.csv are rewritten. Other rows are kept.
+Two properties are measured separately. "Right policy" means that the first cited policy is the
+expected one. "Correct answer" means that the text states the fact that answers the question and
+does not begin with the opposite (FACTS below). FACTS was added after the first run, so it is
+reported but is not part of the rule. The rows for E7 in experiments/betterment_experiments.csv are
+replaced, and all other rows are kept.
 """
 
 import csv
@@ -43,7 +44,7 @@ UNKNOWN = re.compile(r"(do not|don't|does not|doesn't|cannot|can't) (know|contai
                      r"|no information", re.I)
 
 
-# The deciding fact for each answerable question, taken from its expected policy.
+# The fact that answers each question, taken from the expected policy.
 FACTS = {
     "My refund has not arrived after a week, what is the timeline?": r"5 to 7 working days",
     "The rider left my food outside without telling me": r"contactless|at the door",
@@ -75,7 +76,7 @@ FACTS = {
     "Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away?":
         r"free delivery|^no\b",
 }
-# Questions whose right answer is no, so an answer opening with "yes" is wrong.
+# The correct answer to these questions is no, so "yes" is incorrect.
 ANSWER_IS_NO = {
     "Can I use two discount vouchers together?",
     "My gift card expired, can I still use the balance?",
@@ -92,7 +93,7 @@ def correct(question, text):
 
 
 def numbers(text):
-    """Figures stated in a text, without policy ids or list numbering."""
+    """Return the numbers in a text without policy identifiers or list numbering."""
     text = re.sub(r"(?m)^\s*\d+\.\s", "", text)
     return set(re.findall(r"\d+", ID.sub("", text).replace(",", "")))
 
@@ -127,7 +128,7 @@ def main():
             t = time.perf_counter()
             base = answer_question(q)
             t_base = time.perf_counter() - t
-            if base.refused:                 # both systems share the earlier guards
+            if base.refused:                 # both systems use the same guards
                 text, gen_refused, t_gen, invented = "", True, t_base, set()
             else:
                 prompt = build_prompt(q, base.sources)

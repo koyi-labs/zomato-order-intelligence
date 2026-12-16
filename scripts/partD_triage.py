@@ -1,23 +1,22 @@
-"""Part D task 1: prompt-engineered ticket triage, zero-shot against few-shot.
+"""Part D task 1: ticket triage with a zero-shot and a few-shot prompt.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_triage.py
 
-Writes prompts/triage_zero_shot.txt and prompts/triage_few_shot.txt, evaluates
-both on the official sample `tickets.sample(100, random_state=42)`, and reports
-accuracy, the invalid-output rate, per-class precision and recall and a 6 by 6
-confusion matrix for each prompt.
+The script writes prompts/triage_zero_shot.txt and prompts/triage_few_shot.txt and
+evaluates both on the official sample `tickets.sample(100, random_state=42)`. It
+reports the accuracy, the rate of invalid output, the precision and recall of each
+category and a 6 by 6 confusion matrix for each prompt.
 
-Per the brief the few-shot prompt carries exactly SIX worked examples, one per
-category, whose ticket text does not occur anywhere in the 100 evaluation
-tickets. Disjointness is asserted by comparing text strings, not ticket ids,
-because the 600 tickets are built from about 30 base complaints with different
-endings, so a ticket outside the sample can carry the same text as one inside.
+As the assignment requires, the few-shot prompt contains exactly six examples, one for
+each category. Their text must not occur in the 100 evaluation tickets. The script
+compares the texts and not the ticket identifiers, because the 600 tickets are based on
+about 30 complaints with different endings. Two tickets with different identifiers can
+therefore have the same text.
 
-The model is Qwen 2.5 0.5B Instruct run locally on CPU with greedy decoding. If
-it cannot be loaded, the deterministic stub is used instead and labelled as such
-in the output and the report. The two are never presented as equivalent.
-The option `--stub` runs the stub on purpose, for the comparison in the report.
+The model is Qwen 2.5 0.5B Instruct on a CPU with greedy decoding. If it cannot be
+loaded, the deterministic stub is used, and the output and the report state this. The
+option `--stub` runs the stub for the comparison in the report.
 """
 
 import sys
@@ -87,7 +86,7 @@ def confusion_markdown(y_true, y_pred):
     index = {c: i for i, c in enumerate(CATEGORIES)}
     matrix = [[0] * len(CATEGORIES) for _ in CATEGORIES]
     for t, p in zip(y_true, y_pred):
-        if p in index:                      # invalid outputs are counted apart
+        if p in index:                      # invalid outputs are counted separately
             matrix[index[t]][index[p]] += 1
     head = "| true \\ predicted | " + " | ".join(CATEGORIES) + " |"
     sep = "| --- | " + " | ".join("---:" for _ in CATEGORIES) + " |"
@@ -149,14 +148,14 @@ def main():
     for category, count in availability.items():
         print(f"    {category:<16} {count}")
 
-    # Assertions the brief requires, by text rather than by ticket_id.
+    # Checks required by the assignment, based on text and not on ticket_id.
     assert len(examples) == 6, f"expected 6 examples, got {len(examples)}"
     assert len({c for _, c in examples}) == 6, "one example per category required"
     for text, _ in examples:
         assert text not in eval_texts, f"example text in eval sample: {text!r}"
     for category, count in availability.items():
         assert count >= 11, (f"category {category} has only {count} distinct "
-                             f"unused texts, the brief expects at least 11")
+                             f"unused texts, the assignment expects at least 11")
     print("\n  assertions passed: 6 examples, one per category, text-disjoint "
           "from the evaluation sample, at least 11 unused texts per category")
 

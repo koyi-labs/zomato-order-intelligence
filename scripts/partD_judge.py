@@ -1,12 +1,12 @@
-"""Part D task 6: judge scores, failure table and human agreement.
+"""Part D task 6: judge scores, failure table and agreement with human ratings.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_judge.py
 
 Scores the 16 golden answers on the five dimensions of prompts/judge_rubric.txt
 with the deterministic judge in src/judge.py, which is not a language model.
-Human agreement uses only ratings entered by a person in
-docs/human_eval_pack.json; nothing is filled in here.
+The comparison uses only the ratings that a person entered in
+docs/human_eval_pack.json. The script never creates a rating.
 """
 
 import json

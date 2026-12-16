@@ -1,29 +1,27 @@
-"""Part E task 5: drift detection by Kolmogorov-Smirnov test and PSI.
+"""Part E task 5: drift detection with the Kolmogorov-Smirnov test and PSI.
 
 Run from the repository root:
     PYTHONPATH=. python mlops/drift.py
 
-Reference distribution is `data/train.csv`. Two comparisons are reported:
-  (a) `data/test.csv` unchanged
-  (b) a shifted copy of the test set, built exactly as the brief specifies
+The reference data is `data/train.csv`. The script makes two comparisons:
+  (a) `data/test.csv` without changes
+  (b) a shifted copy of the test set, created as the assignment specifies
 
-Six numeric inputs are monitored in every case: items, order_value_inr,
-distance_km, prep_time_min, rider_load, promo_used. Missing values are ignored.
-`prep_time_min` and `rider_load` are monitored as data inputs even though the
-Part B leakage register discusses their availability, and are marked so.
+Six numeric inputs are monitored: items, order_value_inr, distance_km,
+prep_time_min, rider_load and promo_used. Missing values are ignored.
 
-PSI method, as specified: 10 bins whose edges are the reference quantiles, with
-1e-4 added to empty bins. PSI is the sum over bins of
+PSI uses 10 bins whose limits are the quantiles of the reference data, and empty
+bins receive 1e-4. PSI is the sum over all bins of
 (actual share - expected share) * ln(actual share / expected share). Features
-with few distinct values produce coincident quantile edges. Duplicate edges are
-dropped and the actual number of bins used is reported for every feature
-(promo_used collapses to a single bin, whose PSI is 0 by definition).
+with few different values can have identical quantiles. Duplicate limits are
+removed, and the number of bins used is reported for every feature. The feature
+promo_used has only one bin, so its PSI is 0 by definition.
 
-For `weather`, PSI is computed over the categories clear, rain, heavy_rain and
-missing, where a missing value is its own category rather than being dropped.
+For `weather`, PSI uses the categories clear, rain, heavy_rain and missing, so
+missing values form a separate category.
 
-Bands: PSI below 0.1 is no drift, 0.1 to 0.2 is monitor, above 0.2 is
-significant drift.
+Interpretation: a PSI below 0.1 indicates no drift, 0.1 to 0.2 requires
+monitoring, and a value above 0.2 indicates significant drift.
 """
 
 import sys
@@ -38,7 +36,7 @@ from scipy.stats import ks_2samp       # noqa: E402
 
 NUMERIC_INPUTS = ["items", "order_value_inr", "distance_km", "prep_time_min",
                   "rider_load", "promo_used"]
-# Columns the Part B leakage register discusses, still monitored as inputs.
+# Inputs whose availability is discussed in the Part B leakage register.
 NOT_MODEL_FEATURE = set()
 WEATHER_CATEGORIES = ["clear", "rain", "heavy_rain", "missing"]
 N_BINS = 10
@@ -49,13 +47,13 @@ SEED = 42
 
 
 def psi_numeric(reference, actual, n_bins=N_BINS):
-    """PSI with reference-quantile edges. Returns (psi, bins_used)."""
+    """Calculate PSI with reference quantiles as limits. Returns (psi, bins_used)."""
     ref = pd.Series(reference).dropna().to_numpy(dtype=float)
     act = pd.Series(actual).dropna().to_numpy(dtype=float)
     quantiles = np.linspace(0, 1, n_bins + 1)
-    edges = np.unique(np.quantile(ref, quantiles))   # drop duplicate edges
+    edges = np.unique(np.quantile(ref, quantiles))   # remove duplicate limits
     if len(edges) < 2:
-        # Every quantile edge coincided: a single bin, PSI is 0 by definition.
+        # All quantiles are identical, so there is one bin and PSI is 0.
         return 0.0, 1
     edges[0], edges[-1] = -np.inf, np.inf
     ref_counts, _ = np.histogram(ref, bins=edges)
@@ -69,7 +67,7 @@ def psi_numeric(reference, actual, n_bins=N_BINS):
 
 
 def psi_categorical(reference, actual, categories):
-    """PSI over a fixed category list. Missing is its own category."""
+    """Calculate PSI for fixed categories. Missing is a separate category."""
     def shares(series):
         filled = pd.Series(series).fillna("missing").astype(str)
         counts = np.array([(filled == c).sum() for c in categories], dtype=float)
@@ -92,12 +90,12 @@ def band(psi):
 
 
 def build_shifted(test, rng_seed=SEED):
-    """Shifted test set, exactly as the brief specifies.
+    """Create the shifted test set as the assignment specifies.
 
-    distance_km increased by 4, then rows of every other weather value -
-    including rows whose weather is missing, relabelled heavy_rain by random
-    choice with seed 42 until heavy_rain is exactly 25 percent of rows, rounded
-    to the nearest whole row.
+    The distance is increased by 4 km. Randomly selected rows with any other
+    weather value, including missing values, are then changed to heavy_rain
+    (seed 42) until heavy_rain represents 25 percent of the rows, rounded to the
+    nearest whole row.
     """
     shifted = test.copy()
     shifted["distance_km"] = shifted["distance_km"] + SHIFT_DISTANCE_KM
@@ -114,7 +112,7 @@ def build_shifted(test, rng_seed=SEED):
     shifted.loc[chosen, "weather"] = "heavy_rain"
 
     return shifted, {"rows": n, "target": target, "before": current,
-                     "relabelled": need, "after": int((shifted["weather"] == "heavy_rain").sum())}
+                     "relabeled": need, "after": int((shifted["weather"] == "heavy_rain").sum())}
 
 
 def report(reference, actual, label):
@@ -153,7 +151,7 @@ def main():
     print(f"reference: data/train.csv ({len(train)} rows)")
     print(f"actual   : data/test.csv ({len(test)} rows)")
     print(f"PSI: {N_BINS} bins at reference quantiles, {EMPTY_BIN} added to "
-          f"empty bins, duplicate edges dropped")
+          f"empty bins, duplicate edges removed")
 
     print("\nDistinct values in the reference, which decides how many bins "
           "survive:")
@@ -166,11 +164,11 @@ def main():
     print(f"\nShifted set construction: distance_km + {SHIFT_DISTANCE_KM:g}; "
           f"heavy_rain {info['before']}/{info['rows']} -> target "
           f"{info['target']} ({TARGET_HEAVY_RAIN_SHARE:.0%}), "
-          f"{info['relabelled']} rows relabelled, final "
+          f"{info['relabeled']} rows relabeled, final "
           f"{info['after']}/{info['rows']}")
     shifted_results = report(train, shifted, "(b) shifted test set against data/train.csv")
 
-    print("\n### Expected behaviour check")
+    print("\n### Expected behavior check")
     d_normal = normal["distance_km"]["psi"]
     d_shift = shifted_results["distance_km"]["psi"]
     print(f"  distance_km PSI: normal {d_normal:.4f} ({normal['distance_km']['band']}) "
@@ -187,7 +185,7 @@ def main():
     print("  Retrain when any model input shows significant drift (PSI above "
           "0.2) in two consecutive daily checks, or when a single input exceeds "
           "0.2 at the same time as the ETA or cancellation gate falls below its "
-          "release threshold on fresh labelled data.")
+          "release threshold on new labeled data.")
     print("  A single day above 0.2 raises a monitor alert and a data-quality "
           "investigation rather than an automatic retrain, because a one-day "
           "spike may come from an upstream pipeline fault, and retraining on a "

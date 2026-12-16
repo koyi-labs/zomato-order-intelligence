@@ -1,37 +1,37 @@
 | file | field | class | reason |
 | --- | --- | --- | --- |
-| `orders.csv` | `order_id` | direct identifier | unique to one order and so to one customer event |
-| `orders.csv` | `customer_id` | direct identifier | stable key for one person across all their orders |
-| `orders.csv` | `restaurant_id` | quasi-identifier | narrows location; a frequent pairing can single out a customer |
-| `orders.csv` | `order_ts` | quasi-identifier | minute-level time singles out an order when joined to other records |
-| `orders.csv` | `city` | quasi-identifier | coarse location, identifying in combination |
+| `orders.csv` | `order_id` | direct identifier | unique to one order of one customer |
+| `orders.csv` | `customer_id` | direct identifier | permanent key for one person across all orders |
+| `orders.csv` | `restaurant_id` | quasi-identifier | limits the location, and a repeated combination can identify a customer |
+| `orders.csv` | `order_ts` | quasi-identifier | exact time that can identify an order in combination with other records |
+| `orders.csv` | `city` | quasi-identifier | approximate location, identifying in combination |
 | `orders.csv` | `items` | non-identifying | basket size shared by many orders |
-| `orders.csv` | `order_value_inr` | quasi-identifier | an exact amount can be matched to a payment record |
-| `orders.csv` | `distance_km` | quasi-identifier | with the restaurant it draws a ring around a home address |
-| `orders.csv` | `prep_time_min` | non-identifying | describes the kitchen |
-| `orders.csv` | `rider_load` | non-identifying | describes the rider's queue, with no rider key |
-| `orders.csv` | `weather` | non-identifying | shared by everyone nearby |
+| `orders.csv` | `order_value_inr` | quasi-identifier | exact amount that can be matched to a payment record |
+| `orders.csv` | `distance_km` | quasi-identifier | together with the restaurant, it limits the possible home addresses |
+| `orders.csv` | `prep_time_min` | non-identifying | describes the restaurant |
+| `orders.csv` | `rider_load` | non-identifying | describes the rider's workload without identifying the rider |
+| `orders.csv` | `weather` | non-identifying | the same for all customers in the area |
 | `orders.csv` | `payment_mode` | non-identifying | four broad values, no account detail |
 | `orders.csv` | `promo_used` | non-identifying | binary flag |
 | `orders.csv` | `delivery_time_min` | non-identifying | operational outcome |
-| `orders.csv` | `cancelled` | non-identifying | binary outcome; sensitive only once linked to a customer |
-| `orders.csv` | `refund_issued` | non-identifying | binary outcome; sensitive only once linked to a customer |
+| `orders.csv` | `cancelled` | non-identifying | binary outcome, sensitive only if linked to a customer |
+| `orders.csv` | `refund_issued` | non-identifying | binary outcome, sensitive only if linked to a customer |
 | `customers.csv` | `customer_id` | direct identifier | primary key for one person |
 | `customers.csv` | `city` | quasi-identifier | coarse location |
-| `customers.csv` | `monthly_orders` | quasi-identifier | behavioural value, distinctive with the others |
+| `customers.csv` | `monthly_orders` | quasi-identifier | behavioral value that is distinctive in combination |
 | `customers.csv` | `avg_order_value_inr` | quasi-identifier | near-unique spending value per customer |
-| `customers.csv` | `promo_share` | quasi-identifier | precise behavioural ratio |
-| `customers.csv` | `late_night_share` | quasi-identifier | precise ratio that also reveals a personal routine |
+| `customers.csv` | `promo_share` | quasi-identifier | precise behavioral ratio |
+| `customers.csv` | `late_night_share` | quasi-identifier | precise ratio that also shows a personal habit |
 | `restaurants.csv` | `restaurant_id` | non-identifying | identifies a business, not a person, in this file |
 | `restaurants.csv` | `cuisine` | non-identifying | business attribute |
 | `restaurants.csv` | `rating` | non-identifying | business attribute |
 | `restaurants.csv` | `avg_prep_min` | non-identifying | business attribute |
 | `restaurants.csv` | `price_tier` | non-identifying | business attribute |
-| `interactions.csv` | `user_id` | direct identifier | stable key for one rater; separate from customer_id |
-| `interactions.csv` | `restaurant_id` | quasi-identifier | a set of rated restaurants can single out a person |
+| `interactions.csv` | `user_id` | direct identifier | permanent key for one reviewer, separate from customer_id |
+| `interactions.csv` | `restaurant_id` | quasi-identifier | a set of rated restaurants can identify a person |
 | `interactions.csv` | `rating` | quasi-identifier | rating patterns can be matched to public reviews |
 | `tickets.csv` | `ticket_id` | direct identifier | unique key for one person's complaint |
-| `tickets.csv` | `text` | quasi-identifier | free text; real tickets often contain names and numbers |
+| `tickets.csv` | `text` | quasi-identifier | free text, and real tickets may contain names and numbers |
 | `tickets.csv` | `category` | non-identifying | six broad labels |
 | `anomaly_truth.csv` | `order_id` | direct identifier | joins directly to one order |
 | `help_center.json` | `doc_id` | non-identifying | policy reference |

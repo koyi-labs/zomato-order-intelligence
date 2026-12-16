@@ -3,9 +3,9 @@
 Run from the repository root:
     PYTHONPATH=. python scripts/partE_privacy.py
 
-Prints the table used in the Part E report. It fails if a column or key exists
-in a generated file but is not classified, or is classified but absent, so the
-table cannot silently fall out of date.
+The script prints the table that is used in the Part E report. It fails if a field in a generated
+file is not classified or if a classified field does not exist. The table therefore always matches
+the data files.
 """
 
 import json
@@ -18,30 +18,30 @@ D, Q, N = "direct identifier", "quasi-identifier", "non-identifying"
 
 FIELDS = {
     "orders.csv": {
-        "order_id": (D, "unique to one order and so to one customer event"),
-        "customer_id": (D, "stable key for one person across all their orders"),
-        "restaurant_id": (Q, "narrows location; a frequent pairing can single out a customer"),
-        "order_ts": (Q, "minute-level time singles out an order when joined to other records"),
-        "city": (Q, "coarse location, identifying in combination"),
+        "order_id": (D, "unique to one order of one customer"),
+        "customer_id": (D, "permanent key for one person across all orders"),
+        "restaurant_id": (Q, "limits the location, and a repeated combination can identify a customer"),
+        "order_ts": (Q, "exact time that can identify an order in combination with other records"),
+        "city": (Q, "approximate location, identifying in combination"),
         "items": (N, "basket size shared by many orders"),
-        "order_value_inr": (Q, "an exact amount can be matched to a payment record"),
-        "distance_km": (Q, "with the restaurant it draws a ring around a home address"),
-        "prep_time_min": (N, "describes the kitchen"),
-        "rider_load": (N, "describes the rider's queue, with no rider key"),
-        "weather": (N, "shared by everyone nearby"),
+        "order_value_inr": (Q, "exact amount that can be matched to a payment record"),
+        "distance_km": (Q, "together with the restaurant, it limits the possible home addresses"),
+        "prep_time_min": (N, "describes the restaurant"),
+        "rider_load": (N, "describes the rider's workload without identifying the rider"),
+        "weather": (N, "the same for all customers in the area"),
         "payment_mode": (N, "four broad values, no account detail"),
         "promo_used": (N, "binary flag"),
         "delivery_time_min": (N, "operational outcome"),
-        "cancelled": (N, "binary outcome; sensitive only once linked to a customer"),
-        "refund_issued": (N, "binary outcome; sensitive only once linked to a customer"),
+        "cancelled": (N, "binary outcome, sensitive only if linked to a customer"),
+        "refund_issued": (N, "binary outcome, sensitive only if linked to a customer"),
     },
     "customers.csv": {
         "customer_id": (D, "primary key for one person"),
         "city": (Q, "coarse location"),
-        "monthly_orders": (Q, "behavioural value, distinctive with the others"),
+        "monthly_orders": (Q, "behavioral value that is distinctive in combination"),
         "avg_order_value_inr": (Q, "near-unique spending value per customer"),
-        "promo_share": (Q, "precise behavioural ratio"),
-        "late_night_share": (Q, "precise ratio that also reveals a personal routine"),
+        "promo_share": (Q, "precise behavioral ratio"),
+        "late_night_share": (Q, "precise ratio that also shows a personal habit"),
     },
     "restaurants.csv": {
         "restaurant_id": (N, "identifies a business, not a person, in this file"),
@@ -51,13 +51,13 @@ FIELDS = {
         "price_tier": (N, "business attribute"),
     },
     "interactions.csv": {
-        "user_id": (D, "stable key for one rater; separate from customer_id"),
-        "restaurant_id": (Q, "a set of rated restaurants can single out a person"),
+        "user_id": (D, "permanent key for one reviewer, separate from customer_id"),
+        "restaurant_id": (Q, "a set of rated restaurants can identify a person"),
         "rating": (Q, "rating patterns can be matched to public reviews"),
     },
     "tickets.csv": {
         "ticket_id": (D, "unique key for one person's complaint"),
-        "text": (Q, "free text; real tickets often contain names and numbers"),
+        "text": (Q, "free text, and real tickets may contain names and numbers"),
         "category": (N, "six broad labels"),
     },
     "anomaly_truth.csv": {
@@ -92,7 +92,7 @@ def main():
         for field, (kind, reason) in fields.items():
             counts[kind] += 1
             print(f"| `{name}` | `{field}` | {kind} | {reason} |")
-    # The Part A split files repeat orders.csv and add one derived flag.
+    # The Part A split files contain the columns of orders.csv and one derived flag.
     for name in ("train.csv", "test.csv", "train_imputed.csv", "test_imputed.csv"):
         extra = set(actual_fields(name)) - set(FIELDS["orders.csv"])
         assert extra == {"is_value_outlier"}, f"{name}: unexpected {extra}"

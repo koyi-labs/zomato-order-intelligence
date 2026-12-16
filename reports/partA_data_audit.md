@@ -2,77 +2,76 @@
 
 ## 1. Cleaning log
 
-`clean_orders` in `src/cleaning.py` applies the four cleaning steps in order.
-Row count and total missing cells (across `distance_km`, `prep_time_min`,
-`rider_load`, `weather`) are logged after each step. The raw file is loaded
-with `pd.read_csv("data/orders.csv", keep_default_na=False, na_values=[""])`,
-so the text `NA` in `weather` stays as text until cleaning step 2.
+The `clean_orders` function in `src/cleaning.py` applies the four cleaning steps in order.
+After each step, the script records the number of rows and the total number of missing
+cells in `distance_km`, `prep_time_min`, `rider_load` and `weather`. The raw file is loaded with `pd.read_csv("data/orders.csv", keep_default_na=False, na_values=[""])`,
+so the text `NA` in `weather` remains a text value until cleaning step 2.
 
 | Step | Rows | Missing cells |
 | --- | ---: | ---: |
 | Raw | 12,400 | 1,245 |
 | 1. Remove exact duplicates | 12,000 | 1,200 |
-| 2. Standardise strings | 12,000 | 1,440 |
+| 2. Standardize strings | 12,000 | 1,440 |
 | 3. Correct types | 12,000 | 1,440 |
 | 4. Remove impossible values | 11,960 | 1,437 |
 
-Reference run: rows 12,400 → 12,000 → 12,000 → 12,000 → 11,960;
-missing cells 1,245 → 1,200 → 1,440 → 1,440 → 1,437. This run matches
-the reference exactly. 400 duplicate rows are removed in step 1 (45 of
-their missing cells go with them, so the missing count falls from 1,245 to
-1,200). The missing count rises by 240 in step 2 when the text `NA` in
-`weather` becomes a true missing value. Finally, 40 impossible rows (25 with
-`items == 0`, 15 with negative `distance_km`) are removed in step 4.
+These counts match the reference run in the assignment exactly. Step 1 removes 400
+duplicate rows, which contain 45 missing cells, so the number of missing cells falls from
+1,245 to 1,200. Step 2 converts the text `NA` in `weather` to a true missing value, which
+adds 240 missing cells. Step 4 removes 40 rows with impossible values: 25 with
+`items == 0` and 15 with a negative `distance_km`.
 
 Missing values in `distance_km`, `prep_time_min`, `rider_load` and `weather`
-are left in place after cleaning. `order_value_inr` and `items` are not
-altered, so the extreme baskets stay intact for Part C.
+are retained after cleaning. The values in `order_value_inr` and `items` are not altered,
+so the abnormally large baskets remain available for the anomaly detection task in Part C.
 
-Cleaned row count: 11,960
+Number of rows after cleaning: 11,960
 
 ## 2. Assertion checks
 
-All assertions in `src/cleaning.py::assert_cleaned` pass on the cleaned
-data: no duplicate rows; `city` is exactly {Bengaluru, Mumbai, Delhi,
-Hyderabad, Pune}; `items >= 1` and `distance_km > 0` wherever present;
-every `order_ts` is parsed and lies between 2026-01-01 00:00 and
-2026-04-30 23:59 inclusive; `order_value_inr` is numeric.
+The cleaned data passes every assertion in `src/cleaning.py::assert_cleaned`. There are no
+duplicate rows. The values of `city` are exactly {Bengaluru, Mumbai, Delhi,
+Hyderabad, Pune}. Every recorded value satisfies
+`items >= 1` and `distance_km > 0`. Every `order_ts` was parsed successfully and falls
+between 2026-01-01 00:00 and 2026-04-30 23:59 inclusive. The `order_value_inr` column is
+numeric.
 
 ## 3. Train/test split
 
-Split before any statistic, outlier fence or imputation value was computed:
-80/20, seed 42, stratified on `cancelled`.
+The data was divided into an 80% training set and a 20% test set, using seed 42 and
+stratification on `cancelled`. The split was made before any statistic, outlier limit or
+imputation value was computed.
 
-| Set | Rows | Cancel rate |
+| Set | Rows | Cancellation rate |
 | --- | ---: | ---: |
 | Train (`data/train.csv`) | 9,568 | 0.0654 |
 | Test (`data/test.csv`) | 2,392 | 0.0656 |
 
-### Outlier flags (IQR fences on `order_value_inr`, computed on train only)
+### Outlier flags for `order_value_inr`
 
-Fences are Q1 − 1.5·IQR and Q3 + 1.5·IQR of the training set, applied to
-both sets. Flagged rows are kept, not removed or capped.
+The limits are Q1 − 1.5·IQR and Q3 + 1.5·IQR. They were computed from the training set only
+and then applied to both sets. Flagged rows are neither removed nor capped.
 
 | Set | Rows flagged `is_value_outlier = 1` |
 | --- | ---: |
 | Train | 124 |
 | Test | 30 |
 
-### Imputation (train-only medians / mode)
+### Imputation using training statistics
 
-Numeric columns imputed with the training-set median, `weather` with the
-training-set mode. After imputation, missing cells are 0 in both
-`data/train_imputed.csv` and `data/test_imputed.csv` (asserted in code).
-`data/train.csv` and `data/test.csv` keep their missing values. The Part B
-pipelines impute inside cross-validation.
+Missing numeric values were replaced with the training set median, and missing `weather`
+values with the training set mode. An assertion confirms that `data/train_imputed.csv` and
+`data/test_imputed.csv` contain no missing cells. The files `data/train.csv` and
+`data/test.csv` retain their missing values because the Part B pipelines perform
+imputation inside cross-validation.
 
 ## 4. Merge and city/weather tables
 
 The imputed training set was left-joined to `restaurants.csv`
 (`indicator="_merge_restaurant"`) and to `customers.csv`
 (`indicator="_merge_customer"`, after dropping `customers.city` to avoid a
-duplicate city column). Left-only rows: restaurant merge 0,
-customer merge 0, no unmatched rows.
+duplicate city column). The restaurant merge left 0 unmatched rows and the customer
+merge left 0, so every order was matched.
 
 ### Mean delivery time, order count and cancellation rate by city and weather
 
@@ -106,13 +105,13 @@ customer merge 0, no unmatched rows.
 
 ## 5. NumPy exercise
 
-`delivery_time_min`, `city` and `weather` of the imputed training frame were
-converted to NumPy arrays. The per-city percentage above 60 minutes and the
-5 × 3 matrix of mean delivery time by city and weather were computed with
-boolean masks and `bincount` (no loops over rows). Both agree with the
-pandas tables above to within 1e-6.
+The columns `delivery_time_min`, `city` and `weather` of the imputed training set were
+converted to NumPy arrays. Boolean masks and `bincount` were used to compute two results
+without looping over rows: the percentage of orders above 60 minutes in each city, and the
+5 × 3 matrix of mean delivery time by city and weather. Both results agree with the pandas
+tables above to within 1e-6.
 
-Maximum absolute difference (NumPy vs pandas): 1.07e-13
+Maximum absolute difference between NumPy and pandas: 1.07e-13
 
 ### Mean delivery time by city and weather (NumPy, minutes)
 
@@ -126,17 +125,17 @@ Maximum absolute difference (NumPy vs pandas): 1.07e-13
 
 ## 6. Exploratory analysis (training set only)
 
-### Skewness before and after a log transform
+### Skewness before and after a log transformation
 
-| Variable | Skewness | Skewness after log |
+| Variable | Skewness | Skewness after log transformation |
 | --- | ---: | ---: |
 | delivery_time_min | 0.7173 | -0.0892 |
 | order_value_inr | 10.5778 | 0.6672 |
 
-Delivery time is mildly right-skewed and the log transform brings it close
-to symmetric. Order value is strongly right-skewed (the injected abnormal
-baskets stretch the tail). The log transform reduces the skew sharply but
-does not remove it. The extreme baskets are kept because Part C needs them.
+Delivery time is moderately right-skewed, and the log transformation makes it almost
+symmetric. Order value is strongly right-skewed because the injected abnormal baskets
+extend the upper tail. The log transformation greatly reduces this skewness but does not
+eliminate it. The abnormal baskets are retained because Part C requires them.
 
 ### Features most correlated with delivery_time_min
 
@@ -147,24 +146,24 @@ does not remove it. The extreme baskets are kept because Part C needs them.
 | rider_load | 0.1915 |
 
 Distance has by far the strongest correlation with delivery time, followed by
-preparation time and rider load. All three enter the ETA formula the
-generator used, so this is the expected pattern and a sanity check on the
-data rather than a discovery.
+preparation time and rider load. All three variables appear in the formula that the data
+generator uses for delivery time. The result is therefore expected, and it confirms that
+the data is consistent rather than revealing a new relationship.
 
 ### Data-quality table
 
-| Dimension | Defect found | Rows affected | Cleaning step that fixed it |
+| Dimension | Defect identified | Rows affected | Corrective step |
 | --- | --- | ---: | --- |
 | Accuracy | Impossible values: `items == 0` (25 rows) and negative `distance_km` (15 rows) | 40 | Step 4 (remove impossible values) |
-| Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` (1,245 cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` (246 rows) | 1,245 missing cells + 246 text-NA rows | Step 2 (text `NA` → missing); the remaining missing cells are left in place and imputed from training statistics after the split |
-| Consistency | Two `order_ts` formats (2,484 rows in dd/mm/YYYY), city case/spacing/spelling variants (1,481 rows), `order_value_inr` stored as text such as "INR 1,240" (1,254 rows) | 5,219 | Step 2 (city standardisation) and step 3 (value conversion, per-format date parsing) |
-| Timeliness | No timestamp outside the stated window 2026-01-01 to 2026-04-30 and none in the future | 0 | None needed, none found, 0 rows |
+| Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` (1,245 cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` (246 rows) | 1,245 missing cells + 246 text-NA rows | Step 2 converts the text `NA` to missing. The remaining missing cells are retained and imputed from training statistics after the split |
+| Consistency | Two `order_ts` formats (2,484 rows in dd/mm/YYYY), variations in the case, spacing and spelling of city names (1,481 rows), `order_value_inr` stored as text such as "INR 1,240" (1,254 rows) | 5,219 | Step 2 (city standardization) and step 3 (conversion of order values and date parsing for each format) |
+| Timeliness | No timestamp falls outside the stated period of 2026-01-01 to 2026-04-30 | 0 | No correction required |
 | Uniqueness | Exact duplicate rows in the raw file (400 rows) | 400 | Step 1 (remove exact duplicates, keep first) |
-| Validity | Category values outside the documented enumerations after standardisation: `city` not in the five expected cities (0 rows), `weather` not in clear/rain/heavy_rain/NA (0 rows) | 0 | None needed; `assert_cleaned` fails loudly if any appear |
+| Validity | Category values outside the documented categories after standardization: `city` not in the five expected cities (0 rows), `weather` not in clear/rain/heavy_rain/NA (0 rows) | 0 | No correction required. `assert_cleaned` raises an error if an invalid value appears |
 
 ## 7. Hypothesis tests (imputed training set, alpha = 0.05)
 
-### Test 1: Normality and mean delivery time, clear vs rain
+### Test 1: Delivery time in clear weather and rain
 
 - Normality check. H0: delivery_time_min is normally distributed within the
   weather group. H1: it is not.
@@ -173,25 +172,25 @@ data rather than a discovery.
 - Shapiro-Wilk on a random sample of 500 rows each (seed 42):
   clear W = 0.9619, p = 4.316e-10;
   rain W = 0.9763, p = 3.072e-07.
-  Both p-values are far below 0.05, so normality is rejected and the
-  non-parametric Mann-Whitney U test was used instead of a t-test.
+  Both p-values are far below 0.05, so normality is rejected. The nonparametric
+  Mann-Whitney U test was therefore used instead of a t-test.
 - Mann-Whitney U test: statistic = 91352.0000, p-value = 1.73e-13.
-- Decision: Reject H0: delivery time differs between clear and rain weather. In business language:
-  deliveries take longer in rain, so the ETA shown to customers should
-  depend on the weather.
+- Decision: Reject H0: delivery time differs between clear and rain weather. In business terms,
+  deliveries take longer in rain, so the estimate shown to customers should account for
+  the weather.
 
-A Type I error here would mean concluding that delivery time differs in rain
-when in fact it does not. A Type II error would mean missing a real
-difference and showing customers the same ETA on rainy days as on clear days.
+In this test, a Type I error would mean concluding that rain affects delivery time when it
+does not. A Type II error would mean failing to detect a real difference, so customers
+would receive the same estimate on rainy and clear days.
 
 ### Test 2: Mean delivery time across the five cities
 
 - H0: mean delivery time is the same in all five cities.
 - H1: at least one city's mean delivery time differs.
-- The normality check in Test 1 argues against ANOVA, so the
-  Kruskal-Wallis test was used.
+- Test 1 showed that delivery time is not normally distributed, so the
+  Kruskal-Wallis test was used instead of ANOVA.
 - Kruskal-Wallis test: statistic = 2.9936, p-value = 0.5589.
-- Decision: Fail to reject H0: no evidence that mean delivery time differs across cities. In business language: there is no evidence of city-level differences, so one ETA model can be shared across cities without a per-city correction.
+- Decision: Fail to reject H0: no evidence that mean delivery time differs across cities. In business terms, one delivery time model can serve all five cities without a separate correction for each city.
 
 ### Test 3: Independence of payment_mode and cancelled
 
@@ -199,7 +198,7 @@ difference and showing customers the same ETA on rainy days as on clear days.
 - H1: payment_mode and cancelled are associated.
 - Chi-square test of independence: statistic = 182.2249, degrees of
   freedom = 3, p-value = 2.917e-39.
-- Decision: Reject H0: payment mode and cancellation are not independent. In business language: the payment method an order uses is related to whether it gets cancelled, so the operations team can reasonably prioritise confirmation calls by payment mode, but only as a risk signal, not as a cause.
+- Decision: Reject H0: payment mode and cancellation are not independent. In business terms, the payment mode of an order is related to its likelihood of cancellation. The operations team can use payment mode as a risk indicator when prioritizing confirmation calls, but it should not be interpreted as a cause.
 
 Observed frequencies (payment_mode × cancelled):
 
@@ -219,13 +218,12 @@ Expected frequencies under independence:
 | upi | 4577.5 | 320.5 |
 | wallet | 852.3 | 59.7 |
 
-A significant association here does not prove that payment mode causes
-cancellation: COD orders may differ from UPI orders in other ways (order
-value, distance, customer segment) that drive both the payment choice and
-the cancellation, so the association is a correlation that could be
-confounded.
+A significant association does not prove that the payment mode causes cancellation.
+Cash-on-delivery orders may differ from UPI orders in other respects, such as order value,
+distance or customer segment. These differences could influence both the choice of payment
+and the likelihood of cancellation. The association may therefore be confounded.
 
-### Test 4: 95% confidence interval of mean delivery_time_min
+### Test 4: 95% confidence interval for mean delivery_time_min
 
 - Mean delivery_time_min = 53.9166 minutes, standard deviation =
   14.5575, n = 9,568.
@@ -233,30 +231,32 @@ confounded.
   computed as x̄ ± 1.96 · s / √n.
 - Interpretation: if this sampling procedure were repeated many times, about
   95% of the intervals constructed this way would contain the true mean
-  delivery time. It is not a statement that 95% of individual deliveries
-  fall inside this interval.
+  delivery time. The interval does not mean that 95% of individual deliveries fall within
+  these limits.
 
 ## 8. Discussion
 
-**Purpose.** Parts B, C and E use these files, so an error here would affect their
-results. Two choices protect them. The text `NA` is loaded as text, so that missing
-weather is counted and handled in the documented step. The split comes before any
-median, mode or fence is computed, so nothing about the test orders reaches training.
+**Purpose.** Parts B, C and E depend on these files, so an error at this stage would affect
+their results. Two decisions reduce this risk. First, `NA` is loaded as text, which ensures
+that missing weather values are counted and handled in the documented step. Second, the data
+is split before any median, mode or outlier limit is computed, which prevents information
+from the test set from influencing training.
 
-**What the results mean.** Distance, preparation time and rider load are the
-numeric columns most correlated with delivery time, and orders in rain take about
-6 minutes longer on average. No difference between cities was found. Cash-on-delivery
-orders are cancelled at 13.6%, against 4.9% for the other payment modes. These
-results support using distance, weather and payment mode as model inputs in Part B.
+**Interpretation.** Distance, preparation time and rider load are the numeric variables most
+strongly correlated with delivery time. Orders placed in rain take about
+6 minutes longer on average. The tests found no evidence of a difference between cities. The
+cancellation rate is 13.6% for cash-on-delivery orders and 4.9% for the other payment modes.
+These results support the use of distance, weather and payment mode as model inputs in
+Part B.
 
-**What this means for the business.** Estimates should allow for rain and distance,
-and these tests give no reason to build a separate model for each city. Payment mode can decide who receives a
-helpful reminder. It should not be used to restrict cash on delivery, for the
-reasons given in `docs/model_card_cancel_risk.md`.
+**Business implications.** Delivery estimates should account for rain and distance. The tests
+provide no reason to build a separate model for each city. Payment mode can help the
+operations team decide which customers should receive a reminder. It should not be used to
+restrict cash on delivery, for the reasons given in `docs/model_card_cancel_risk.md`.
 
-**Limitations.** The Mann-Whitney and Kruskal-Wallis tests compare distributions
-through ranks, not means, so statements about means also rely on the averages in
-section 4. Not rejecting H0 for cities is a lack of evidence, not proof that cities
-are equal. The tests use imputed data: 193 training rows with missing weather were
-labelled clear, so the clear group probably contains some rainy orders. The data is synthetic, so
-these tests mainly confirm how it was generated.
+**Limitations.** The Mann-Whitney and Kruskal-Wallis tests compare
+ranks rather than means, so statements about means also rely on the averages in section 4.
+Failing to reject H0 for cities indicates a lack of evidence and does not prove that the
+cities are equal. The tests use imputed data, in which 193 training rows with missing weather
+were labeled as clear. The clear group therefore probably contains some rainy orders.
+Because the data is synthetic, these tests mainly confirm how it was generated.

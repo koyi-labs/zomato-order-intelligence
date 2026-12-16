@@ -1,20 +1,20 @@
-"""Language-model backends for Part D.
+"""Language model backends for Part D.
 
-Two backends with the same `generate(prompt) -> str` interface:
+Both backends provide the same interface, `generate(prompt) -> str`:
 
-* `LocalLLM` - Qwen 2.5 0.5B Instruct run locally on CPU through
-  `transformers`, with deterministic greedy decoding. This is the brief's
-  preferred free path: it is open source, needs no account or API key, and works
-  offline after a one-time download.
-* `StubLLM` - the deterministic keyword/overlap stub in `src/support_llm.py`,
-  kept as the documented fallback for machines that cannot run the model.
+* `LocalLLM` runs Qwen 2.5 0.5B Instruct on the CPU with `transformers` and
+  deterministic greedy decoding. This is the free option recommended by the
+  assignment. The model is open source, requires no account or API key, and works
+  offline after one download.
+* `StubLLM` is the deterministic keyword stub in `src/support_llm.py`. It is used
+  on computers that cannot run the model.
 
-Which one ran is always reported, because a rule-based stub and a real language
-model are different evidence and must never be presented as the same thing.
+The output always states which backend was used, because the results of a
+rule-based stub and a language model must not be presented as equivalent.
 
-Decoding is greedy (`do_sample=False`). `temperature=0` is not passed: in
-`transformers` it raises when combined with sampling, and with sampling off it
-has no meaning.
+Decoding is greedy (`do_sample=False`). The parameter `temperature=0` is not
+used, because `transformers` raises an error when it is combined with sampling
+and it has no effect without sampling.
 """
 
 import torch
@@ -33,8 +33,8 @@ class LocalLLM:
 
         self.model_name = model_name
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        # bfloat16 halves the memory footprint against float32 and this model is
-        # small enough that CPU bfloat16 inference is fast enough for 200 calls.
+        # bfloat16 needs half the memory of float32, and the model is small
+        # enough to complete 200 calls on the CPU.
         self.model = AutoModelForCausalLM.from_pretrained(
             model_name, dtype=torch.bfloat16, low_cpu_mem_usage=True
         )
@@ -47,7 +47,7 @@ class LocalLLM:
 
     def generate(self, prompt):
         # transformers 5.x returns a BatchEncoding from apply_chat_template, so
-        # return_dict=True is requested and the result is splatted into generate.
+        # return_dict=True is used and the result is passed to generate.
         inputs = self.tokenizer.apply_chat_template(
             [{"role": "user", "content": prompt}],
             add_generation_prompt=True,
@@ -66,7 +66,7 @@ class LocalLLM:
 
 
 def load_backend(prefer_local=True):
-    """Return (backend, description). Falls back to the stub with a reason."""
+    """Return (backend, description). Uses the stub and states the reason if loading fails."""
     if prefer_local:
         try:
             backend = LocalLLM()

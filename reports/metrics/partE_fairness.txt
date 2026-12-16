@@ -28,7 +28,7 @@ test set 2392 orders, 157 cancellations (0.0656)
     Hyderabad   positives  29 | TPR 0.6897 +- 0.1684 (95% Wald)
     Mumbai      positives  29 | TPR 0.6552 +- 0.1730 (95% Wald)
     Pune        positives  41 | TPR 0.5366 +- 0.1526 (95% Wald)
-  A difference of one or two cancelled orders moves a city's TPR by several percentage points, so the equal-opportunity difference above should not be read as a stable property of the model.
+  A difference of one or two canceled orders moves a city's TPR by several percentage points, so the equal-opportunity difference above should not be read as a stable property of the model.
 
 ### Test cancellation rate by city
   Bengaluru 0.0637, Delhi 0.0556, Hyderabad 0.0681, Mumbai 0.0552, Pune 0.0867
@@ -48,7 +48,7 @@ test set 2392 orders, 157 cancellations (0.0656)
   city_Pune        -0.0770 log-odds against Bengaluru
 
 ### Same test orders, only the city value changed
-| every order relabelled as | selection rate |
+| city assigned to every order | selection rate |
 | --- | ---: |
 | Bengaluru | 0.1810 |
 | Delhi | 0.1576 |

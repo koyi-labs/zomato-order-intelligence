@@ -1,5 +1,5 @@
 docs 18 | golden questions 16
-dense: ChromaDB cosine collection, all-MiniLM-L6-v2, normalised
+dense: ChromaDB cosine collection, all-MiniLM-L6-v2, normalized
 reranked: cross-encoder/ms-marco-MiniLM-L-6-v2 over the hybrid top 10
 
 Rank of the expected document (miss = absent from the top 10)

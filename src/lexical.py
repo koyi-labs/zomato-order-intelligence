@@ -1,13 +1,10 @@
-"""Lexical retrieval primitives: tokenisation, Okapi BM25 and RRF.
+"""Word-based retrieval functions: tokenization, Okapi BM25 and rank fusion.
 
-Moved here out of `scripts/partD_retrieval.py` so that every caller shares one
-implementation. There is a second, practical reason: this module imports only
-the standard library and numpy. `scripts/partD_retrieval.py` also imports
-scikit-learn for its TF-IDF baseline, and on Windows, importing scikit-learn in
-the same process as ChromaDB's onnxruntime and then running an HNSW query
-segmentation-faults, because the two ship conflicting OpenMP runtimes. Keeping
-the primitives sklearn-free lets the dense retrieval path avoid that collision
-entirely rather than suppressing it with KMP_DUPLICATE_LIB_OK.
+All callers share this implementation. The module imports only the standard
+library and numpy and intentionally does not import scikit-learn. On Windows, a
+ChromaDB query can crash if scikit-learn was imported first, because the two
+packages use conflicting OpenMP libraries. Dense retrieval can therefore use
+these functions without this conflict and without KMP_DUPLICATE_LIB_OK.
 """
 
 import math

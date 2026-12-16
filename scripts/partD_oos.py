@@ -1,27 +1,25 @@
-"""Part D: out-of-scope detection threshold sweep.
+"""Part D: selection of the threshold for out-of-scope questions.
 
-Run from the repository root (index must exist):
+Run from the repository root (the index must exist):
     PYTHONPATH=. python scripts/partD_build_index.py
     PYTHONPATH=. python scripts/partD_oos.py
 
-Official protocol
------------------
-The sweep uses the 16 golden questions and the official 8-question out-of-scope
-set (4 near-domain, 4 far-domain), and selects the threshold by the combined
-correct-behaviour rate:
+The official evaluation uses the 16 golden questions and 8 out-of-scope questions (4
+near-domain and 4 far-domain). The threshold is selected by the combined rate of
+correct behavior:
 
     combined = (golden questions answered + OOS questions refused) / 24
 
-Thresholds swept: 0.25, 0.30, 0.35, 0.40, 0.45, 0.50. The maximum combined rate
-wins. On a tie the lower threshold is chosen, because a lower threshold refuses
-fewer customers.
+The thresholds 0.25, 0.30, 0.35, 0.40, 0.45 and 0.50 are tested. The threshold with
+the highest combined rate is selected. In the event of a tie, the lower threshold is
+used because it refuses fewer customers.
 
-The earlier 12-question out-of-scope set is preserved in
-data/oos_questions_extended.json and reported separately below as an additional
-evaluation. It takes no part in threshold selection.
+The earlier set of 12 out-of-scope questions is stored in
+data/oos_questions_extended.json and is reported separately. It does not influence the
+selected threshold.
 
-Similarity is the best dense cosine similarity against the help-centre index.
-Chroma returns cosine distance, so similarity is 1 - distance.
+The similarity is the highest dense cosine similarity with a policy. Chroma returns
+the cosine distance, so the similarity is 1 - distance.
 """
 
 import json
@@ -48,7 +46,7 @@ def load_oos(path):
 
 
 def sweep(in_scores, oos_scores, total):
-    """One row per threshold with the combined correct-behaviour rate."""
+    """Return one row for each threshold with the combined rate."""
     rows = []
     for t in THRESHOLDS:
         answered = sum(1 for _, s in in_scores if s >= t)
@@ -73,7 +71,7 @@ def main():
     print(f"golden questions: {len(golden)} | official OOS: {len(official)} "
           f"({sum(1 for k, _ in official if k == 'near')} near-domain, "
           f"{sum(1 for k, _ in official if k == 'far')} far-domain)")
-    print(f"combined correct-behaviour rate measured over {len(golden)} + "
+    print(f"combined correct-behavior rate measured over {len(golden)} + "
           f"{len(official)} = {len(golden) + len(official)} questions\n")
     assert len(golden) + len(official) == TOTAL, "combined denominator must be 24"
 
@@ -101,9 +99,9 @@ def main():
 
     best = max(r["combined"] for r in rows)
     tied = [r for r in rows if r["combined"] == best]
-    chosen = min(tied, key=lambda r: r["threshold"])   # lower threshold on ties
+    chosen = min(tied, key=lambda r: r["threshold"])   # lower threshold in the event of a tie
     print(f"\nSelected threshold: {chosen['threshold']:.2f}")
-    print(f"  combined correct-behaviour rate "
+    print(f"  combined correct-behavior rate "
           f"{chosen['golden_answered'] + chosen['oos_refused']}/{TOTAL} "
           f"= {chosen['combined']:.4f}")
     print(f"  golden answered {chosen['golden_answered']}/{len(golden)} | "
@@ -122,7 +120,7 @@ def main():
         print("    These reach retrieval, where the output guard still requires")
         print("    a grounded citation, so an ungrounded answer is refused there.")
 
-    # ---- extended evaluation, separate, not used for selection ----
+    # ---- extended evaluation, not used to select the threshold ----
     ext_path = ROOT / "data" / "oos_questions_extended.json"
     if ext_path.exists():
         extended = load_oos(ext_path)

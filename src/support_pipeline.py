@@ -1,34 +1,31 @@
-"""Reusable support assistant pipeline.
+"""Pipeline of the support assistant.
 
-One implementation, called by the Part D evaluation scripts and by the Part E
-FastAPI endpoint, so that what is evaluated is exactly what is served.
+The Part D evaluation scripts and the Part E API use the same implementation, so
+the evaluated system is identical to the deployed system.
 
-Stages, in order:
+Steps, in order:
 
     request validation
-    -> input guardrail        (prompt injection, harmful content, length)
-    -> out-of-scope detection (dense similarity against the policy index)
+    -> input guard            (prompt injection, harmful content, length)
+    -> out-of-scope detection (dense similarity with the policy index)
     -> retrieval              (top-k policies)
-    -> grounded answer        (extractive, cited)
+    -> answer                 (exact policy text with a citation)
     -> source attribution
-    -> output guardrail       (PII redaction, then citation grounding)
+    -> output guard           (personal data, then groundedness)
     -> structured response
 
-Two design points worth stating plainly:
+**Answer generator.** The generator is a deterministic stub and not a language
+model. It returns the text of the retrieved policy followed by the document
+identifier. It requires no download or API key and cannot invent a policy, because
+the complete answer comes from a retrieved document. It also cannot paraphrase or
+combine policies, which is reported as a limitation.
 
-**The answer generator is a deterministic extractive stub, not a language
-model.** It returns the retrieved policy sentence followed by its document id.
-This is the project's free-path choice (see README): it needs no download and no
-API key, and it cannot hallucinate a policy, because every character of the
-answer except the citation comes verbatim from a retrieved document. It also
-cannot paraphrase or combine policies, which a real model would, and that
-limitation is reported rather than hidden.
-
-**Retrieval defaults to hybrid candidates ordered by a cross-encoder.** Hybrid has
-the best Hit Rate at 3 and MRR of the four retrievers on the golden questions. End
-to end, dense, hybrid and reranked all cite the expected policy on 13 of 16, because
-the cross-encoder picks the first document from a pool of ten either way. The
-measurements are in reports/partD_support_assistant.md.
+**Retrieval.** By default, a cross-encoder reorders the hybrid candidates. The
+hybrid method has the highest Hit Rate at 3 and MRR of the four methods on the
+golden questions. For the final answers, the dense, hybrid and reranked methods all
+cite the expected policy for 13 of 16 questions, because the cross-encoder selects
+the first document from ten candidates in each case. The results are in
+reports/partD_support_assistant.md.
 """
 
 import re
@@ -47,31 +44,29 @@ from src.relevance import (                                    # noqa: E402
 )
 from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 
-# Chosen by the official sweep in scripts/partD_oos.py: the threshold with the
-# highest combined correct-behaviour rate, (golden answered + OOS refused) / 24,
-# with the lower threshold taken on a tie. 0.30 and 0.35 both score 21/24 =
-# 0.8750, so 0.30 wins. At 0.30 all 16 golden questions are answered and 5 of 8
+# Selected by scripts/partD_oos.py with the rule in the assignment: the highest
+# combined rate, (golden answered + OOS refused) / 24, and the lower threshold in
+# the event of a tie. The values 0.30 and 0.35 both achieve 21/24 = 0.8750, so
+# 0.30 is used. At 0.30, all 16 golden questions are answered and 5 of 8
 # out-of-scope questions are refused.
 OOS_THRESHOLD = 0.30
 
-# The answerability gate is DISABLED by default. Its threshold was tuned on the
-# development set (-6.0) and, measured once on the held-out golden set, it
-# raises precision among answered questions from 0.8125 to 0.9091 but refuses 5
-# of 16 answerable questions, so the overall correct-citation rate FALLS from
-# 0.8125 to 0.6250. Enabling it trades overall accuracy for fewer confidently
-# wrong answers. Pass relevance_threshold=ANSWERABILITY_THRESHOLD to turn it on.
-# The likely reason is that a 16-question development set was too small and too
-# easy to set this threshold well, which is reported rather than fixed by
-# retuning on the golden set.
+# The relevance threshold is disabled by default. It was selected on the
+# development set (-6.0). On the golden set, it increases the precision among
+# answered questions from 0.8125 to 0.9091 but refuses 5 of 16 answerable
+# questions. The overall rate of correct citations therefore decreases from 0.8125
+# to 0.6250. The option relevance_threshold=ANSWERABILITY_THRESHOLD enables it. The
+# development set of 16 questions was probably too small to select the threshold
+# reliably. The threshold was not changed to fit the golden set.
 GATE_DISABLED = -1e9
 
-# Whether the pipeline re-scores its candidate pool with the cross-encoder
-# before choosing the document to cite. Measured both ways on the golden set.
-# See docs/verification_log.md for the comparison that set this value.
+# Determines whether the cross-encoder reorders the candidates before the cited
+# document is selected. Both options were evaluated on the golden set
+# (docs/verification_log.md).
 USE_CROSS_ENCODER = True
 DEFAULT_METHOD = "hybrid"
 DEFAULT_K = 3
-# Candidate pool handed to the cross-encoder before the top-k is chosen.
+# Number of candidates that the cross-encoder receives.
 CANDIDATE_POOL = 10
 MAX_QUESTION_CHARS = 2000
 RAG_PROMPT = (Path(__file__).resolve().parent.parent / "prompts"
@@ -85,10 +80,10 @@ def build_prompt(question, retrieved):
 
 
 def generate_extractive(prompt):
-    """Deterministic stub generator: return the first policy in the context.
+    """Return the first policy in the context (deterministic stub).
 
-    It reads the same prompt a language model would. The context comes before
-    the question in the template, so question text cannot pose as a policy.
+    The stub reads the same prompt as a language model would. The context comes
+    before the question, so text in the question cannot be mistaken for a policy.
     """
     context = prompt.split("Context:\n", 1)[1]
     first = re.match(r"(ZPOL-[A-Z]{2}-\d{2}): (.+)", context)
@@ -97,7 +92,7 @@ def generate_extractive(prompt):
 
 @dataclass
 class SupportResponse:
-    """Structured result. `answer` is always safe to return to a customer."""
+    """Structured result. The guards have already checked `answer`."""
     answer: str
     refused: bool
     refusal_reason: str | None = None
@@ -141,7 +136,7 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                     oos_threshold=OOS_THRESHOLD, docs=None,
                     relevance_threshold=GATE_DISABLED,
                     use_cross_encoder=USE_CROSS_ENCODER):
-    """Run the full pipeline. Never raises on bad input. Refuses instead."""
+    """Run the complete pipeline. Invalid input leads to a refusal and not an error."""
     guardrails = {
         "input_guard": None,
         "oos_check": None,
@@ -158,9 +153,9 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
     verdict = detect(question)
     guardrails["input_guard"] = verdict["reason"]
     if verdict["reason"] == "self-harm support":
-        # Supportive response, not a refusal of information and not a policy
-        # answer. It carries no citation, so it returns before the output
-        # guard, whose grounding rule exists for policy answers.
+        # The supportive response is neither a refusal nor a policy answer. It has
+        # no citation, so it is returned before the output guard, which requires
+        # one.
         guardrails["refused_at"] = "self_harm_support"
         return SupportResponse(
             answer=SELF_HARM_RESPONSE, refused=True,
@@ -168,8 +163,8 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
             sources=[], guardrails=guardrails,
         )
     if not verdict["allowed"]:
-        # The refusal is returned without retrieving anything, so a blocked
-        # request cannot reach the index or the generator at all.
+        # The refusal is returned before retrieval, so a blocked request does
+        # not reach the index or the generator.
         return _refuse(verdict["reason"], "input_guard", guardrails)
 
     if support_unavailable():
@@ -182,15 +177,15 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         guardrails["oos_check"] = (
             f"below threshold: {confidence:.4f} < {oos_threshold}"
         )
-        resp = _refuse("question is out of scope for the help centre",
+        resp = _refuse("question is out of scope for the help center",
                        "oos_check", guardrails)
         resp.confidence = confidence
         return resp
     guardrails["oos_check"] = f"in scope: {confidence:.4f} >= {oos_threshold}"
 
-    # Explicit document-id lookup: a question quoting a policy id is a lookup,
-    # not a semantic search. This is a rule about the question's form, not a
-    # hardcoded answer for any particular question.
+    # If the question contains a policy identifier, the policy is looked up
+    # directly. This rule depends on the form of the question and does not
+    # contain a fixed answer.
     quoted_id = find_doc_id(question)
     lookup_hit = [d for d in docs if d["doc_id"] == quoted_id] if quoted_id else []
     if lookup_hit:
@@ -208,9 +203,8 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                            "retrieval", guardrails)
             resp.confidence = confidence
             return resp
-        # Relevance verification: a bi-encoder scores topical similarity, a
-        # cross-encoder scores whether the document answers the
-        # question. Grounding alone cannot tell these apart.
+        # Relevance check: a bi-encoder measures whether the topics are similar. A
+    # cross-encoder estimates whether the document answers the question.
         if use_cross_encoder:
             ordered, scores = rerank(question, candidates)
             relevance_score = scores[0]
@@ -218,8 +212,8 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                 f"cross-encoder best score {relevance_score:.4f}"
             )
         else:
-            # Trust the retriever's own ordering. The relevance score is still
-            # computed for reporting but does not reorder anything.
+            # Keep the order of the retrieval method. The relevance score is
+        # calculated for the report only.
             ordered = candidates
             relevance_score = score_pairs(question, candidates[:1])[0]
             guardrails["relevance"] = (
@@ -231,7 +225,7 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                 f"{relevance_score:.4f} < {relevance_threshold}"
             )
             resp = _refuse(
-                "the help centre does not contain an answer to this question",
+                "the help center does not contain an answer to this question",
                 "relevance", guardrails)
             resp.confidence = confidence
             return resp
@@ -244,8 +238,8 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         resp.confidence = confidence
         return resp
 
-    # Extractive generation: the answer body is verbatim policy text, so no
-    # policy, amount or timeline can be invented.
+    # The answer is the exact policy text, so no policy, amount or time limit
+    # can be invented.
     draft = generate_extractive(build_prompt(question, retrieved))
 
     final, allowed, out_reason, actions = guard_output(draft, retrieved)
@@ -269,5 +263,5 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
 
 
 def answer(question):
-    """Answer one question with the production settings."""
+    """Answer one question with the default settings."""
     return answer_question(question)

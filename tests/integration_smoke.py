@@ -1,22 +1,19 @@
-"""Integration smoke test: sklearn pipelines and ChromaDB in one process.
+"""Integration test: scikit-learn pipelines and ChromaDB in one process.
 
 Run from the repository root:
     PYTHONPATH=. python tests/integration_smoke.py [safe|unsafe]
 
-Part E serves scikit-learn prediction pipelines and a ChromaDB-backed support
-assistant from the same process. Testing established that import order decides
-whether that works at all:
+In Part E, one process uses the scikit-learn pipelines and the support assistant
+with ChromaDB. The result depends on the import order:
 
     safe   - ChromaDB first, then sklearn   -> exit 0
     unsafe - sklearn first, then ChromaDB   -> exit 139, segmentation fault
 
-`safe` is the configuration the application uses and must exit 0. `unsafe`
-reproduces the crash and is expected to fail. It exists so the
-regression is documented and detectable rather than folklore.
+The application uses the `safe` order, which must exit with code 0. The `unsafe`
+order reproduces the crash and is expected to fail.
 
-The eight required steps run in the order Part E uses them, then mixed
-repeatedly, because native-runtime crashes often need several allocations to
-surface.
+The eight steps are run in the same order as in Part E. Mixed calls are then
+repeated, because a native crash may not occur with the first call.
 """
 
 import sys

@@ -1,14 +1,9 @@
-"""Pydantic request and response schemas for the serving API.
+"""Request and response schemas of the API (Pydantic).
 
-Kept separate from routing so the contracts can be read, tested and reused
-without importing the application.
-
-Field constraints mirror the cleaned training data: `items` is at least 1
-because Part A removes `items == 0` as impossible, `distance_km` is positive for
-the same reason, and `weather` and `city` and `payment_mode` are closed
-enumerations taken from the generator rather than free text, so an unknown
-category is rejected with 422 instead of silently becoming an unseen one-hot
-column.
+The limits match the cleaned training data. `items` must be at least 1 and
+`distance_km` must be positive, because Part A removes impossible values. The fields
+`city`, `weather` and `payment_mode` accept only the categories in the training data. A
+request with an unknown category is rejected with 422.
 """
 
 from enum import Enum
@@ -39,12 +34,11 @@ class PaymentMode(str, Enum):
 
 
 class OrderFeatures(BaseModel):
-    """One order, as it is known at prediction time.
+    """One order with the information available at prediction time.
 
-    `prep_time_min` and `rider_load` are accepted because the Part B leakage
-    register treats them as available when the ETA is quoted: prep time is the
-    restaurant's own estimate and rider load is a live platform metric, both
-    known before dispatch. They are inputs, not outcomes. See
+    `prep_time_min` and `rider_load` are inputs because both are known before
+    dispatch. The preparation time is the estimate of the restaurant, and the
+    rider load is available from the platform. See
     reports/partB_eta_model.md section 2 and docs/model_card_eta.md.
     """
     model_config = {"extra": "forbid"}
@@ -68,9 +62,8 @@ class EtaResponse(BaseModel):
 
 
 class CancelRiskResponse(BaseModel):
-    """Field names follow the brief: cancel_probability, flag, threshold,
-    model_version. `flag` is the saved-threshold decision, not a separate
-    model."""
+    """Response with the field names required by the assignment. `flag` shows
+    whether the probability reaches the saved threshold."""
     cancel_probability: float
     flag: bool
     threshold: float

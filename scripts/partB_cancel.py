@@ -3,35 +3,36 @@
 Run from the repository root:
     PYTHONPATH=. python scripts/partB_cancel.py
 
-Reads data/train.csv and data/test.csv (Part A split), reuses the Stage 1
-leak-free feature design (src/features.py build_features as the first
+This script reads data/train.csv and data/test.csv from Part A, reuses the
+Stage 1 leak-free features (src/features.py build_features as the first
 pipeline step, drop="first" one-hot for logistic regression, full one-hot
 for tree models) and builds the cancellation classifier:
 
-  1. framing + imbalance diagnostics (dummy accuracy, no-skill PR-AUC);
-  2. leakage audit: a logistic regression trained once WITH refund_issued
-     and delivery_time_min (reporting figure only), then removed;
+  1. class imbalance diagnostics (dummy accuracy, no-skill PR-AUC);
+  2. leakage audit: a logistic regression trained once with refund_issued
+     and delivery_time_min for demonstration, which are then removed;
   3. logistic regression (default and class-weighted) at threshold 0.5,
-     with hand-computed precision/recall/F1 asserted against the library;
+     with manually calculated precision, recall and F1 verified against the
+     library;
   4. five-way comparison by stratified 5-fold CV on the training set
      (same folds for every approach): LR default, LR class-weighted,
      LR + SMOTE inside each training fold (imblearn Pipeline), random
      forest with class weights, XGBoost with scale_pos_weight;
   5. interpretable decision tree (unpruned vs pruned), root Gini impurity
-     computed by hand and asserted against the library;
+     calculated manually and verified against the library;
   6. threshold chosen by business cost (FN INR 120, FP INR 15) on
      training out-of-fold probabilities, then applied to the test set;
   7. SHAP explanation of the XGBoost model (tree explainer), with the
-     additivity assertion against the log-odds margin;
+     additivity property verified against the log-odds margin;
   8. the chosen model saved to models/cancel_pipeline.joblib and the
      chosen threshold to models/cancel_threshold.json; the report is
      written to reports/partB_cancel_risk.md.
 
 Every number in the report is computed by this script. All seeds are 42.
-The test set is never used to choose anything (model, threshold or
-pruning). It is evaluated only after each choice is fixed on training
-data. SMOTE is applied only inside training folds, the validation folds
-and the test set are never oversampled.
+The test set is never used to select the model, threshold or pruning. It is
+evaluated only after each decision has been made on training data. SMOTE is
+applied only inside training folds. The validation folds and the test set are
+never oversampled.
 """
 
 import hashlib
@@ -137,7 +138,7 @@ def make_pipeline(model, drop_first, sparse=True):
 
 
 def feature_names_after_pre(pre, drop_first):
-    """Column names of the fitted preprocessing output."""
+    """Return the column names of the fitted preprocessing output."""
     ohe = pre.named_transformers_["cat"].named_steps["onehot"]
     names = list(NUMERIC_FEATURES)
     for col, cats in zip(CATEGORICAL_FEATURES, ohe.categories_):
@@ -147,7 +148,7 @@ def feature_names_after_pre(pre, drop_first):
 
 
 def metrics_at_threshold(y_true, y_proba, threshold):
-    """Confusion matrix + precision/recall/F1/cost at a fixed threshold."""
+    """Return the confusion matrix, precision, recall, F1 and cost."""
     y_pred = (y_proba >= threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
     precision = tp / (tp + fp) if (tp + fp) else 0.0
@@ -182,14 +183,14 @@ def main():
           f"1={n_test_pos}")
 
     # ---- Task 9: framing + imbalance diagnostics ----
-    # A "never cancelled" dummy predicts 0 for every order.
+    # The dummy classifier predicts 0 for every order.
     dummy_test_acc = 1.0 - test_pos_rate
     no_skill_pr_auc = test_pos_rate  # a no-skill ranker scores the base rate
     print(f"Dummy (never cancelled) test accuracy: {dummy_test_acc:.4f}")
     print(f"No-skill PR-AUC (= positive rate): {no_skill_pr_auc:.4f}")
 
     # ---- Task 10: leakage audit with evidence ----
-    # One plain logistic regression trained WITH the two post-outcome
+    # One plain logistic regression trained with the two post-outcome
     # columns, as a demonstration only. build_features drops them, so
     # they are attached back here for this one-off fit.
     def build_features_leak(df, freq_counts):
@@ -224,11 +225,11 @@ def main():
     leak_test_roc_auc = float(roc_auc_score(y_test, leak_test_proba))
     print(f"Leakage demo LR (with refund_issued + delivery_time_min): "
           f"test ROC-AUC {leak_test_roc_auc:.4f}")
-    # Sanity: refund_issued is 1 for every cancelled order in training.
+    # Share of canceled training orders with refund_issued = 1.
     refund_rate_cancelled = float(
         train.loc[train[TARGET] == 1, "refund_issued"].mean()
     )
-    print(f"refund_issued mean among cancelled (train): "
+    print(f"refund_issued mean among canceled (train): "
           f"{refund_rate_cancelled:.4f}")
 
     # ---- Task 11: logistic regression, default and class-weighted ----
@@ -409,7 +410,7 @@ def main():
           f"{full_pr_train - full_pr_test:.4f} -> pruned "
           f"{pruned_pr_train - pruned_pr_test:.4f}")
 
-    # Root Gini impurity by hand: 1 - sum of squared class proportions.
+    # Manual root Gini impurity: 1 - sum of squared class proportions.
     p1_train = float(y_train.mean())
     gini_hand = 1.0 - (p1_train ** 2 + (1.0 - p1_train) ** 2)
     gini_lib = float(tree_full.tree_.impurity[0])
@@ -530,7 +531,7 @@ def main():
     items_value_corr = float(train["items"].corr(train["order_value_inr"]))
     print(f"Flagged per 1,000 test orders {flagged_per_1000:.1f} | cost if "
           f"nothing is flagged INR {no_action_cost:.2f} / 1,000")
-    print(f"Coefficients (standardised): items {lr_coefs['items']:+.4f}, "
+    print(f"Coefficients (standardized): items {lr_coefs['items']:+.4f}, "
           f"order_value_inr {lr_coefs['order_value_inr']:+.4f} | training "
           f"correlation between them {items_value_corr:.4f}")
 
@@ -608,24 +609,24 @@ def main():
     shap_cases_md = "\n\n".join(shap_case_block(c) for c in order_cases)
     plain_sentences = {
         "highest risk": (
-            f"This order looks the most likely to be cancelled of all "
+            f"This order has the highest predicted cancellation risk of all "
             f"{len(test):,} test orders, so the operations team should "
-            f"confirm it first. The feature that raises its predicted risk most is "
+            f"contact this customer first. The feature that increases the "
+            f"predicted risk most is "
             f"`{order_cases[0]['contribs'][0][0]}` "
             f"({order_cases[0]['contribs'][0][1]:+.2f} log-odds), "
             f"followed by `{order_cases[0]['contribs'][1][0]}`."
         ),
         "near median": (
-            f"This order sits in the middle of the pack, so it needs no "
-            f"special attention. Its SHAP values largely offset "
-            f"one another, and its predicted probability "
-            f"({order_cases[1]['proba']:.2f}) is close to the typical "
-            f"order."
+            f"The predicted risk of this order is close to the median, so it "
+            f"requires no special attention. The positive and negative SHAP "
+            f"values largely offset each other, and the predicted probability "
+            f"is {order_cases[1]['proba']:.2f}."
         ),
         "lowest risk": (
-            f"This order looks the safest of all {len(test):,} test "
-            f"orders, so the team can leave it alone. The feature "
-            f"that lowers its predicted risk most is "
+            f"This order has the lowest predicted risk of all {len(test):,} "
+            f"test orders, so no contact is necessary. The feature that "
+            f"reduces the predicted risk most is "
             f"`{order_cases[2]['contribs'][0][0]}` "
             f"({order_cases[2]['contribs'][0][1]:+.2f} log-odds)."
         ),
@@ -636,18 +637,17 @@ def main():
     )
 
     near_tie_md = (
-        f"**Near-tie:** the two best means differ by "
-        f"{best_row['pr_auc'] - second_row['pr_auc']:.4f}, which is less "
-        f"than one fold standard deviation "
-        f"({best_row['pr_auc_std']:.4f}) of the best approach, so the "
-        f"ranking between them is not decisive. The stated criterion "
-        f"(highest mean CV PR-AUC) is still applied and "
-        f"{best_row['label']} is picked."
+        f"**Near tie:** The two best mean values differ by "
+        f"{best_row['pr_auc'] - second_row['pr_auc']:.4f}. This is less than "
+        f"one fold standard deviation ({best_row['pr_auc_std']:.4f}) of the "
+        f"best approach, so the difference is not conclusive. The stated "
+        f"criterion, the highest mean cross-validated PR-AUC, was still "
+        f"applied. The selected approach is {best_row['label']}."
         if near_tie else
-        f"**No near-tie:** the best mean exceeds the second-best by "
-        f"{best_row['pr_auc'] - second_row['pr_auc']:.4f}, more than "
-        f"one fold standard deviation "
-        f"({best_row['pr_auc_std']:.4f}), so the ranking is clear."
+        f"**No near tie:** The best mean value exceeds the second best by "
+        f"{best_row['pr_auc'] - second_row['pr_auc']:.4f}. This is more than "
+        f"one fold standard deviation ({best_row['pr_auc_std']:.4f}), so the "
+        f"ranking is clear."
     )
 
     sweep_rows = md_rows(
@@ -661,70 +661,69 @@ def main():
 
 ## 1. Framing and imbalance diagnostics
 
-- **Positive class:** `cancelled = 1`, the order is cancelled before
-  delivery. The operations team wants to flag risky orders at order
-  time so they can confirm them proactively.
-- **Class counts:** training set, 8,942 completed (0) and 626
-  cancelled (1), positive rate {train_pos_rate:.4f}; test set,
-  {len(test) - n_test_pos:,} completed (0) and {n_test_pos} cancelled
-  (1), positive rate {test_pos_rate:.4f}. About one order in fifteen
-  is cancelled, so the positive class is rare.
-- **Dummy classifier ("never cancelled"):** predicts 0 for every
-  order. Its test accuracy is {dummy_test_acc:.4f}. It looks
-  good only because it never attempts the rare class at all.
+- **Positive class:** `cancelled = 1`, the order is canceled before
+  delivery. The operations team needs to identify high-risk orders early enough to
+  contact the customers and confirm the orders.
+- **Class counts:** The training set contains 8,942 completed orders (0) and 626
+  canceled orders (1), a positive rate of {train_pos_rate:.4f}. The test set contains
+  {len(test) - n_test_pos:,} completed orders and {n_test_pos} canceled
+  orders, a positive rate of {test_pos_rate:.4f}. About one order in fifteen is canceled, so
+  the positive class is rare.
+- **Dummy classifier ("never canceled"):** This classifier predicts 0 for every order
+  and achieves a test accuracy of {dummy_test_acc:.4f}. The high accuracy is misleading
+  because the classifier does not identify any cancellation.
 - **No-skill precision-recall AUC:** {no_skill_pr_auc:.4f} (equal
-  to the positive rate). Any useful model must beat this.
+  to the positive rate). A useful model must exceed this value.
 
-Why accuracy and ROC-AUC are poor headline metrics here, and why
-PR-AUC is preferred: accuracy is dominated by the 93.5% majority
-class, so a model that predicts "never cancelled" scores 93% while
-catching zero cancellations, which are what matters to operations.
-ROC-AUC is also misleading for a rare event because it rewards ranking
-the huge pool of true negatives correctly, which is easy and
-operationally useless. Precision-recall AUC focuses on the positive
-class itself: of the orders flagged, how many really cancel, and of
-the orders that really cancel, how many were flagged. That is
-exactly the trade-off the confirmation calls are about.
+Accuracy and ROC-AUC are not suitable as the main metrics for this problem. Accuracy is
+dominated by the majority class, which represents 93.5% of the orders. A model that always
+predicts "never canceled" therefore achieves an accuracy of about 93% without detecting a
+single cancellation. ROC-AUC can also give an optimistic impression for a rare event, because
+the false positive rate is calculated relative to the large number of completed orders. A high
+number of false alarms then appears small. Precision-recall AUC focuses on the positive class.
+Precision is the proportion of flagged orders that are canceled, and recall is the proportion
+of canceled orders that are flagged. These two measures describe the trade-off that the
+operations team faces when it decides which customers to contact.
 
 ## 2. Leakage audit with evidence
 
-A plain logistic regression trained once with `refund_issued` and
-`delivery_time_min` as features scores test ROC-AUC
-{leak_test_roc_auc:.4f} (reporting figure only). That score is misleading.
-In the training data, `refund_issued` is 1 for
-{refund_rate_cancelled:.1%} of cancelled orders. A refund is
+As a demonstration, one logistic regression model was trained with `refund_issued` and
+`delivery_time_min` as additional features. It achieved a test ROC-AUC of
+{leak_test_roc_auc:.4f}, but this score is misleading. In the training data,
+`refund_issued` is 1 for {refund_rate_cancelled:.1%} of canceled orders. A refund is
 recorded after the order outcome, so the column describes the
-outcome and cannot be used to predict it. `delivery_time_min` is likewise only
-known once the order has been delivered (or failed). At order time
-there is no delivery time to feed the model. Both columns are removed
-for everything that follows, and the leak-free feature set is the
-Stage 1 design (see the register below).
+outcome and cannot be used to predict it. Similarly,
+`delivery_time_min` is known only after the order has been completed. Neither value is
+available when the prediction is needed. Both columns were therefore removed from all
+subsequent models, which use the same leak-free features as Stage 1. The register below lists
+each exclusion.
 
 ### Leakage register: exclusions for this model
 
 | Column | Status | Reason |
 | --- | --- | --- |
-| `order_id` | Excluded | Row identifier; no predictive signal, cannot generalise. |
-| `customer_id` | Excluded | Identifier, not a feature; raw ids only let the model memorise customers. |
-| `restaurant_id` (raw) | Excluded as a raw value; used only via frequency encoding | No ordinal meaning; enters only as `restaurant_freq` (training-order count, unseen ids map to 0). |
-| `order_ts` (raw) | Excluded as a raw value; only hour-derived features used | A timestamp identifies the row; only `hour`, `hour_sin`/`hour_cos` and the peak-hour flag (19-21) are kept. |
-| `delivery_time_min` | Excluded, leaky (new exclusion for this stage) | Known only after the order is delivered; at order time it does not exist. The leakage demo in this section shows how much it inflates the score. |
-| `refund_issued` | Excluded, leaky | Recorded after the order outcome (1 for every cancelled order); a record of the outcome, not a predictor. |
-| `cancelled` | Excluded, it is the target | The quantity being predicted. |
-| `is_value_outlier` | Excluded (Part A flag, not an orders.csv column) | Derived from `order_value_inr` by Part A IQR fences; adds nothing beyond the value itself. |
+| `order_id` | Excluded | Row identifier. It has no predictive meaning and would not generalize to new orders. |
+| `customer_id` | Excluded | Identifier. A raw value would only allow the model to memorize customers. |
+| `restaurant_id` (raw) | Excluded as a raw value and used only through frequency encoding | The identifier has no ordinal meaning. The model uses only `restaurant_freq`, the number of training orders. Unseen restaurants receive the value 0. |
+| `order_ts` (raw) | Excluded as a raw value. Only features derived from the hour are used | A raw timestamp identifies a row. Only `hour`, `hour_sin`, `hour_cos` and the peak-hour flag (19-21) are retained. |
+| `delivery_time_min` | Excluded, leaky (new exclusion for this stage) | Known only after delivery. The demonstration in this section, which also includes `refund_issued`, shows how leakage increases the score. |
+| `refund_issued` | Excluded, leaky | Recorded after the order outcome. It is 1 for every canceled order, so it describes the outcome. |
+| `cancelled` | Excluded, it is the target | This is the quantity being predicted. |
+| `is_value_outlier` | Excluded (Part A flag, not an orders.csv column) | Derived from `order_value_inr` using the IQR limits in Part A. It adds no information beyond the order value. |
 
 ### Availability decisions: prep_time_min and rider_load
 
-Same decision as Stage 1, for the same reasons: `prep_time_min` KEPT. The cancellation flag is used by operations after the
-restaurant accepts the order, when the kitchen has quoted a
-preparation time. That quoted time is what the column records.
-**`rider_load` KEPT.** The flag is raised on the post-assignment
-estimate, when the dispatcher knows the rider's current load. The
-Stage 1 caveats still apply: a flag raised at checkout, before any
-rider is assigned, could not use `rider_load`, and if the platform
-ever recorded realised (post-cooking) prep time instead of the quoted
-time, `prep_time_min` would become leakage and would have to be
-dropped in favour of `avg_prep_min`.
+Both columns are retained for the same reasons as in Stage 1.
+
+- **`prep_time_min`:** The operations team uses the prediction after the restaurant has
+  accepted the order, when the quoted preparation time is available.
+- **`rider_load`:** The prediction is made after a rider has been assigned, when the
+  dispatcher knows the rider's current load.
+
+The limitations described in Stage 1 also apply. A prediction made at checkout, before a rider
+is assigned, could not use `rider_load`. If the platform recorded the actual preparation time
+instead of the quoted time, `prep_time_min` would cause leakage and would have to be replaced
+by `avg_prep_min`.
 
 ## 3. Logistic regression
 
@@ -738,8 +737,8 @@ dropped in favour of `avg_prep_min`.
 - Precision {lr_m['precision']:.4f}, recall
   {lr_m['recall']:.4f}, F1 {lr_m['f1']:.4f},
   PR-AUC {lr_pr:.4f}, ROC-AUC {lr_roc:.4f}.
-- Hand-computed precision/recall/F1 from the confusion-matrix cells
-  equal the library values (asserted in code, tolerance 1e-9).
+- Precision, recall and F1 were also calculated manually from the confusion matrix. They
+  equal the library values within a tolerance of 1e-9.
 
 ### Class weights inversely proportional to class frequency, threshold 0.5 (test set)
 
@@ -751,31 +750,33 @@ dropped in favour of `avg_prep_min`.
 - Precision {lrw_m['precision']:.4f}, recall
   {lrw_m['recall']:.4f}, F1 {lrw_m['f1']:.4f},
   PR-AUC {lrw_pr:.4f}, ROC-AUC {lrw_roc:.4f}.
-- Hand-computed precision/recall/F1 from the confusion-matrix cells
-  equal the library values (asserted in code, tolerance 1e-9).
+- Precision, recall and F1 were also calculated manually from the confusion matrix. They
+  equal the library values within a tolerance of 1e-9.
 
-Class weighting trades precision for recall, as expected: the model
-flags more orders (more false positives) but catches more of the
-cancellations that actually happen.
+Class weighting increases recall and reduces precision, as expected. The model flags more
+orders, which produces more false positives, but it also detects more of the actual
+cancellations.
 
-### Class predictions vs predicted probabilities (five test orders, default logistic regression)
+### Class predictions and predicted probabilities
+
+The table shows five test orders scored by the default logistic regression model.
 
 | order_id | True label | P(cancel) | Predicted class @ 0.5 |
 | ---: | ---: | ---: | ---: |
 {five_rows}
 
-The probability is a graded confidence (how likely the model thinks
-cancellation is). The class is that confidence cut at 0.5. Two orders
-can both be predicted 0 while carrying very different risks (e.g.
-0.02 vs 0.45), and the 0.5 cut is arbitrary. §6 replaces it with a
-cut chosen by business cost.
+The predicted probability expresses the estimated risk of cancellation on a continuous scale.
+The predicted class only indicates whether that probability is at least 0.5. Two orders with
+probabilities of 0.02 and 0.45 would both be assigned to class 0, although their risks are
+very different. The value 0.5 is also arbitrary. Section 6 replaces it with a threshold based
+on business cost.
 
 ## 4. Resampling comparison: stratified 5-fold CV on the training set
 
-Same folds for every approach
+Every approach was evaluated on the same folds
 (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`).
 SMOTE is applied only inside each training fold through an
-`imblearn.pipeline.Pipeline`; the validation folds and the test set
+`imblearn.pipeline.Pipeline`. The validation folds and the test set
 are never oversampled. XGBoost uses
 `scale_pos_weight = {scale_pos_weight:.4f}` (negative-to-positive
 ratio of the training labels).
@@ -784,12 +785,10 @@ ratio of the training labels).
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 {cv_rows}
 
-Note on the random-forest row: in at least one CV fold the forest
-predicted no positives at all, so scikit-learn's precision scorer
-sets precision to 0.0 for that fold (UndefinedMetricWarning). The
-table reports the values exactly as computed. It is a symptom of the
-same problem the recall column shows: with class weights the forest
-still almost never flags a cancellation at the 0.5 cut.
+In at least one fold, the random forest did not predict any positive cases. In this
+situation, scikit-learn sets precision to 0.0 and issues an UndefinedMetricWarning. The table
+reports the values exactly as they were computed. The low recall shows the same problem. Even
+with class weights, the forest rarely predicts a cancellation at a threshold of 0.5.
 
 {near_tie_md}
 
@@ -800,27 +799,25 @@ still almost never flags a cancellation at the 0.5 cut.
 - **Pruned tree (`max_depth=4`, `min_samples_leaf=20`):** train
   PR-AUC {pruned_pr_train:.4f}, test PR-AUC
   {pruned_pr_test:.4f}.
-- The train-test PR-AUC gap shrinks from
+- The difference between training and test PR-AUC decreases from
   {full_pr_train - full_pr_test:.4f} (unpruned) to
-  {pruned_pr_train - pruned_pr_test:.4f} (pruned): pruning removes
-  splits that fit training noise, so the pruned tree generalises
-  better even though its training score is lower.
+  {pruned_pr_train - pruned_pr_test:.4f} (pruned). Pruning removes splits
+  that fit noise in the training data. The pruned tree therefore generalizes better, although
+  its training score is lower.
 
-### Root Gini impurity, by hand
+### Manual calculation of the root Gini impurity
 
-Class proportions in the training set: cancelled
-{train_pos_rate:.4f}, completed {1 - train_pos_rate:.4f}.
-Gini = 1 − ({train_pos_rate:.4f}² + {1 - train_pos_rate:.4f}²) = {gini_hand:.6f}, equal to the
-library's root impurity {gini_lib:.6f} (asserted in code,
-tolerance 1e-9).
+In the training set, the proportion of canceled orders is {train_pos_rate:.4f}
+and the proportion of completed orders is {1 - train_pos_rate:.4f}.
+Gini = 1 − ({train_pos_rate:.4f}² + {1 - train_pos_rate:.4f}²) = {gini_hand:.6f}, which equals the
+library value of {gini_lib:.6f} within a tolerance of 1e-9.
 
 ### Pruned tree rules (depth at most 4)
 
-The thresholds below are on the pipeline's standardised features
-(numeric features after median imputation and StandardScaler), not
-raw units, e.g. `distance_km <= 1.52` means 1.52 standard
-deviations above the training mean, not 1.52 km. One-hot dummies
-(`payment_mode_cod`, `weather_heavy_rain`) are 0/1 as shown.
+The thresholds for numeric features are expressed in standardized units because the rules are
+applied after imputation and scaling. For example, `distance_km <= 1.52` refers to a value
+1.52 standard deviations above the training mean, not to a distance of 1.52 km. The dummy
+variables `payment_mode_cod` and `weather_heavy_rain` take the values 0 and 1.
 
 ```
 {pruned_rules}
@@ -828,11 +825,11 @@ deviations above the training mean, not 1.52 km. One-hot dummies
 
 ## 6. Threshold tuning by business cost
 
-A missed cancellation costs INR 120 (wasted rider dispatch);
-a false flag costs INR 15 (a proactive confirmation call).
-Using out-of-fold predicted probabilities on the training set for
+A missed cancellation costs INR 120 because a rider is dispatched unnecessarily.
+A false alarm costs INR 15 for an
+unnecessary confirmation call. Using out-of-fold predicted probabilities on the training set for
 the chosen model ({best_row['label']}), thresholds from 0.05 to
-0.95 in steps of 0.01 were swept. Expected cost =
+0.95 in steps of 0.01 were evaluated. The expected cost is
 (120 × FN + 15 × FP) / n, scaled to INR per 1,000 orders.
 
 | Threshold | Cost (INR / 1,000 orders, train OOF) |
@@ -842,8 +839,8 @@ the chosen model ({best_row['label']}), thresholds from 0.05 to
 - Chosen threshold: {best_threshold:.2f} (lowest training OOF
   cost: INR {best_oof_cost:.2f} per 1,000 orders; cost at 0.5 was INR
   {cost_at_05_oof:.2f} per 1,000 orders).
-- The threshold was chosen on training out-of-fold predictions only
-  and then applied unchanged to the test set.
+- The threshold was selected using only out-of-fold predictions for the training set. It was
+  then applied to the test set without modification.
 
 ### Test set, at the chosen threshold {best_threshold:.2f}
 
@@ -866,18 +863,17 @@ the chosen model ({best_row['label']}), thresholds from 0.05 to
 - Cost INR {m_05['cost_per_1000']:.2f} per 1,000 orders, recall
   {m_05['recall']:.4f}, precision {m_05['precision']:.4f}.
 
-The cost-chosen threshold flags more orders than 0.5 does: it accepts
-extra INR 15 confirmation calls in exchange for catching
-cancellations that would each waste INR 120. The chosen model's test
-PR-AUC is {test_pr_auc:.4f} and test ROC-AUC
+The cost-based threshold flags more orders than a threshold of 0.5. It leads to additional
+confirmation calls at INR 15 each, but it detects more cancellations that would each cost
+INR 120. The selected model has a test PR-AUC of {test_pr_auc:.4f} and a test ROC-AUC of
 {test_roc_auc:.4f}. The threshold is saved in
 `models/cancel_threshold.json`.
 
 ## 7. Explanation with SHAP ({shap_label})
 
-SHAP values from the tree explainer, for the XGBoost model, on the
-test set. The raw output explained is the log-odds margin
-(`predict(X, output_margin=True)`), not the probability.
+The tree explainer was used to calculate SHAP values for the XGBoost model on the test set.
+The values explain the output in log-odds (`predict(X, output_margin=True)`) and not the
+probability.
 
 ### Global importance: five features with the highest mean |SHAP|
 
@@ -887,53 +883,53 @@ test set. The raw output explained is the log-odds margin
 
 {shap_cases_md}
 
-### In plain language (as an operations manager would read it)
+### Interpretation for an operations manager
 
 {plain_md}
 
-The additivity check (base value + sum of SHAP values = model raw
-output) holds for all three orders to within 1e-4 (asserted in code).
+For all three orders, the base value plus the sum of the SHAP values equals the raw model
+output within a tolerance of 1e-4. An assertion in the script verifies this property.
 
 ### Discussion
 
-**Why the default logistic regression was selected.** It has the highest
-mean PR-AUC, although the lead is smaller than one fold standard deviation.
-Class weights and SMOTE raise recall at 0.5, but they do not rank the orders
-better. Experiment 5 shows why for class weights: they raise the probabilities
-and leave the ranking almost unchanged. Choosing the threshold by cost has the
-same aim and keeps the probabilities usable. The forest and XGBoost rank worse,
-which fits a generator that adds the log-odds effects of each feature. The
-experiments are in `docs/scientific_model_improvements.md`.
+**Model selection.** The default logistic regression has the highest mean PR-AUC, although its
+advantage is smaller than one fold standard deviation. Class weights and SMOTE increase recall
+at a threshold of 0.5, but they do not improve the ranking of the orders. Experiment 5 explains
+this result for class weights, which increase the predicted probabilities and leave the ranking
+almost unchanged. A cost-based threshold also increases recall and does not distort the
+probabilities. The random forest and XGBoost have lower PR-AUC values. This is consistent with
+a data generator that combines the effects of the features additively in log-odds. The
+experiments are described in `docs/scientific_model_improvements.md`.
 
-**What the results mean.** A test PR-AUC of {test_pr_auc:.2f} is about
-{test_pr_auc / no_skill_pr_auc:.0f} times the no-skill value, so the ranking is
-useful but far from certain. At the chosen threshold the team would contact
-about {flagged_per_1000:.0f} of every 1,000 orders. Roughly
-{(1 - m_thresh['precision']) * 10:.0f} in 10 of those would have completed anyway, and
-{1 - m_thresh['recall']:.0%} of cancellations are still missed.
+**Interpretation.** A test PR-AUC of {test_pr_auc:.2f} is about
+{test_pr_auc / no_skill_pr_auc:.0f} times the no-skill value. The ranking is therefore useful, but many predictions remain
+uncertain. At the selected threshold, the team would contact the customers of about
+{flagged_per_1000:.0f} of every 1,000 orders. Approximately
+{(1 - m_thresh['precision']) * 10:.0f} in 10 of these orders would have been completed without contact, and
+{1 - m_thresh['recall']:.0%} of cancellations would still be missed.
 
-**What this means for the business.** Doing nothing would cost INR
-{no_action_cost:.0f} per 1,000 test orders and the model brings that to INR
-{m_thresh['cost_per_1000']:.0f}. This saving of about INR
-{no_action_cost - m_thresh['cost_per_1000']:.0f} is an upper estimate. The cost
-formula in the assignment assumes that contacting a risky order always
-prevents the loss and costs nothing when the order was truly at risk.
+**Business implications.** Without any intervention, cancellations would cost INR
+{no_action_cost:.0f} per 1,000 test orders. The model reduces this cost to INR
+{m_thresh['cost_per_1000']:.0f}, a saving of about INR
+{no_action_cost - m_thresh['cost_per_1000']:.0f}. This saving is an upper estimate. The cost
+formula in the assignment assumes that contacting a high-risk order always prevents the loss
+and that the contact has no cost when the order would have been canceled.
 
-**A weakness in the fitted model.** The coefficient of `order_value_inr` is
-{lr_coefs['order_value_inr']:+.2f} per standard deviation, although the generator makes larger
-orders riskier. The injected abnormal baskets have very high values and were
-added after cancellations were drawn, so they rarely cancel and pull the slope
-down. Item count is highly correlated with value ({items_value_corr:.2f}) and takes a
-positive coefficient ({lr_coefs['items']:+.2f}) instead, so it acts as a stand-in for value.
-The ranking still works on ordinary baskets, but the two coefficients must not be
-read as reasons.
-Experiment 8 measures the effect and tests a repair.
+**Weakness of the fitted model.** The coefficient of `order_value_inr` is
+{lr_coefs['order_value_inr']:+.2f} per standard deviation, although the generator assigns a higher risk
+to more expensive orders. The injected abnormal baskets have very high values and were added
+after the cancellations had been generated. They are rarely canceled, which makes the
+coefficient negative. The number of items is highly correlated with order value
+({items_value_corr:.2f}) and receives a positive coefficient ({lr_coefs['items']:+.2f}), so it partly
+represents the effect of order value. The model still ranks ordinary baskets usefully, but
+these two coefficients must not be interpreted as causes of cancellation. Experiment 8 measures
+this effect and evaluates a possible correction.
 
-**Other limitations.** The threshold depends on two assumed costs
-(experiment 3). The test set has only {n_test_pos} cancellations. The SHAP values
-explain XGBoost, not the served model.
+**Other limitations.** The threshold depends on two assumed costs, which are
+examined in experiment 3. The test set contains only {n_test_pos} cancellations. The SHAP values
+explain the XGBoost model and not the model used by the API.
 
-## 8. Artefact
+## 8. Saved model
 
 - **File:** `models/cancel_pipeline.joblib`
   ({model_size:,} bytes, {model_size / 1e6:.2f} MB, under the 25 MB limit)
@@ -945,10 +941,10 @@ explain XGBoost, not the served model.
   It loads and predicts probabilities for five rows of
   `data/test.csv` (verified by the script).
 - **A model file must never be loaded from an untrusted source.**
-  Unpickling a `joblib`/`pickle` file executes arbitrary code from
-  that file, so only load model files produced by this repository (or
-  another source you trust and have verified by hash: the SHA-256
-  above is the fingerprint to check against).
+  Loading a
+  `joblib` or `pickle` file can execute arbitrary code stored in that file. Load only model
+  files that were produced by this repository or by another trusted source, and compare the
+  file with the SHA-256 hash above before loading it.
 
 ## 9. Reproduction
 
@@ -956,14 +952,8 @@ explain XGBoost, not the served model.
 PYTHONPATH=. python scripts/partB_cancel.py
 ```
 
-Prints the class counts, the dummy accuracy and no-skill PR-AUC, the
-leakage-demo ROC-AUC, both logistic-regression metric sets with the
-hand-computed check, the five-approach CV table with the chosen best,
-the pruned and unpruned tree PR-AUCs with the root Gini check, the
-threshold sweep with the chosen threshold, the test cost at that
-threshold and at 0.5, the SHAP top five with the three explained
-orders, and the saved model file size and SHA-256. It writes this
-report, `models/cancel_pipeline.joblib` and
+The script prints the result of each step described in this report, including the selected
+threshold, the test cost and the hash of the saved model. It writes this report, `models/cancel_pipeline.joblib` and
 `models/cancel_threshold.json`.
 """
 

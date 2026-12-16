@@ -1,25 +1,18 @@
-"""Reusable retrieval over the help-centre policy index.
+"""Retrieval functions for the help center policies.
 
-Separated from the evaluation scripts so the API, the RAG pipeline and the
-golden-set evaluation all call one implementation instead of three.
+The API, the support pipeline and the evaluation scripts use the same
+implementation. It provides the four methods that Part D requires:
 
-Four methods, matching the Part D requirement:
+* `dense`    - sentence embeddings in the persistent ChromaDB collection created
+               by `scripts/partD_build_index.py`
+* `bm25`     - Okapi BM25 (k1=1.5, b=0.75) over `[a-z0-9]+` tokens, which returns
+               only documents with a positive score
+* `hybrid`   - reciprocal rank fusion of the top 10 of both rankings, k=60
+* `reranked` - the hybrid top 10 reordered by a cross-encoder
+               (`cross-encoder/ms-marco-MiniLM-L-6-v2`)
 
-* `dense`    - sentence-transformer embeddings served from the persistent
-               ChromaDB collection built by `scripts/partD_build_index.py`.
-* `bm25`     - Okapi BM25 (k1=1.5, b=0.75) over `[a-z0-9]+` tokens, returning
-               only documents with a positive score, as the brief requires.
-* `hybrid`   - reciprocal rank fusion of the top 10 of each ranking, k=60.
-* `reranked` - the hybrid top 10 re-ordered by a cross-encoder
-               (`cross-encoder/ms-marco-MiniLM-L-6-v2`), not a lexical proxy.
-
-An earlier version used token overlap for row (d). That is a lexical re-scorer,
-not a cross-encoder, and reporting it as one would misrepresent the method, so
-it was replaced with the real model. `src/lexical.py` still holds the lexical
-primitives, which BM25 and the fusion use.
-
-The embedding model and Chroma client are loaded once per process and cached,
-because the API must not reload a model per request.
+The embedding model and the Chroma client are loaded once for each process and
+reused, because loading them for every request would be too slow.
 """
 
 import json
@@ -32,24 +25,24 @@ STORE_PATH = ROOT / "chroma_store"
 COLLECTION = "help_center"
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 RRF_K = 60
-FUSION_TOP = 10      # top 10 of each ranking are fused, per the brief
-RERANK_POOL = 10     # the hybrid top 10 is what the cross-encoder re-orders
+FUSION_TOP = 10      # number of documents from each ranking used for fusion
+RERANK_POOL = 10     # number of hybrid results that the cross-encoder reorders
 
 _model = None
 _collection = None
 
 
 def load_corpus():
-    """The 18 policy documents, in corpus order."""
+    """Return the 18 policy documents in their original order."""
     return json.loads((ROOT / "data" / "help_center.json").read_text(encoding="utf-8"))
 
 
 def indexed_text(doc):
-    """Text as indexed: the document id prepended to its prose.
+    """Return the indexed text, which begins with the document identifier.
 
-    The assignment specifies the indexed form "doc_id: text". Both the lexical
-    and the dense side must use the same string or their rankings are not
-    comparable, and questions quoting a policy id need the id present to match.
+    The assignment requires the form "doc_id: text". The word-based and dense
+    methods use the same text so that their rankings are comparable. The
+    identifier is included because a question may quote it.
     """
     return f"{doc['doc_id']}: {doc['text']}"
 
@@ -63,7 +56,7 @@ def get_model():
 
 
 def get_collection():
-    """Open the persistent Chroma collection. Raises if it was never built."""
+    """Open the persistent Chroma collection. Raises an error if it does not exist."""
     global _collection
     if _collection is None:
         import chromadb
@@ -86,11 +79,10 @@ def index_available():
 
 
 def dense_ranking(question, doc_ids, category=None):
-    """Rank every corpus document by embedding similarity.
+    """Rank all documents by the similarity of their embeddings.
 
-    Returns indices into `doc_ids`, best first. `category` applies Chroma's
-    metadata filter, which is how a caller restricts retrieval to one policy
-    area.
+    Returns indices into `doc_ids`, best first. `category` limits the
+    search to one policy area with the metadata filter of Chroma.
     """
     collection = get_collection()
     vector = get_model().encode(
@@ -101,21 +93,19 @@ def dense_ranking(question, doc_ids, category=None):
         kwargs["where"] = {"category": category}
     res = collection.query(**kwargs)
     position = {m["doc_id"]: i for i, m in enumerate(res["metadatas"][0])}
-    # Documents the filter excluded keep a stable position behind the hits.
+    # Documents excluded by the filter are placed after the results.
     return sorted(range(len(doc_ids)),
                   key=lambda i: position.get(doc_ids[i], len(doc_ids) + i))
 
 
 def bm25_ranking(question, docs_tokens):
-    """BM25 ranking containing only documents with a positive score.
+    """Return a BM25 ranking of the documents with a positive score.
 
-    The brief requires returning only positive-scoring documents, and this is
-    not cosmetic. A zero score means no query token occurs in the document at
-    all, so any position assigned to it is arbitrary. On this corpus 14 of the
-    16 golden questions have fewer than 10 positive-scoring documents and 3 have
-    none, so padding the list to a full permutation would credit BM25 with
-    retrieving documents it never matched. The returned list may therefore be
-    short or empty, and a document absent from it is a miss.
+    The assignment requires this limit. A score of zero means that the document
+    contains none of the words in the question, so any rank would be arbitrary.
+    For 14 of the 16 golden questions, fewer than 10 documents have a positive
+    score, and for 3 questions no document does. The returned list can therefore
+    be short or empty, and a document that is not included counts as a miss.
     """
     scores = bm25_scores(docs_tokens, tokens(question))
     ordered = list(rank_from_scores(scores))
@@ -131,11 +121,7 @@ def hybrid_ranking(dense_rank, bm25_rank):
 
 
 def reranked_ranking(question, hybrid_rank, docs):
-    """Re-order the hybrid top 10 with a cross-encoder.
-
-    An earlier version re-scored by exact token overlap. That is a lexical
-    re-scorer, not a cross-encoder, and reporting it as row (d) would
-    misrepresent the method, so it now calls the real model.
+    """Reorder the hybrid top 10 with a cross-encoder.
     """
     from src.relevance import rerank as cross_rerank
 
@@ -164,16 +150,16 @@ def all_rankings(question, docs=None):
 
 
 def retrieve(question, k=3, method="hybrid", docs=None):
-    """Top-k documents for the pipeline. Returns a list of corpus dicts."""
+    """Return the top-k documents as a list of dictionaries."""
     docs = docs or load_corpus()
     ranking = all_rankings(question, docs)[method]
     return [docs[i] for i in ranking[:k]]
 
 
 def top_score(question, docs=None):
-    """Best dense cosine similarity for the question, used for OOS gating.
+    """Return the highest cosine similarity, used to detect out-of-scope questions.
 
-    Chroma returns cosine *distance*, so similarity is 1 - distance.
+    Chroma returns the cosine distance, so the similarity is 1 - distance.
     """
     docs = docs or load_corpus()
     collection = get_collection()

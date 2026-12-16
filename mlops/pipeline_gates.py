@@ -2,35 +2,33 @@
 
 Run from the repository root:
     PYTHONPATH=. python mlops/pipeline_gates.py
-    PYTHONPATH=. python mlops/pipeline_gates.py --train-csv <path>   (for a failing demo)
+    PYTHONPATH=. python mlops/pipeline_gates.py --train-csv <path>   (failing example)
 
-Three gates, each returning a pass/fail with named reasons. The script exits
-non-zero if any gate fails, so it can block a release from CI.
+Each of the three gates returns a pass or fail result with reasons. The script
+exits with an error code if any gate fails, so it can prevent a release in an
+automated process.
 
-  data-quality gate   on data/train.csv after the pipeline's imputation:
-                      no missing values, the exact expected feature count, a
-                      binary cancelled target, no constant feature, and a
-                      minority-class share of at least 5 percent.
-  model gate          ETA test RMSE at least 30 percent below the training-mean
-                      baseline; cancel-risk PR-AUC at least twice the positive
-                      rate; predicted probabilities contain no NaN.
-  output gate         cancel-risk labels are only 0 or 1; ETA predictions are
-                      all positive.
+  data quality gate   data/train.csv after imputation in the pipeline: no missing
+                      values, the expected number of features, a binary cancelled
+                      target, no constant feature, and a minority class share of
+                      at least 5 percent
+  model gate          ETA test RMSE at least 30 percent below the training mean
+                      baseline, cancellation PR-AUC at least twice the positive
+                      rate, and no NaN in the predicted probabilities
+  output gate         cancellation labels only 0 or 1, and all ETA predictions
+                      positive
 
-On the 5 percent minority-class threshold: it is configurable because the
-positive class here is a naturally rare event at about 6.5 percent, so a
-stricter fixed bar would fail a dataset that is behaving exactly as designed.
-The gate exists to catch a collapsed or mislabelled target, not to impose a
-balance the business does not have.
+The minimum share of 5 percent is configurable. Cancellations represent only about
+6.5 percent of the orders, so a stricter limit could reject valid data. The gate
+detects a missing or incorrectly labeled target and does not enforce a particular
+class balance.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-# ChromaDB is not used here, but the project rule is that any process importing
-# scikit-learn after the native retrieval stack must load that stack first.
-# This script imports no retrieval code, so no preload is required.
+# This script does not use ChromaDB, so src.runtime.preload() is not required.
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -42,7 +40,7 @@ from sklearn.metrics import average_precision_score, mean_squared_error  # noqa:
 from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES  # noqa: E402
 
 EXPECTED_FEATURE_COUNT = len(NUMERIC_FEATURES) + len(CATEGORICAL_FEATURES)
-MIN_MINORITY_SHARE = 0.05          # configurable. See the module docstring
+MIN_MINORITY_SHARE = 0.05          # configurable, see the module docstring
 ETA_IMPROVEMENT_REQUIRED = 0.30    # test RMSE at least 30% below baseline
 PR_AUC_MULTIPLE_REQUIRED = 2.0     # at least twice the positive rate
 
@@ -73,14 +71,14 @@ def data_quality_gate(train_path):
     gate = GateResult(f"data-quality gate on {train_path}")
     train = pd.read_csv(train_path, parse_dates=["order_ts"])
 
-    # Imputation happens inside the saved pipelines, so the gate checks the
-    # frame the pipeline would produce rather than the raw split.
+    # The saved pipelines perform the imputation, so the gate checks the
+# output of the pipeline and not the original data.
     eta = joblib.load(ROOT / "models" / "eta_pipeline.joblib")
     features = eta.named_steps["features"].transform(train)
     model_columns = [c for c in NUMERIC_FEATURES + CATEGORICAL_FEATURES
                      if c in features.columns]
-    # The preprocessing step consumes the output of the feature step, not
-    # the raw frame, so the engineered columns exist before imputation runs.
+    # The preprocessing step requires the output of the feature engineering
+        # step, so the new columns must exist before imputation.
     imputed = eta.named_steps["pre"].transform(features)
     if hasattr(imputed, "toarray"):
         imputed = imputed.toarray()

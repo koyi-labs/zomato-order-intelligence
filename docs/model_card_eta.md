@@ -1,29 +1,28 @@
-# Model card: ETA (delivery time)
+# Model Card: Delivery Time Prediction
 
 | Item | Value |
 | --- | --- |
-| Artefact | `models/eta_pipeline.joblib`, version `587c9e11fe52` (first 12 characters of its SHA-256) |
-| Algorithm | Lasso regression (alpha 0.01) behind `build_features`, imputation, scaling and one-hot encoding |
+| Model file | `models/eta_pipeline.joblib`, version `587c9e11fe52` (first 12 characters of its SHA-256) |
+| Algorithm | Lasso regression (alpha 0.01) with `build_features`, imputation, scaling and one-hot encoding in one pipeline |
 | Output | Minutes from order placement to delivery |
-| Served by | `POST /predict/eta` |
+| API endpoint | `POST /predict/eta` |
 | Evidence | `reports/partB_eta_model.md`, `scripts/partB_eta.py` |
 
 ## Intended use
 
-Show a customer an estimated delivery time once the kitchen has quoted a
-preparation time and a rider has been assigned, because the model uses
+The model provides customers with an estimated delivery time after the kitchen has quoted a
+preparation time and a rider has been assigned. Both values are required because the model uses
 `prep_time_min` and `rider_load`.
 
-It is not intended for rating or paying riders, for judging restaurants, or for
-promising a guaranteed delivery time. It should not be used at checkout before a
-rider is assigned.
+The model is not intended for evaluating or paying riders, for assessing restaurants or for
+guaranteeing a delivery time. It should not be used at checkout before a rider is assigned.
 
 ## Training data
 
-9,568 synthetic orders from `data/train.csv` (January to April 2026, five
-cities), produced by `data/generate_data.py`. The test set is 2,392 orders,
-split with seed 42 and stratified on `cancelled`. Imputation values, scaling and
-restaurant frequency counts come from training data only.
+The model was trained on 9,568 synthetic orders from `data/train.csv`. They cover January to
+April 2026 in five cities and were produced by `data/generate_data.py`. The test set contains
+2,392 orders. The split used seed 42 and was stratified on `cancelled`. Imputation values,
+scaling parameters and restaurant frequencies were calculated from the training data only.
 
 ## Metrics on the test set
 
@@ -33,7 +32,7 @@ restaurant frequency counts come from training data only.
 | MAE | 3.5317 min |
 | R-squared | 0.8888 |
 | Baseline RMSE (training mean) | 14.7496 min |
-| Reduction against baseline | 66.7% |
+| Reduction compared with the baseline | 66.7% |
 
 | Segment | Orders | RMSE (min) |
 | --- | ---: | ---: |
@@ -49,21 +48,23 @@ restaurant frequency counts come from training data only.
 
 ## Limitations
 
-- Orders without a distance are close to guesses (RMSE 13.79). The API rejects
-  them, so a caller must handle that case.
-- Errors grow with distance. A single number overstates certainty on long trips,
-  so a range is clearer.
-- The data is synthetic and its true relationship is linear, which favours
-  Lasso. The result does not show that a linear model would win on real orders.
-- Four months of data contain no annual seasonality.
-- The logged confidence is the share of similar out-of-fold training
-  predictions within 5 minutes. It describes a group of orders, not one order.
+- Predictions for orders without a distance are unreliable (RMSE 13.79). The API rejects such
+  requests, so the calling application must handle this case.
+- The error increases with distance. A single predicted time can therefore be misleading for
+  long trips, and a time range is more appropriate.
+- The data is synthetic, and its underlying relationships are mainly linear, which favors
+  Lasso. The result does not show that a linear model would perform best on real orders.
+- The data covers only four months, so annual seasonal patterns are not represented.
+- The logged confidence is the proportion of comparable out-of-fold training predictions that
+  were within 5 minutes of the actual time. It describes a group of orders and not an
+  individual order.
 
 ## Ethical considerations
 
-- Underestimates push pressure onto riders. The estimate must not become a rider
-  target, and the safer error is to quote a wider window.
-- `city` is an input. Error differs by city (4.62 to 5.47 minutes), so customers
-  in Pune receive slightly less reliable estimates. Orders with no distance account for
-  about half of the difference. When it is known, the range is 4.01 to 4.43 minutes.
-- No customer identifier is a feature, and none is logged.
+- Estimates that are too short can put pressure on riders. The estimate must not be used as a
+  target for riders, and a wider time range is the safer choice.
+- The model uses `city` as an input. The RMSE ranges from 4.62 to 5.47 minutes across cities,
+  so customers in Pune receive less reliable estimates. Orders without a recorded distance
+  account for about half of this difference. When the distance is known, the range is 4.01 to
+  4.43 minutes.
+- The model does not use customer identifiers, and the prediction log does not store them.

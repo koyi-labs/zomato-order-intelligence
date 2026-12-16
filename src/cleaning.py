@@ -2,18 +2,18 @@
 
 clean_orders(df) applies the four cleaning steps in order:
   1. remove exact duplicate rows (keep first)
-  2. standardise strings (strip, city to title case, "Bangalore" -> "Bengaluru",
+  2. standardize strings (strip, city to title case, "Bangalore" -> "Bengaluru",
      text "NA" in weather -> true missing value)
   3. correct types (order_value_inr text -> float; order_ts parsed with an
      explicit format string per date format)
   4. remove impossible values (items == 0, distance_km < 0)
 
 Missing values in distance_km, prep_time_min, rider_load and weather are left
-in place after cleaning. `order_value_inr` and items are not altered, so the
-extreme baskets stay intact for Part C.
+in place after cleaning. `order_value_inr` and `items` are not changed, so the
+extreme baskets remain available for Part C.
 
 flag_outliers / impute_train_test operate on the Part A train/test split.
-All statistics (IQR fences, medians, mode) are computed on the training set
+All statistics (IQR limits, medians, mode) are calculated from the training set
 only and applied to both sets.
 """
 
@@ -33,8 +33,8 @@ def _parse_order_ts(series):
     """Parse order_ts using an explicit format per date format.
 
     Year-first strings use %Y-%m-%d %H:%M. Day-first strings use
-    %d/%m/%Y %H:%M. Parsing each format separately avoids the silent
-    day/month swaps that pd.to_datetime(format="mixed") produces.
+    %d/%m/%Y %H:%M. Parsing each format separately prevents the
+    exchange of day and month that can occur with pd.to_datetime(format="mixed").
     """
     out = pd.Series(pd.NaT, index=series.index, dtype="datetime64[ns]")
     year_first = series.str.match(r"^\d{4}-\d{2}-\d{2} ")
@@ -71,12 +71,12 @@ def clean_orders(df):
     df = df.drop_duplicates(keep="first").reset_index(drop=True)
     record("1. Remove exact duplicates")
 
-    # Step 2: standardise strings.
+    # Step 2: standardize strings.
     df["city"] = df["city"].astype(str).str.strip().str.title()
     df["city"] = df["city"].replace({"Bangalore": "Bengaluru"})
     df["weather"] = df["weather"].astype(str).str.strip()
     df.loc[df["weather"] == "NA", "weather"] = np.nan
-    record("2. Standardise strings")
+    record("2. Standardize strings")
 
     # Step 3: correct types.
     df["order_value_inr"] = (
@@ -98,7 +98,7 @@ def clean_orders(df):
 
 
 def assert_cleaned(df):
-    """Assertion checks that run after cleaning and fail loudly."""
+    """Verify the cleaned data and raise an AssertionError if a check fails."""
     assert not df.duplicated().any(), "duplicate rows remain after cleaning"
     assert set(df["city"].unique()) == EXPECTED_CITIES, (
         f"unexpected cities: {sorted(set(df['city'].unique()))}"
@@ -120,10 +120,10 @@ def assert_cleaned(df):
 
 
 def flag_outliers(train, test):
-    """Add is_value_outlier using IQR fences computed on the TRAIN set only.
+    """Add is_value_outlier using IQR limits from the training set only.
 
-    Fences: Q1 - 1.5*IQR and Q3 + 1.5*IQR of order_value_inr.
-    Flagged rows are kept, not removed or capped.
+    Limits: Q1 - 1.5*IQR and Q3 + 1.5*IQR of order_value_inr.
+    Flagged rows are kept without changes.
     Returns (train, test, n_train_flagged, n_test_flagged).
     """
     q1 = train["order_value_inr"].quantile(0.25)
@@ -144,10 +144,10 @@ def flag_outliers(train, test):
 
 
 def impute_train_test(train, test):
-    """Impute missing values with TRAIN-only statistics.
+    """Impute missing values with statistics from the training set only.
 
     Medians for numeric columns, mode for weather. Asserts zero missing
-    values afterwards in the four tracked columns.
+    values afterward in the four tracked columns.
     Returns (train_imputed, test_imputed).
     """
     train = train.copy()

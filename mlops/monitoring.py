@@ -1,26 +1,22 @@
-"""Part E task 4: structured prediction logging and service metrics.
+"""Part E task 4: prediction log and service metrics.
 
-Every prediction request appends one JSON line to `logs/predictions.jsonl`
-(gitignored, so sample lines are pasted into the verification log instead) with
-the timestamp, model version, endpoint, the prediction, a confidence value and
-the latency in milliseconds.
+Every prediction adds one JSON line to `logs/predictions.jsonl`, which is excluded
+from Git. Sample lines are shown in the verification log. Each line contains the
+timestamp, request identifier, model version, endpoint, prediction, confidence and
+latency in milliseconds.
 
-What is not logged, and why: the raw request body, any customer or
-restaurant identifier, and anything resembling a credential. A prediction log is
-an operational artefact that tends to be shipped to third-party log services and
-retained far longer than a transactional database, so the cheapest privacy
-control is not to put identifiers in it at all. The log therefore records what
-the model did, not who it was done to. An order cannot be re-identified from it.
-Where a request id is needed to correlate with an upstream system, a per-request
-UUID is generated here and is not derived from any input field.
+The log does not contain the request body, customer or restaurant identifiers, or
+credentials. Log files are often sent to external services and stored for a long
+time, so the simplest protection is not to record identifiers. Each request
+receives a random UUID, which is not derived from any input.
 
-Metrics held in memory for the life of the process:
+The following metrics are stored in memory while the process is running:
 
-* counters - total predictions and total errors
-* gauge    - share of the last 100 cancel-risk predictions that were flagged;
-             until 100 have been seen the denominator is the number seen so far,
-             and `gauge_window_filled` reports it so the two cannot be confused
-* latency  - full distribution, from which P50, P95 and P99 are computed
+* counters - number of predictions and errors
+* gauge    - proportion of flagged orders among the last 100 cancellation
+             predictions. If fewer than 100 have been made, the proportion refers
+             to the available number, which `gauge_window_filled` reports
+* latency  - all measured values, from which P50, P95 and P99 are calculated
 """
 
 import json
@@ -35,8 +31,8 @@ ROOT = Path(__file__).resolve().parent.parent
 LOG_PATH = ROOT / "logs" / "predictions.jsonl"
 GAUGE_WINDOW = 100
 
-# Keys that must never appear in a log line, checked before every write so a
-# future edit to a caller cannot quietly start leaking them.
+# Fields that must not appear in a log line. The check runs before every write,
+# so a later change in the calling code cannot add them unnoticed.
 FORBIDDEN_KEYS = {
     "customer_id", "restaurant_id", "order_id", "order_ts", "city",
     "request_body", "body", "payload", "question", "answer", "api_key",
@@ -49,7 +45,7 @@ def nearest_rank(values, p):
     if not values:
         return None
     ordered = sorted(values)
-    # p * n / 100 rather than p / 100 * n: integer p and n keep this exact.
+    # p * n / 100 is exact for integer values, unlike p / 100 * n.
     rank = max(1, math.ceil(p * len(ordered) / 100))
     return ordered[rank - 1]
 
@@ -76,7 +72,7 @@ class Monitor:
 
     def log_prediction(self, endpoint, prediction, confidence, latency_ms,
                        model_version, flagged=None, error=None):
-        """Append one JSONL record and update the metrics."""
+        """Write one JSON line and update the metrics."""
         record = {
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
             "request_id": str(uuid.uuid4()),
@@ -89,8 +85,8 @@ class Monitor:
         if flagged is not None:
             record["flagged"] = bool(flagged)
         if error is not None:
-            # Only the exception type, never its message: a message can quote
-            # the offending input value.
+            # Only the type of the exception is stored, because its message can
+        # contain the input value.
             record["error"] = str(error)[:64]
         self._assert_privacy_safe(record)
 
@@ -113,9 +109,9 @@ class Monitor:
 
     @property
     def flagged_rate_last_100(self):
-        """Gauge: share of the last 100 cancel-risk predictions flagged.
+        """Return the proportion of flagged orders in the gauge window.
 
-        The denominator is min(100, cancel-risk predictions seen so far).
+        The denominator is min(100, number of cancellation predictions).
         """
         if not self.recent_flags:
             return None
@@ -123,7 +119,7 @@ class Monitor:
 
     @property
     def gauge_window_filled(self):
-        """Gauge denominator: how many of the 100 window slots are in use."""
+        """Return the number of predictions in the gauge window (maximum 100)."""
         return len(self.recent_flags)
 
     def percentile(self, p):

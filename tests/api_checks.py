@@ -1,15 +1,15 @@
-"""Part E task 1: API checks as plain Python with assert statements.
+"""Part E task 1: API checks with plain Python and assert statements.
 
 Run from the repository root:
     PYTHONPATH=. python tests/api_checks.py
 
-Exits 0 when every assertion holds and non-zero on the first failure, so it can
-gate a release. The brief requires this file to be plain Python using FastAPI's
-test client inside a `with TestClient(app) as client:` block, because a bare
-`TestClient(app)` does not run the start-up that loads the models.
+The script exits with code 0 if all checks pass and with an error code after the
+first failure. The assignment requires plain Python and the FastAPI test client
+within a `with TestClient(app) as client:` block. Without this block, the startup
+code that loads the models is not executed.
 
-A pytest version of the same checks, plus concurrency and robustness cases,
-lives in tests/test_api_pytest.py. This file is the one the brief asks for.
+The file tests/test_api_pytest.py contains a pytest version with additional tests
+for concurrent and invalid requests.
 """
 
 import sys
@@ -39,7 +39,7 @@ def check(label, condition):
 def main():
     print("Part E API checks (plain Python, assert-based)\n")
 
-    with TestClient(app) as client:          # start-up runs, models load once
+    with TestClient(app) as client:          # runs the startup code and loads the models once
         # ---- every endpoint returns 200 for valid input ----
         r = client.get("/")
         check("GET / returns 200", r.status_code == 200)

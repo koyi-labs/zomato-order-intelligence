@@ -1,15 +1,15 @@
-"""Supplementary experiments. None of them changes a served model or setting.
+"""Supplementary experiments. None of them changes a deployed model or setting.
 
 Run from the repository root (the policy index must exist):
     PYTHONPATH=. python scripts/research_experiments.py
 
-Each experiment states its decision rule in RULES. The rules for E2 to E6 were
-written before their results were seen. E1 follows up the Part E fairness finding,
-so its main result was already known. For E8 the coefficients were known when the rule was
-written, but no performance figure was. Choices use training or development data.
-The test set and the golden questions only report. One row per result goes to
-experiments/betterment_experiments.csv. Rows E1 to E6 and E8 are rewritten on every
-run. Rows E7 belong to scripts/research_generation.py and are kept.
+The decision rule of each experiment is stored in RULES. The rules for E2 to E6 were written
+before their results were known. E1 follows the fairness analysis in Part E, so its main result
+was already known. For E8, the coefficients were known when the rule was written, but no
+performance result was. All decisions use training or development data. The test set and the
+golden questions are used only to report results. Each result is written as one row to
+experiments/betterment_experiments.csv. Every run replaces the rows for E1 to E6 and E8. The rows
+for E7 belong to scripts/research_generation.py and are kept.
 """
 
 import csv
@@ -138,7 +138,7 @@ def bands(df):
     return b.fillna("missing").to_numpy()
 
 
-def width(err, level=0.9):    # conformal quantile with the finite-sample step
+def width(err, level=0.9):    # conformal quantile with the finite-sample correction
     k = min(len(err), int(np.ceil(level * (len(err) + 1))))
     return np.sort(err)[k - 1]
 
@@ -297,7 +297,7 @@ def split_conformal(train, test, model):
 
     def errors(seed):
         proper, cal = train_test_split(train, test_size=0.25, random_state=seed)
-        # Restaurant counts are relearned too, so nothing has seen the calibration rows.
+        # The restaurant counts are also recalculated without the calibration rows.
         m = clone(model).set_params(features__kw_args={
             "freq_counts": proper["restaurant_id"].value_counts().to_dict()})
         m.fit(proper, proper["delivery_time_min"])
@@ -336,7 +336,7 @@ def abnormal_baskets(train, test, model):
     y, yt = train["cancelled"].to_numpy(), test["cancelled"].to_numpy()
     value = train["order_value_inr"].to_numpy()
 
-    def normal(v):                    # the Part C z-score rule, from fitted rows only
+    def normal(v):                    # the z-score rule from Part C, calculated from the fitted rows only
         return v <= v.mean() + 3 * v.std(ddof=1)
 
     def fit(rows, drop):
@@ -380,7 +380,7 @@ def abnormal_baskets(train, test, model):
             "test PR-AUC": average_precision_score(yt, p),
             "test recall": (p >= t)[yt == 1].mean(),
             "test cost per 1,000": cost(yt, p >= t)}
-        # Diagnostics added after the result, to explain it. Not part of the rule.
+        # Additional analysis to explain the result. It is not part of the rule.
         ok_tr, big = normal(value), test["order_value_inr"].to_numpy() > limit
         after[name] = {
             "training PR-AUC, normal orders only":

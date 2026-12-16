@@ -1,12 +1,12 @@
-"""Reusable ticket triage: prompt construction and classification.
+"""Ticket triage: prompt construction and classification.
 
-`classify_ticket(text, prompt)` is the function the brief asks for. It runs the
-model with deterministic greedy decoding, parses the JSON reply, validates that
-the label is one of the six allowed categories, and reports anything unparsable
-or out-of-vocabulary as an error rather than silently guessing.
+The assignment requires the function `classify_ticket(text, prompt)`. It runs the
+model with greedy decoding, parses the JSON output and verifies that the label is
+one of the six permitted categories. Output that cannot be parsed and unknown
+labels are reported as errors.
 
-Prompt construction lives here too so that the script, the tests and any future
-caller build the same prompts.
+The prompts are also created here, so the script, the tests and the API use the
+same text.
 """
 
 import json
@@ -14,19 +14,19 @@ import re
 
 from src.support_llm import CATEGORIES
 
-EXAMPLES_PER_CATEGORY = 1          # the brief requires six examples, one each
+EXAMPLES_PER_CATEGORY = 1          # the assignment requires six examples, one for each category
 
 
 class InvalidOutput(Exception):
-    """The model's reply was unparsable or named a label outside the six."""
+    """The output could not be parsed or contains an unknown label."""
 
 
 def parse_label(raw):
-    """Extract and validate the category from a model reply.
+    """Extract and validate the category in the model output.
 
-    Accepts a bare JSON object, or JSON embedded in surrounding text, which a
-    small instruction model sometimes produces. Anything else, or any label
-    outside the six, raises InvalidOutput.
+    The function accepts a JSON object alone or within other text, which small
+    models sometimes produce. Any other output and any unknown label raise
+    InvalidOutput.
     """
     if raw is None:
         raise InvalidOutput("empty reply")
@@ -47,7 +47,7 @@ def parse_label(raw):
 
 
 def classify_ticket(text, prompt, model):
-    """Classify one ticket. Returns (label, error) with exactly one non-None.
+    """Classify one ticket. Returns (label, error), and one of the two is None.
 
     `prompt` is a template containing the placeholder {ticket}. The ticket text
     is substituted rather than concatenated so the prompt's instructions always
@@ -62,13 +62,13 @@ def classify_ticket(text, prompt, model):
 
 
 def select_few_shot_examples(tickets, eval_texts, per_category=EXAMPLES_PER_CATEGORY):
-    """Pick one worked example per category whose text is unused by the eval set.
+    """Select one example per category whose text is not in the evaluation sample.
 
-    The brief requires comparison by text, not ticket_id: the 600 tickets are
-    built from about 30 base complaints with different endings, so a ticket
-    outside the evaluation sample can carry exactly the same text as one inside
-    it. Selection is by lowest ticket_id among texts that do not occur in the
-    evaluation sample at all, which is deterministic.
+    The assignment requires a comparison of the texts and not of the ticket_id
+    values. The 600 tickets are based on about 30 complaints with different
+    endings, so tickets inside and outside the sample can have the same text. The
+    function selects the lowest ticket_id among the unused texts, so the result is
+    always the same.
     """
     unused = tickets[~tickets["text"].isin(eval_texts)]
     examples, availability = [], {}

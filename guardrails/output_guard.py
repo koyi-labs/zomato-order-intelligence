@@ -1,34 +1,31 @@
-"""Output guardrail for the Part D support assistant.
+"""Output guard of the Part D support assistant.
 
-Two independent jobs, kept separate because they fail for different reasons:
+The guard has two independent tasks:
 
-1. `redact(text)` - privacy. Masks personal data that must never leave the
-   system even if a model or a retrieved document contains it: email addresses,
-   10-digit Indian mobile numbers, and 16-digit card-like numbers. It also
-   strips links to hosts that are not on the allowlist, while leaving approved
-   references in place.
+1. `redact(text)` protects personal data. It masks email addresses, 10-digit
+   Indian mobile numbers and 16-digit card numbers, even if a retrieved document
+   contains them. It also removes links to websites that are not on the list of
+   permitted hosts.
 
-2. `check_output(answer, retrieved_docs)` - groundedness. An answer may only
-   ship if it cites a document id that was retrieved, or is exactly the
-   fixed refusal. Monetary amounts in the answer must appear in the cited
-   document text, so the assistant cannot invent a refund figure.
+2. `check_output(answer, retrieved_docs)` verifies groundedness. An answer is
+   permitted only if it cites a retrieved document or is the standard refusal.
+   Monetary amounts in the answer must also appear in the cited document, so the
+   assistant cannot invent a refund amount.
 
-`guard_output` runs redaction first and then the groundedness check, which is
-the order the pipeline needs: redaction can only remove text, so it can never
-turn an ungrounded answer into a grounded one.
+`guard_output` masks personal data first and then verifies groundedness. Masking
+only removes information, so it cannot make an ungrounded answer pass the check.
 
-The 16-digit rule uses a digit-group pattern rather than a Luhn
-check: the goal is to stop card-shaped strings reaching a log or a customer,
-and a Luhn filter would let invalid-but-still-sensitive numbers through.
+The card number rule does not use the Luhn check, because an invalid number can
+also be sensitive.
 """
 
 import re
 
-# Exact wording required by the assignment. Centralised here so every
-# refusal path in the pipeline, the API and the evaluations uses one string.
+# Exact wording required by the assignment. The pipeline, the API and the
+# evaluations all use this constant.
 REFUSAL = "I don't have information about that. Please contact support."
 
-# Hosts whose links may appear in an answer. Everything else is removed.
+# Permitted hosts for links in an answer. All other links are removed.
 URL_ALLOWLIST = frozenset({"zomato.com", "www.zomato.com", "help.zomato.com"})
 
 EMAIL_RE = re.compile(r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
@@ -50,15 +47,15 @@ def _host(url):
 
 
 def redact(text):
-    """Mask personal data and strip non-allowlisted links.
+    """Mask personal data and remove links that are not permitted.
 
-    Returns (clean_text, actions) where `actions` lists what was masked, so the
-    API can report guardrail decisions instead of silently rewriting an answer.
+    Returns (clean_text, actions). The list `actions` contains the types of data
+    that were masked, so the API can report them.
     """
     actions = []
 
-    # Card before phone: a 16-digit string contains 10-digit substrings, so the
-    # narrower pattern has to win first or cards would be masked as phones.
+    # Card numbers are masked before phone numbers, because a 16-digit number
+    # contains sequences of 10 digits.
     text, n = CARD_RE.subn(MASK_CARD, text)
     if n:
         actions.append(f"masked {n} card-like number(s)")
@@ -66,8 +63,8 @@ def redact(text):
     if n:
         actions.append(f"masked {n} email address(es)")
 
-    # Phone masking must not touch digits inside an already-inserted mask or a
-    # URL, so URLs are handled first and masks contain no digits.
+    # URLs are processed before phone numbers, and the masks contain no digits,
+    # so phone masking cannot change them.
     removed_urls = []
 
     def _url_sub(match):
@@ -89,7 +86,7 @@ def redact(text):
 
 
 def check_output(answer, retrieved_docs):
-    """Groundedness check. Returns (allowed, reason)."""
+    """Verify groundedness. Returns (allowed, reason)."""
     if answer.strip() == REFUSAL:
         return True, "refusal"
     cited = re.findall(r"\[(ZPOL-[A-Z]+-\d+)\]", answer)
@@ -107,7 +104,7 @@ def check_output(answer, retrieved_docs):
 
 
 def guard_output(answer, retrieved_docs):
-    """Full output guard: redact, then check groundedness.
+    """Mask personal data and then verify groundedness.
 
     Returns (final_answer, allowed, reason, actions).
     """

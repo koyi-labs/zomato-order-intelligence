@@ -1,23 +1,24 @@
-"""Part D: end-to-end RAG evaluation through the reusable support pipeline.
+"""Part D: evaluation of the complete support pipeline.
 
-Run from the repository root (index must exist):
+Run from the repository root (the index must exist):
     PYTHONPATH=. python scripts/partD_rag_eval.py
 
-Runs all 16 golden questions through src/support_pipeline.answer_question and
-reports three metrics that must not be conflated:
+The script runs all 16 golden questions through
+src/support_pipeline.answer_question and reports three different metrics:
 
   * answer coverage               - answered / 16
   * precision among answered      - correct citations / answered
   * OVERALL correct citation rate - correct citations / 16
 
-A system can raise precision by refusing more often, so only the overall
-rate is comparable across configurations with different coverage.
+Precision can be increased by refusing more questions. Only the overall rate allows a
+fair comparison of configurations with different coverage.
 
-Both relevance-gate configurations are evaluated, because the gate trades
-coverage for precision and the trade has to be shown, not asserted.
+The pipeline is evaluated with and without the relevance threshold, which increases
+precision but reduces coverage.
 
-Baseline, original TF-IDF pipeline on the same 16 questions: 15 answered,
-1 refused, 10 correct. Coverage 0.9375, precision 0.6667, overall 0.6250.
+The original TF-IDF pipeline serves as the baseline on the same 16 questions: 15
+answered, 1 refused and 10 correct. Its coverage is 0.9375, its precision is 0.6667
+and its overall rate is 0.6250.
 """
 
 import json
@@ -31,7 +32,7 @@ from src.retrieval import load_corpus
 
 ROOT = Path(__file__).resolve().parent.parent
 METHODS = ["dense", "bm25", "hybrid", "reranked"]
-# -1e9 disables the gate: every candidate clears it.
+# -1e9 disables the threshold, because every candidate exceeds it.
 GATE_OFF = -1e9
 
 

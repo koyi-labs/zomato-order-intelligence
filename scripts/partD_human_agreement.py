@@ -3,10 +3,10 @@
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_human_agreement.py
 
-Reads docs/human_eval_pack.json and reports/metrics/partD_judge.txt. It does not
-run the judge or change any file. A corrected rating is stored in a separate
-field, corrected_rating, and needs a correction_reason. The original rating is
-always kept and reported first.
+The script reads docs/human_eval_pack.json and reports/metrics/partD_judge.txt. It
+does not run the judge or change any file. A corrected rating would be stored in the
+separate field corrected_rating and would require a correction_reason. The original
+rating is always kept and reported first.
 """
 
 import json
@@ -17,7 +17,7 @@ QUESTION, ACCURACY = 1, 6      # columns in the judge's failure table
 
 
 def judge_scores():
-    """Question -> accuracy score, from the saved judge output."""
+    """Return the accuracy score of each question from the saved judge output."""
     text = (ROOT / "reports" / "metrics" / "partD_judge.txt").read_text(
         encoding="utf-8")
     rows = [[c.strip() for c in line.strip("|\n ").split("|")]

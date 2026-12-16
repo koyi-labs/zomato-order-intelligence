@@ -1,13 +1,13 @@
-"""Part E task 4: a confidence value for logged ETA predictions.
+"""Part E task 4: confidence value for delivery time predictions.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partE_eta_confidence.py
 
-A regression has no class probability, so the logged confidence is defined as
-the share of out-of-fold training predictions, in the same predicted-ETA band,
-that landed within 5 minutes of the actual delivery time. It uses training data
-only. The saved ETA model is read, cloned for the folds and never modified.
-Rows missing any model input are excluded, because the API rejects them.
+A regression model does not provide a probability. The confidence is therefore defined as
+the proportion of out-of-fold training predictions in the same range of predicted times that
+were within 5 minutes of the actual delivery time. Only training data is used. The saved
+model is copied for the cross-validation folds and is not changed. Rows with a missing model
+input are excluded, because the API rejects such requests.
 """
 
 import json

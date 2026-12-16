@@ -1,15 +1,15 @@
-"""FastAPI application for the Zomato Order Intelligence platform.
+"""FastAPI application of the Zomato Order Intelligence project.
 
 Run from the repository root:
     PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000
 
-Routing only. Schemas live in app/schemas.py, model loading and prediction in
-app/services.py, and the support assistant in app/assistant.py, so the
-same code the API serves is the code the Part D evaluations measured.
+This module defines only the endpoints. The data schemas are in app/schemas.py, the
+models and predictions in app/services.py and the support assistant in
+app/assistant.py. The API therefore uses the same code that was evaluated in Part D.
 
-Error handling returns structured messages and never a stack trace: unexpected
-exceptions are logged server-side and answered with a generic 500, because a
-traceback can disclose file paths and library versions.
+Unexpected errors are recorded on the server and return a general 500 response. The
+response does not contain a traceback, because it could reveal file paths and library
+versions.
 """
 
 import logging
@@ -28,18 +28,17 @@ from mlops.monitoring import monitor
 
 logger = logging.getLogger("zoi.api")
 
-# Imported after app.services so ChromaDB is already loaded before sklearn.
+# Imported after app.services, so ChromaDB is loaded before scikit-learn.
 from app.assistant import DEFAULT_METHOD, answer_question    # noqa: E402
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Load models once at startup, never per request."""
+    """Load the models once at startup."""
     load_bundle()
     logger.info("models loaded")
     yield
-    # Nothing to release: the pipelines are in-memory objects and the Chroma
-    # client is process-wide and read-only.
+    # No resources have to be released when the application stops.
 
 
 app = FastAPI(
@@ -165,8 +164,8 @@ def support_ask(payload: SupportRequest):
             (time.perf_counter() - started) * 1000, "support-pipeline",
             error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="support request failed")
-    # The question and answer are not logged. Only whether the
-    # pipeline refused and how confident retrieval was.
+    # The question and answer are not logged. The log contains only the
+        # decision and the similarity score.
     monitor.log_prediction(
         "/support/ask", "refused" if result.refused else "answered",
         round(result.confidence, 6) if result.confidence is not None else None,

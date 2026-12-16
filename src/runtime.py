@@ -1,6 +1,6 @@
-"""Native-library load order for processes that use both ChromaDB and sklearn.
+"""Load order of native libraries for processes with ChromaDB and scikit-learn.
 
-The problem, established by test (see docs/verification_log.md, Stage 2):
+Tests showed the following behavior (see docs/verification_log.md, Stage 2):
 
     from sklearn.pipeline import Pipeline   # first
     import chromadb
@@ -10,21 +10,19 @@ The problem, established by test (see docs/verification_log.md, Stage 2):
     from sklearn.pipeline import Pipeline
     ...collection.query(...)                -> exit code 0, works
 
-ChromaDB's vector search runs through onnxruntime, and scikit-learn ships its
-own OpenMP runtime. On Windows, when scikit-learn's runtime is initialised
-first, the later HNSW query crashes the process. Loading ChromaDB first leaves
-both usable, including repeated mixed prediction and retrieval calls.
+ChromaDB uses onnxruntime for its vector search, and scikit-learn contains its
+own OpenMP runtime. On Windows, a query crashes the process if the runtime of
+scikit-learn was initialized first. If ChromaDB is loaded first, both libraries
+work, including in repeated alternating calls.
 
-`preload()` makes that order explicit instead of depending on which module
-happens to be imported first. Any process that serves both the sklearn
-prediction pipelines and the ChromaDB support assistant (the FastAPI app, the
-evaluation scripts, the test suite) must call it before importing sklearn,
-joblib or anything that pulls them in.
+The function `preload()` ensures the correct order. Every process that uses both
+the scikit-learn pipelines and the ChromaDB support assistant must call it before
+it imports scikit-learn, joblib or any module that depends on them. This applies
+to the FastAPI application, the evaluation scripts and the tests.
 
-This is a load-order fix, not a suppression: `KMP_DUPLICATE_LIB_OK` and similar
-overrides let conflicting runtimes coexist by disabling a safety check, which
-can produce wrong numerical results rather than a crash. Ordering the
-imports avoids the conflict instead of hiding it.
+The setting `KMP_DUPLICATE_LIB_OK` would also prevent the crash. However, it
+disables a safety check and can lead to incorrect numerical results, so it is not
+used.
 """
 
 import logging
@@ -34,31 +32,31 @@ _support_error = None
 
 
 def support_unavailable():
-    """Reason the support stack failed to warm, or None if it is usable."""
+    """Return the reason why the support assistant could not be loaded, or None."""
     return _support_error
 
 
 def preload(with_model=False, warm=False):
-    """Load the native retrieval stack before anything imports scikit-learn.
+    """Load the native retrieval libraries before scikit-learn is imported.
 
     `with_model` also imports sentence-transformers (and therefore torch).
-    `warm` additionally instantiates the embedding model, the Chroma collection
-    and the cross-encoder, so nothing native is left to load lazily later.
+    `warm` also initializes the embedding model, the Chroma collection and the
+    cross-encoder, so that no native library has to be loaded later.
 
-    Import order alone is not sufficient. Testing showed that loading
-    sentence-transformers *after* scikit-learn crashes the next Chroma query
-    with exit code 139, even from the main thread, and that a FastAPI request
-    handler hit exactly this because the embedding model loaded lazily on the
-    first request. Any process that serves both subsystems should therefore call
-    `preload(with_model=True, warm=True)` at startup, before joblib or pandas
-    pull scikit-learn in.
+    The import order alone is not sufficient. If sentence-transformers is loaded
+    after scikit-learn, the next Chroma query crashes with exit code 139. This
+    occurred in the API when the embedding model was loaded with the first
+    request. A process that uses both components should therefore call
+    `preload(with_model=True, warm=True)` at startup, before joblib or pandas are
+    imported.
 
-    If warming fails (no Chroma store, or the models cannot be downloaded) the
-    failure is recorded instead of raised, so the ETA and cancellation endpoints
-    still start. The support pipeline then refuses. It must not retry the load
-    later, because a late native load is the crash described above.
+    If the Chroma store is missing or a model cannot be downloaded, the problem is
+    recorded and no error is raised. The prediction endpoints remain available,
+    and the support pipeline returns a refusal. Loading must not be repeated
+    later, because this could cause the crash described above.
 
-    Idempotent. Returns True the first time it loads anything.
+    The function can be called repeatedly. It returns True only when it loads
+    something for the first time.
     """
     global _preloaded, _support_error
     if _preloaded:
@@ -67,12 +65,12 @@ def preload(with_model=False, warm=False):
     if with_model or warm:
         from sentence_transformers import SentenceTransformer  # noqa: F401
     if warm:
-        # Instantiate, do not merely import: the crash is triggered by the
-        # first real initialisation, not by the import statement.
+        # Initialize the models and do not only import them, because the crash
+        # depends on the first initialization and not on the import.
         from src.relevance import get_encoder
         from src.retrieval import STORE_PATH, get_collection, get_model
         try:
-            if not STORE_PATH.exists():       # checked before any download
+            if not STORE_PATH.exists():       # verified before any download
                 raise FileNotFoundError("chroma_store is missing; run "
                                         "scripts/partD_build_index.py")
             get_model()
@@ -88,6 +86,6 @@ def preload(with_model=False, warm=False):
 
 
 def sklearn_already_imported():
-    """True if sklearn is in sys.modules, i.e. preload() would be too late."""
+    """Return True if scikit-learn is already loaded and preload() is too late."""
     import sys
     return any(m == "sklearn" or m.startswith("sklearn.") for m in sys.modules)

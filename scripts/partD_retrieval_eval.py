@@ -1,25 +1,24 @@
-"""Part D task 3: golden-set evaluation of all four retrievers.
+"""Part D task 3: evaluation of the four retrieval methods on the golden set.
 
-Run from the repository root (build the index first):
+Run from the repository root (create the index first):
     PYTHONPATH=. python scripts/partD_build_index.py
     PYTHONPATH=. python scripts/partD_retrieval_eval.py
 
-Evaluates the four required retrievers over the 16 golden questions:
+The four required methods are evaluated with the 16 golden questions:
 
-  (a) dense    - cosine similarity over normalised embeddings, served from the
-                 persisted ChromaDB cosine collection
+  (a) dense    - cosine similarity of normalized embeddings in the persistent
+                 ChromaDB collection
   (b) bm25     - Okapi BM25 over [a-z0-9]+ tokens, positive scores only
-  (c) hybrid   - reciprocal rank fusion of the top 10 of each, k = 60
-  (d) reranked - the hybrid top 10 re-ordered by a cross-encoder
+  (c) hybrid   - reciprocal rank fusion of the top 10 of both rankings, k = 60
+  (d) reranked - the hybrid top 10 reordered by a cross-encoder
                  (cross-encoder/ms-marco-MiniLM-L-6-v2)
 
-Reporting follows the brief: for each question and retriever, the rank at which
-expected_doc_id appears, or "miss" when it is absent from the top 10. Hit Rate
-at 3 and Mean Reciprocal Rank are computed from that table, with a miss scoring
-0 in the MRR.
+For each question and method, the script reports the rank of expected_doc_id, or "miss"
+if the document is not in the top 10. Hit Rate at 3 and Mean Reciprocal Rank are
+calculated from this table. A miss contributes 0 to the MRR.
 
-The first TF-IDF version was removed. Its results are in the verification log
-and in Git history.
+The first TF-IDF version was removed. Its results are in the verification log and in
+the Git history.
 """
 
 import json
@@ -35,7 +34,7 @@ from src.retrieval import all_rankings, load_corpus  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 METHODS = ["dense", "bm25", "hybrid", "reranked"]
-TOP_N = 10          # beyond this the expected document counts as a miss
+TOP_N = 10          # a lower rank counts as a miss
 HIT_RATE_K = 3
 
 
@@ -44,7 +43,7 @@ def main():
     doc_ids = [d["doc_id"] for d in docs]
     golden = json.loads((ROOT / "data" / "golden_set.json").read_text(encoding="utf-8"))
     print(f"docs {len(docs)} | golden questions {len(golden)}")
-    print("dense: ChromaDB cosine collection, all-MiniLM-L6-v2, normalised")
+    print("dense: ChromaDB cosine collection, all-MiniLM-L6-v2, normalized")
     print("reranked: cross-encoder/ms-marco-MiniLM-L-6-v2 over the hybrid top 10\n")
 
     rows = []
@@ -57,11 +56,11 @@ def main():
             ranking = rankings[m]
             if expected_idx in ranking:
                 pos = ranking.index(expected_idx) + 1
-                # Absent from the top 10 is a miss, whatever the position.
+                # A document outside the top 10 is a miss.
                 row[m] = pos if pos <= TOP_N else None
             else:
-                # BM25 returns only positive-scoring documents, so a document it
-                # never matched is not in the ranking at all.
+                # BM25 returns only documents with a positive score, so a document
+            # without a match is not part of the ranking.
                 row[m] = None
             row[m + "_top3"] = [doc_ids[i] for i in ranking[:3]]
         rows.append(row)

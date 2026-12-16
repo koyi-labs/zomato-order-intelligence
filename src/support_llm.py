@@ -1,15 +1,16 @@
-"""Deterministic stub language model for Part D.
+"""Deterministic stub for a language model in Part D.
 
-Free-path choice: the brief allows a local Qwen 2.5 0.5B model or a
-deterministic stub. This project uses the stub so every number is
-reproducible on any machine with no download and no API key.
+The assignment permits a local Qwen 2.5 0.5B model or a deterministic stub. This
+project uses the local model for ticket triage (`src/llm.py`). The stub is the
+alternative for computers that cannot run the model and serves as a comparison in
+the Part D report. It requires no download or API key.
 
-The stub reads the prompt it is given, like a real model would:
-- A triage prompt with an Examples block is answered by nearest-example
-  matching on token overlap (few-shot behaviour).
-- A triage prompt without examples is answered by keyword rules
-  (zero-shot behaviour).
-Output is always the JSON object the prompt asks for.
+The stub reads the prompt that it receives:
+- For a triage prompt with examples, it selects the example with the largest
+  number of shared words (few-shot behavior).
+- For a triage prompt without examples, it applies keyword rules (zero-shot
+  behavior).
+The output is always the JSON object that the prompt requests.
 """
 
 import json
@@ -72,7 +73,7 @@ def _example_classify(text, examples):
 
 
 class StubLLM:
-    """Prompt-driven deterministic stand-in for a small local model."""
+    """Deterministic replacement for a small local language model."""
 
     name = "deterministic-stub"
 

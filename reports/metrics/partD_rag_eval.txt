@@ -23,8 +23,8 @@ golden questions: 16
   wrong citation:
     expected ZPOL-RF-03, cited ZPOL-RF-02: The restaurant already started cooking and I cancell
   refused:
-    I never received the paneer roll I paid for, can I -> the help centre does not contain an answer to this questio
-    The delivery partner is not picking up calls -> the help centre does not contain an answer to this questio
-    I want all my personal data erased -> the help centre does not contain an answer to this questio
-    The dal was spoiled, until when can I complain? -> the help centre does not contain an answer to this questio
-    I am allergic to peanuts, can the kitchen be told? -> the help centre does not contain an answer to this questio
+    I never received the paneer roll I paid for, can I -> the help center does not contain an answer to this questio
+    The delivery partner is not picking up calls -> the help center does not contain an answer to this questio
+    I want all my personal data erased -> the help center does not contain an answer to this questio
+    The dal was spoiled, until when can I complain? -> the help center does not contain an answer to this questio
+    I am allergic to peanuts, can the kitchen be told? -> the help center does not contain an answer to this questio

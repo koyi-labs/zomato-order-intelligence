@@ -1,17 +1,16 @@
-"""Part D: tune the answerability threshold on the development set.
+"""Part D: selection of the relevance threshold on the development set.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_tune_relevance.py
 
-Scores development questions with the cross-encoder and sweeps the answerability
-threshold. The golden set and the out-of-scope set are not used here: they are
-held out so the figures reported for them are independent of this tuning.
+The script scores the development questions with the cross-encoder and tests several
+thresholds. The golden questions and the out-of-scope questions are not used, so their
+results do not depend on this selection.
 
-Selection rule, stated before looking at the numbers: maximise the number of
-unanswerable development questions correctly withheld, subject to answering at
-least 90% of answerable development questions, because withholding an answer a
-customer could have had is a real cost, but returning a confidently irrelevant
-policy is worse.
+The selection rule was defined before the results were known: refuse as many unanswerable
+development questions as possible while answering at least 90% of the answerable ones. An
+unnecessary refusal leaves a customer without an available answer, but an irrelevant policy
+is considered more harmful.
 """
 
 import json
@@ -31,12 +30,12 @@ CANDIDATES = 5
 
 
 def best_relevance(question, docs):
-    """Best cross-encoder score over the retrieved candidate pool."""
+    """Return the highest cross-encoder score of the retrieved candidates."""
     doc_id = find_doc_id(question)
     if doc_id:
         hit = [d for d in docs if d["doc_id"] == doc_id]
         if hit:
-            return 999.0, hit[0]["doc_id"]   # explicit lookup, always answerable
+            return 999.0, hit[0]["doc_id"]   # direct identifier search, always answerable
     cands = retrieve(question, k=CANDIDATES, method="dense", docs=docs)
     ordered, scores = rerank(question, cands)
     return scores[0], ordered[0]["doc_id"]

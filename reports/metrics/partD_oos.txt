@@ -1,6 +1,6 @@
 refusal message in use: "I don't have information about that. Please contact support."
 golden questions: 16 | official OOS: 8 (4 near-domain, 4 far-domain)
-combined correct-behaviour rate measured over 16 + 8 = 24 questions
+combined correct-behavior rate measured over 16 + 8 = 24 questions
 
 Best similarity, golden questions (ascending)
   0.3084  I want all my personal data erased
@@ -41,7 +41,7 @@ Official threshold sweep (refuse when best similarity < threshold)
      0.50        6       10      8     0    0.5833
 
 Selected threshold: 0.30
-  combined correct-behaviour rate 21/24 = 0.8750
+  combined correct-behavior rate 21/24 = 0.8750
   golden answered 16/16 | wrongly refused 0
   out-of-scope refused 5/8 | missed 3
   tie between [0.3, 0.35], lower threshold chosen as the rule requires

@@ -2,7 +2,7 @@ Raw rows: 12400
 Cleaned rows: 11960
   Raw: rows=12400, missing_cells=1245
   1. Remove exact duplicates: rows=12000, missing_cells=1200
-  2. Standardise strings: rows=12000, missing_cells=1440
+  2. Standardize strings: rows=12000, missing_cells=1440
   3. Correct types: rows=12000, missing_cells=1440
   4. Remove impossible values: rows=11960, missing_cells=1437
 Train rows: 9568 | Test rows: 2392

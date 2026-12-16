@@ -3,19 +3,19 @@
 Run from the repository root:
     PYTHONPATH=. python scripts/partB_neural.py
 
-A PyTorch MLP challenges the Stage 2 winner (default logistic
-regression, business-cost threshold 0.10). Same leak-free feature
-design as Stages 1-2 (src/features.py build_features, median/most-
-frequent imputation, StandardScaler numerics, full one-hot
-categoricals, dense matrix). The only new ingredient is the model.
+This script compares a PyTorch MLP with the model selected in Stage 2, a
+default logistic regression with a cost-based threshold of 0.10. The features
+and preprocessing follow Stages 1 and 2 (src/features.py build_features,
+median or most frequent imputation, standardized numeric features and
+complete one-hot encoding). Only the model type is different.
 
-Protocol (fixed before looking at the test set):
+The following protocol was fixed before the test set was evaluated:
   * stratified 20% validation holdout from the training set, seed 42;
     preprocessing (frequency counts, imputers, scaler, one-hot) is fit
-    on the 80% subtrain only, so the validation rows stay unseen;
+    on the 80% training portion only;
   * MLP subclassing nn.Module: input -> 64 -> 32 -> 1, BatchNorm
     before ReLU on both hidden layers, no BatchNorm/ReLU after the
-    output unit, He (Kaiming) initialisation;
+    output unit, He (Kaiming) initialization;
   * BCEWithLogitsLoss with positive-class weighting
     (pos_weight = negatives / positives in the subtrain), Adam,
     DataLoader batch size 256, explicit five-step training loop,
@@ -25,8 +25,9 @@ Protocol (fixed before looking at the test set):
     restored;
   * state_dict saved to models/cancel_mlp.pt, reloaded into a fresh
     model, validation logits asserted to match within 1e-6;
-  * final comparison on the test set against the Stage 2 pipeline, each
-    model at the threshold its own held-out predictions make cheapest:
+  * final comparison on the test set against the Stage 2 pipeline, with
+    each model at the threshold that has the lowest cost on its held-out
+    predictions:
     PR-AUC, precision, recall, cost per 1,000 orders (FN INR 120, FP INR 15).
 
 Every number in the report is computed by this script. All seeds 42.
@@ -84,9 +85,9 @@ class CancelMLP(nn.Module):
         self._he_init()
 
     def _he_init(self):
-        # He (Kaiming) initialisation suits ReLU networks: it scales
-        # weights by sqrt(2 / fan_in) so activation variance neither
-        # explodes nor vanishes across layers.
+        # He (Kaiming) initialization is suitable for ReLU networks. It
+        # scales the weights by sqrt(2 / fan_in) to keep the variance of
+        # the activations stable across layers.
         for layer in (self.fc1, self.fc2, self.fc3):
             nn.init.kaiming_normal_(layer.weight, nonlinearity="relu")
             nn.init.zeros_(layer.bias)
@@ -98,10 +99,12 @@ class CancelMLP(nn.Module):
 
 
 def parameter_count_formula(input_dim):
-    """Trainable parameters by hand: each Linear contributes
-    in*out weights + out biases; each BatchNorm contributes
-    2*features (scale gamma + shift beta; the running mean/variance
-    are buffers, not parameters)."""
+    """Calculate the number of trainable parameters.
+
+    Each linear layer contributes in*out weights and out biases. Each batch
+    normalization layer contributes 2*features (scale and shift). The running
+    mean and variance are buffers, not parameters.
+    """
     fc1 = input_dim * 64 + 64
     bn1 = 2 * 64
     fc2 = 64 * 32 + 32
@@ -111,7 +114,7 @@ def parameter_count_formula(input_dim):
 
 
 def make_preprocessor(freq_counts):
-    """Same design as Stage 2 tree models: full one-hot, dense."""
+    """Build the Stage 2 tree preprocessing with dense, complete one-hot encoding."""
     num_pipe = Pipeline(
         [
             ("imputer", SimpleImputer(strategy="median")),
@@ -151,8 +154,11 @@ def make_preprocessor(freq_counts):
 
 
 def evaluate_logits(model, X):
-    """Logits under no_grad in eval mode (BatchNorm uses running
-    statistics, so results are deterministic and batch-independent)."""
+    """Return the logits in eval mode without gradients.
+
+    Batch normalization uses its running statistics, so the results are
+    deterministic and do not depend on the batch.
+    """
     model.eval()
     with torch.no_grad():
         return model(X).numpy()
@@ -172,7 +178,7 @@ def metrics_at_threshold(y_true, y_proba, threshold):
 
 
 def cheapest_threshold(y_true, y_proba):
-    """The Stage 2 rule: lowest cost over 0.05 to 0.95 in steps of 0.01."""
+    """Apply the Stage 2 rule: lowest cost from 0.05 to 0.95 in steps of 0.01."""
     grid = [round(0.05 + 0.01 * i, 2) for i in range(91)]
     return min(grid, key=lambda t: metrics_at_threshold(
         y_true, y_proba, t)["cost_per_1000"])
@@ -194,14 +200,14 @@ def main():
     )
     y_sub = subtrain[TARGET].to_numpy(dtype=int)
     y_val = val[TARGET].to_numpy(dtype=int)
-    print(f"Subtrain: {len(subtrain)} rows, {int(y_sub.sum())} cancelled "
+    print(f"Subtrain: {len(subtrain)} rows, {int(y_sub.sum())} canceled "
           f"({y_sub.mean():.4f})")
-    print(f"Validation: {len(val)} rows, {int(y_val.sum())} cancelled "
+    print(f"Validation: {len(val)} rows, {int(y_val.sum())} canceled "
           f"({y_val.mean():.4f})")
-    print(f"Test: {len(test)} rows, {int(y_test.sum())} cancelled "
+    print(f"Test: {len(test)} rows, {int(y_test.sum())} canceled "
           f"({y_test.mean():.4f})")
 
-    # Preprocessing fit on the subtrain only (validation stays unseen).
+    # Fit the preprocessing on the training portion only.
     freq_counts = subtrain["restaurant_id"].value_counts().to_dict()
     preprocessor = make_preprocessor(freq_counts)
     X_sub = preprocessor.fit_transform(subtrain).astype(np.float32)
@@ -307,7 +313,7 @@ def main():
           f"{max_logit_diff:.3e} (asserted < 1e-6)")
     assert max_logit_diff < 1e-6
 
-    # Final comparison: same threshold rule, each model on its own scale.
+    # Final comparison: same threshold rule, separate threshold per model.
     threshold = json.loads(THRESHOLD_PATH.read_text(encoding="utf-8"))["threshold"]
     mlp_test_logits = evaluate_logits(fresh_model, X_test_t)
     mlp_test_proba = 1.0 / (1.0 + np.exp(-mlp_test_logits))
@@ -361,27 +367,28 @@ def write_report(**r):
     mlp, lr = r["mlp_metrics"], r["lr_metrics"]
     if mlp["cost_per_1000"] < lr["cost_per_1000"]:
         verdict = (
-            "The MLP is cheaper under the same threshold rule on this test "
-            "set. Even so, one test set of 157 cancellations is a noisy "
-            "basis for replacing a calibrated, interpretable logistic "
-            "regression: the MLP was trained on 80% of the training "
-            "data, its probabilities are shifted by the positive-class "
-            "weighting, and it offers no coefficients to audit. Keep "
-            "logistic regression in production, and revisit a neural model only "
-            "with more data and a threshold re-chosen for its own "
-            "probability scale."
+            "The MLP has a lower cost under the same threshold rule on "
+            "this test set. However, a single test set with 157 "
+            "cancellations is not sufficient evidence to replace an "
+            "interpretable logistic regression model. The MLP was trained "
+            "on 80% of the training data, its probabilities are affected "
+            "by positive-class weighting, and it does not provide "
+            "coefficients that can be audited directly. Keep logistic "
+            "regression in production, and reconsider a neural network "
+            "when more data is available."
         )
     else:
         verdict = (
-            "Keep the Stage 2 logistic regression. The MLP does not beat "
-            "it on business cost under the same threshold rule. It was "
-            "trained on only 80% of the training data, its probabilities "
-            "are shifted by the positive-class weighting, and it offers "
-            "no coefficients to audit. Serving it would add PyTorch to the "
-            "prediction endpoints, a running cost with no measured benefit "
-            "in return. "
-            "Revisit a neural model only with materially more data and "
-            "richer features."
+            "Keep the Stage 2 logistic regression model in production. "
+            "Under the same threshold rule, the MLP has a higher business "
+            "cost and lower PR-AUC, precision and recall on the test set. "
+            "It was trained on only 80% of the training data, and it does "
+            "not provide coefficients that can be audited directly. "
+            "Deploying it would also add a PyTorch dependency to the "
+            "prediction endpoints, with the associated operating cost, "
+            "without a measured benefit. A neural network should be "
+            "reconsidered only when substantially more data and richer "
+            "features are available."
         )
     assert len(verdict.split()) <= 150
 
@@ -389,100 +396,101 @@ def write_report(**r):
 
 ## 1. Purpose
 
-Stage 2 chose a default logistic regression for cancellation risk and a
-business-cost threshold of {r['threshold']:.2f} (false negative INR 120,
-false positive INR 15). This stage asks whether a small neural network, an MLP with two hidden layers, can beat it on the same features and
-the same threshold rule. It is a challenger, not a replacement: the
-Stage 2 pipeline stays the production model unless the evidence here is
-clearly better.
+Stage 2 selected a default logistic regression model for cancellation risk, with a
+threshold of {r['threshold']:.2f} based on business cost. A false negative costs INR 120 and a false
+positive costs INR 15. This stage examines whether a small neural network can
+perform better with the same features and the same threshold rule. The network is a
+multilayer perceptron (MLP) with two hidden layers. The Stage 2 pipeline remains the
+production model unless the MLP performs clearly better.
 
 ## 2. Data and split
 
-Same Part A split and the same leak-free feature design as Stages 1-2
-(`src/features.py` `build_features`, median/most-frequent imputation,
-StandardScaler on numerics, full one-hot on categoricals, dense
-matrix). A stratified 20% validation holdout is carved from the
-training set (seed 42): subtrain {r['n_sub']} rows
-({r['n_sub_pos']} cancelled), validation {r['n_val']} rows
-({r['n_val_pos']} cancelled). All preprocessing (restaurant frequency
-counts, imputers, scaler, one-hot categories) is fit on the subtrain
-only, so validation rows are unseen during training and
-early stopping. The preprocessed input dimension is {r['input_dim']}
-({len(NUMERIC_FEATURES)} numeric + {r['input_dim'] - len(NUMERIC_FEATURES)}
-one-hot). The test set is touched once, at the end.
+This stage uses the Part A split and the same leak-free features as Stages 1 and 2. The
+`build_features` function in `src/features.py` creates the features. Missing numeric values
+are replaced with the median and missing categories with the most frequent value. Numeric
+features are standardized, and categorical features use complete one-hot encoding.
+
+A stratified 20% of the training set is held out for validation with seed 42. The remaining
+training portion contains {r['n_sub']} rows ({r['n_sub_pos']} canceled), and the validation set
+contains {r['n_val']} rows ({r['n_val_pos']} canceled). Restaurant frequencies,
+imputation values, scaling parameters and categories are learned from the training portion
+only. Validation rows are therefore not used to fit the network or its preprocessing. They
+determine only the learning rate schedule, the stopping epoch and the threshold. The input has
+{r['input_dim']} dimensions, of which {len(NUMERIC_FEATURES)} are numeric and
+{r['input_dim'] - len(NUMERIC_FEATURES)} are one-hot encoded. The test set is evaluated once, at the end.
 
 ## 3. Architecture
 
 `CancelMLP` subclasses `nn.Module`: Linear({r['input_dim']}, 64) ->
 BatchNorm1d(64) -> ReLU -> Linear(64, 32) -> BatchNorm1d(32) -> ReLU
--> Linear(32, 1). BatchNorm sits before ReLU on both hidden layers.
-The single output unit emits a raw logit with no BatchNorm and no
-ReLU after it, because `BCEWithLogitsLoss` applies the sigmoid
-internally. Weights use He (Kaiming) initialisation, which scales by
-sqrt(2 / fan_in) to keep activation variance stable through ReLU
-layers. Biases start at zero.
+-> Linear(32, 1). Batch normalization is applied before ReLU in both hidden layers. The output unit
+returns a raw logit without batch normalization or ReLU, because `BCEWithLogitsLoss` applies
+the sigmoid function internally. The weights use He (Kaiming) initialization, which scales
+them by sqrt(2 / fan_in) to keep the variance of the activations stable across ReLU layers.
+The biases are initialized to zero.
 
-Trainable parameters by formula: each Linear contributes
-in*out + out, each BatchNorm 2*features (scale and shift; running
-statistics are buffers, not parameters):
+The number of trainable parameters can be calculated by formula. Each linear layer
+contributes in*out + out parameters, and each batch normalization layer contributes
+2*features parameters for scale and shift. Running statistics are buffers and are not
+counted.
 ({r['input_dim']}*64 + 64) + 2*64 + (64*32 + 32) + 2*32 + (32*1 + 1)
-= {r['formula_count']}. The script asserts this equals
+= {r['formula_count']}. The script verifies that this number equals
 `sum(p.numel())` over the model's parameters.
 
 ## 4. Training setup
 
-Loss is `BCEWithLogitsLoss` with positive-class weighting
-pos_weight = negatives/positives = {r['pos_weight']:.4f} in the
-subtrain, so each cancelled order counts about
-{r['pos_weight']:.0f}x a completed one. This is the neural equivalent of
-Stage 2's class weighting. Optimiser Adam, learning rate
-{LEARNING_RATE:.0e}. DataLoader batch size {BATCH_SIZE}, shuffled with
-a seed-42 generator. The training loop is the explicit five steps:
-zero gradients, forward pass, loss, backward pass, optimiser step.
-Evaluation runs in eval mode under `torch.no_grad()`, so BatchNorm
-uses its running statistics and results are deterministic.
-`ReduceLROnPlateau` (factor 0.5, patience 3) lowers the learning rate
-when validation PR-AUC stalls. Early stopping watches validation
-PR-AUC with patience {PATIENCE} and a cap of {MAX_EPOCHS} epochs. The
-best epoch's weights are restored. All seeds are 42.
+The loss function is `BCEWithLogitsLoss` with positive-class weighting. The weight is the
+ratio of negative to positive orders in the training portion,
+pos_weight = {r['pos_weight']:.4f}. Each canceled order therefore counts about
+{r['pos_weight']:.0f} times as much as a completed order. This corresponds to the class
+weighting in Stage 2. The optimizer is Adam with a learning rate of {LEARNING_RATE:.0e}.
+The DataLoader uses a batch size of {BATCH_SIZE} and shuffles the data with seed 42.
+
+The training loop performs five explicit steps: clear the gradients, run the forward pass,
+compute the loss, run the backward pass and update the weights. Evaluation uses eval mode and
+`torch.no_grad()`, so batch normalization relies on its running statistics and the results
+are deterministic. `ReduceLROnPlateau` (factor 0.5, patience 3) reduces the learning rate
+when validation PR-AUC stops improving. Early stopping monitors validation PR-AUC with a
+patience of {PATIENCE} and a maximum of {MAX_EPOCHS} epochs. The weights from the best epoch are
+then restored. All seeds are 42.
 
 ## 5. Training results
 
-Best epoch {r['best_epoch']} with validation PR-AUC
-{r['best_val_pr_auc']:.4f}. Training ran {r['epochs_run']} epochs.
+The highest validation PR-AUC was {r['best_val_pr_auc']:.4f}, at epoch
+{r['best_epoch']}. Training stopped after {r['epochs_run']} epochs.
 
-| Epoch | Train loss | Val PR-AUC | LR |
+| Epoch | Training loss | Validation PR-AUC | Learning rate |
 |---|---|---|---|
 {epoch_table}
 
 ## 6. Save and reload verification
 
 The best weights are saved to `models/cancel_mlp.pt`
-({r['size_kb']:.1f} KB, far under the 25 MB limit), reloaded into a
-fresh `CancelMLP`, and validation logits before and after are asserted
-to match: max absolute difference {r['max_logit_diff']:.3e}, under the
-1e-6 tolerance. Because BatchNorm running statistics live in the
-state_dict, eval-mode predictions reproduce exactly after reload.
+({r['size_kb']:.1f} KB, far under the 25 MB limit), and then loaded into a new
+`CancelMLP` instance. An assertion confirms that the validation logits are the same before
+and after loading. The maximum absolute difference is {r['max_logit_diff']:.3e}, within the
+tolerance of 1e-6. The state_dict also stores the running statistics of the batch
+normalization layers, so the predictions are reproduced exactly.
 
-## 7. Test comparison under the Stage 2 threshold rule
+## 7. Test comparison using the Stage 2 threshold rule
 
-The rule picks the cheapest threshold on predictions the model was not
-trained on. For logistic regression that is {r['threshold']:.2f}, from training
-out-of-fold predictions. For the MLP it is {r['mlp_threshold']:.2f}, from its
-validation set. The test set played no part in either choice. No-skill
-PR-AUC (the positive rate) is {r['no_skill_pr_auc']:.4f}.
+The rule selects the threshold with the lowest cost on predictions for orders that were not
+used to fit the model. For logistic regression, the threshold is {r['threshold']:.2f}, based on out-of-fold
+predictions for the training set. For the MLP, it is {r['mlp_threshold']:.2f}, based on the
+validation set. The test set did not influence either threshold. The no-skill PR-AUC equals
+the positive rate of {r['no_skill_pr_auc']:.4f}.
 
 | Model | PR-AUC | Precision | Recall | Cost INR/1,000 |
 |---|---|---|---|---|
 | MLP (Stage 3) | {r['mlp_pr_auc']:.4f} | {mlp['precision']:.4f} | {mlp['recall']:.4f} | {mlp['cost_per_1000']:.2f} |
 | Logistic regression (Stage 2) | {r['lr_pr_auc']:.4f} | {lr['precision']:.4f} | {lr['recall']:.4f} | {lr['cost_per_1000']:.2f} |
 
-Confusion counts at the threshold, MLP: TP {mlp['tp']}, FP {mlp['fp']},
-FN {mlp['fn']}, TN {mlp['tn']}. Logistic regression: TP {lr['tp']},
-FP {lr['fp']}, FN {lr['fn']}, TN {lr['tn']}. The MLP's
-positive-class weighting shifts its probabilities upward, so the two
-thresholds are not interchangeable: at {r['threshold']:.2f} the MLP would flag almost
-every order and cost INR {r['mlp_at_lr']['cost_per_1000']:.2f}.
+At these thresholds, the confusion matrix of the MLP contains TP {mlp['tp']}, FP {mlp['fp']},
+FN {mlp['fn']}, TN {mlp['tn']}. For logistic regression, it contains TP {lr['tp']},
+FP {lr['fp']}, FN {lr['fn']}, TN {lr['tn']}. Positive-class weighting
+increases the predicted probabilities of the MLP, so the two models require different
+thresholds. At {r['threshold']:.2f}, the MLP would flag almost every order and the cost would be
+INR {r['mlp_at_lr']['cost_per_1000']:.2f} per 1,000 orders.
 
 ## 8. Recommendation
 
@@ -490,37 +498,36 @@ every order and cost INR {r['mlp_at_lr']['cost_per_1000']:.2f}.
 
 ### Discussion
 
-A network can learn interactions that logistic regression cannot, so it was a
-fair test of whether the linear model was missing something. The result gives no
-sign of that. On the test set the MLP misses {mlp['fn'] - lr['fn']} more cancellations and raises
-{mlp['fp'] - lr['fp']} more false flags, which costs INR {mlp['cost_per_1000'] - lr['cost_per_1000']:.2f} more per 1,000 orders.
+A neural network can learn interactions that a logistic regression model without interaction
+terms cannot represent. The comparison therefore examines whether the simpler model misses
+useful structure in the data. The results provide no evidence that it does. On the test set,
+the MLP misses {mlp['fn'] - lr['fn']} more cancellations and raises {mlp['fp'] - lr['fp']} more false alarms,
+which increases the cost by INR {mlp['cost_per_1000'] - lr['cost_per_1000']:.2f} per 1,000 orders.
 
-The training table shows overfitting. Training loss keeps falling to
-the last epoch, while validation PR-AUC stops improving after epoch {r['best_epoch']}. Early
-stopping limits this. Validation PR-AUC also moves up and down between epochs,
-probably because the validation set holds only {r['n_val_pos']} cancellations.
-The best epoch was picked from that noisy series, so its {r['best_val_pr_auc']:.4f} is probably
-optimistic. The test value is {r['mlp_pr_auc']:.4f}.
+The training results indicate overfitting. The training loss continues to decrease until the
+last epoch, whereas validation PR-AUC does not improve after epoch {r['best_epoch']}. Early
+stopping limits this effect. Validation PR-AUC also fluctuates between epochs, probably because
+the validation set contains only {r['n_val_pos']} cancellations. The best epoch was selected from
+these variable results, so its value of {r['best_val_pr_auc']:.4f} is probably optimistic. The test value is
+{r['mlp_pr_auc']:.4f}.
 
-The network had less training data, shifted probabilities and one random seed. Its
-deficit was not divided between these causes, so the result shows that this network
-is worse here, not that every network would be.
+The network used less training data, and only one architecture and one random seed were tested.
+The effect of each factor was not measured separately. The result therefore applies to this
+network and does not show that every neural network would perform worse.
 
-For the business, the simpler model has the lower cost on this test set and is easier
-to explain. The network would add PyTorch to the prediction endpoints without a
-measured benefit. The running cost of the two models was not measured.
+From a business perspective, the simpler model has a lower cost on this test set and is easier
+to explain. Deploying the network would add a PyTorch dependency to the prediction endpoints
+without a measured benefit. The operating cost of the two models was not measured.
 
 ## 9. Limitations
 
-The MLP trained on 80% of the training data while the Stage 2 pipeline
-used all of it, so the challenger starts with a data handicap. A
-single validation holdout makes the early-stopping point seed-sensitive.
-Cross-validated neural training would be steadier but slower. The
-features are the same tabular set the linear model already uses, with no
-embeddings, sequences, or text, so there is little extra structure
-for a network to exploit. Probabilities from a pos_weight-trained
-network are not calibrated. Using them for anything beyond ranking and
-the fixed-threshold comparison would need recalibration first.
+The MLP was trained on 80% of the training data, whereas the Stage 2 pipeline used all of it.
+The comparison is therefore not based on equal amounts of data. The early stopping point
+depends on a single validation set and on the random seed. Cross-validation would give a more
+stable result but would require more computation. The network uses the same tabular features as
+the linear model, without embeddings, sequences or text, which may limit its advantage.
+Training with pos_weight also produces probabilities that are not calibrated. They would
+require recalibration before being used as estimates of the actual cancellation risk.
 """
     REPORT_PATH.write_text(report, encoding="utf-8", newline="\n")
 

@@ -1,31 +1,33 @@
-# Scientific model improvements
+# Scientific Model Improvements
 
-These go beyond the assignment. None of them changes a served model, threshold or
-setting. Choices use training or development data. The test set and golden
-questions only report. The rules for experiments 2 to 7 were written before their
-results were seen. Experiment 1 follows the Part E fairness finding, so its main
-result was already known when its rule was written. For experiment 8 the coefficients
-were known, but no performance figure was.
+This document describes eight experiments that go beyond the assignment. None of them changes a
+deployed model, threshold or setting. All decisions were based on training or development data. The
+test set and the golden questions were used only to report results.
 
-Scripts: `scripts/research_experiments.py` for experiments 1 to 6 and 8, and
-`scripts/research_generation.py` for experiment 7. Values:
-`experiments/betterment_experiments.csv`.
+The decision rules for experiments 2 to 7 were written before their results were known. Experiment 1
+follows the fairness analysis in Part E, so its main result was already known when its rule was
+written. For experiment 8, the model coefficients were known but no performance result was.
+
+Experiments 1 to 6 and 8 are implemented in `scripts/research_experiments.py`, and experiment 7 is
+implemented in `scripts/research_generation.py`. The measured values are stored in
+`experiments/betterment_experiments.csv`. In the tables, "served" refers to the model or setting that
+the API uses.
 
 | # | Question | Result |
 | ---: | --- | --- |
-| 1 | Does the cancellation model need `city`? | No; fairness improves, test cost rises 1.5 percent |
-| 2 | How wide should a delivery window be? | It depends on distance; one width hides poor groups |
-| 3 | What if the business costs are wrong? | The 0.10 threshold is not robust |
-| 4 | Would another ordering pick better policies? | No |
-| 5 | Does the cancellation probability need calibrating? | No practical gain |
-| 6 | Do the windows hold on a separate calibration set? | Yes, within 1.3 points of nominal |
-| 7 | Should a small language model write the answers? | No; it is slower and invents facts |
-| 8 | Do abnormal baskets distort the cancellation model? | Yes, but leaving them out is not enough on its own |
+| 1 | Does the cancellation model need `city`? | No. Fairness improves, and the test cost increases by 1.5 percent |
+| 2 | How wide should a delivery window be? | It depends on distance. A single width is unsuitable for some groups |
+| 3 | How sensitive is the threshold to the business costs? | The threshold of 0.10 is not robust |
+| 4 | Would a different ranking select better policies? | No |
+| 5 | Does the cancellation probability require calibration? | No practical benefit |
+| 6 | Are the windows valid on a separate calibration set? | Yes, within 1.3 percentage points of the nominal level |
+| 7 | Should a small language model generate the answers? | No. It is slower and invents information |
+| 8 | Do abnormal baskets distort the cancellation model? | Yes, but excluding them does not resolve the problem |
 
 ## 1. Removing city from the cancellation model
 
-**Question.** The served model flags Mumbai orders far more often than Delhi
-orders. Does the model need `city`?
+**Question.** The current model flags orders from Mumbai more often than orders from Delhi. Does the
+model need `city` as an input?
 
 **Decision rule.** Recommend removing city if the selection ratio on out-of-fold training predictions reaches 0.80 and mean PR-AUC over 25 folds falls by no more than 0.005.
 
@@ -40,34 +42,35 @@ orders. Does the model need `city`?
 | test cost per 1,000 | 5280.1003 | 5361.6221 |
 | test selection ratio | 0.6959 | 0.9209 |
 
-95 percent bootstrap intervals on the test set (2,000 resamples)
+The 95 percent bootstrap intervals on the test set, based on 2,000 resamples, are as follows:
+
 - selection ratio, with city (served): 0.5192 to 0.8260
 - selection ratio, without city: 0.6434 to 0.9227
 - cost change per 1,000: -75.4076 to 244.7220
 - PR-AUC change over folds: mean -0.0004, better in 9 of 25 folds
 
-Rule met: yes. The served model is unchanged.
+The model without `city` met the decision rule. The deployed model was not changed.
 
-**Benefit.** The selection ratio rises from 0.638 to 0.889 on training orders and
-from 0.696 to 0.921 on test orders. Recall is the same. Ranking quality is
-effectively unchanged: the mean PR-AUC moves by -0.0004.
+**Benefits.** The selection ratio increases from 0.638 to 0.889 on the training orders and from 0.696
+to 0.921 on the test orders. Recall does not change. The mean PR-AUC changes by only -0.0004, so the
+quality of the ranking is effectively the same.
 
-**Cost.** On the test set, 13 more orders are flagged wrongly, which adds INR 82
-per 1,000 orders (1.5 percent). On training orders the cost falls by INR 77. The
-interval for the test change includes zero, so the direction is uncertain.
+**Cost.** On the test set, the model raises 13 more false alarms, which increases the cost by INR 82
+per 1,000 orders (1.5 percent). On the training orders, the cost decreases by INR 77. The confidence
+interval for the change on the test set includes zero, so the direction of the effect is uncertain.
 
-**Limitations.** The generator gives city no effect on cancellation, so removing it
-was always likely to be cheap here. Real cities may differ, and the trade-off would
-have to be measured again. The test interval for the new ratio still reaches below
-0.80. A lowest-to-highest ratio also tends to look worse under resampling, because
-random noise spreads the five cities apart.
+**Limitations.** In the data generator, city has no effect on cancellation. A small cost was therefore
+expected. Real cities may differ, and the trade-off would have to be measured again. The confidence
+interval for the new selection ratio includes values below 0.80. In addition, resampling tends to
+reduce a ratio between the lowest and highest values, because random variation increases the differences
+between the five cities.
 
-**Outcome.** Recommended for a future version. The served model keeps `city`.
+**Outcome.** The change is recommended for a future version. The deployed model still uses `city`.
 
 ## 2. Delivery windows instead of single estimates
 
-**Question.** A customer sees one number. How wide a window is needed for it to be
-right nine times in ten?
+**Question.** The API returns a single delivery time. How wide must a time window be to contain the
+actual delivery time for 90 percent of orders?
 
 **Decision rule.** Prefer the band-specific interval if its worst band covers closer to 90 percent than the single-width interval does.
 
@@ -79,19 +82,21 @@ right nine times in ten?
 | missing | 91 | +/- 7.3 min | 0.4396 | +/- 17.9 min | 0.9011 |
 | all | 2392 | | 0.9043 | | 0.9059 |
 
-Rule met: yes. Largest gap from 90 percent: single 0.4604, own 0.0303.
+The band-specific windows met the decision rule. The largest deviation from 90 percent is 0.4604 for
+the single window and 0.0303 for the band-specific windows.
 
-**Finding.** One window of 7.3 minutes looks right overall but is misleading: it is
-too wide for short trips and covers only 44 percent of orders with no recorded
-distance. A window per distance band keeps every group between 87 and 92 percent.
+**Finding.** A single window of 7.3 minutes has the correct coverage overall, but this result is
+misleading. The window is wider than necessary for short trips and covers only 44 percent of the orders
+without a recorded distance. With a separate window for each distance band, the coverage of every group
+is between 87 and 92 percent.
 
-**Limitations.** Long trips still fall slightly short of 90 percent. The windows are
-the same size early and late, although late deliveries matter more to customers.
+**Limitations.** The coverage for long trips remains slightly below 90 percent. The windows are
+symmetric, although late deliveries affect customers more than early deliveries.
 
-## 3. If the business costs are wrong
+## 3. Sensitivity to the business costs
 
-**Question.** The 0.10 threshold assumes INR 120 for a missed cancellation and INR
-15 for a false flag. How much does that matter?
+**Question.** The threshold of 0.10 assumes a cost of INR 120 for a missed cancellation and INR 15 for
+a false alarm. How strongly does the result depend on these assumptions?
 
 **Decision rule.** Call the 0.10 threshold robust if keeping it costs under 5 percent more than re-tuning, for every cost pair tried.
 
@@ -107,20 +112,20 @@ the same size early and late, although late deliveries matter more to customers.
 | 240 | 15 | 0.06 | 8441 | 7719 | +9.3% |
 | 240 | 30 | 0.10 | 10560 | 10560 | +0.0% |
 
-Rule met: no. Largest extra cost +72.5%.
+The threshold did not meet the criterion for robustness. The largest additional cost is 72.5 percent.
 
-**Finding.** The threshold is not robust. If a false flag costs INR 30 instead of
-15, keeping 0.10 costs 20 percent more than tuning again, and the gap reaches 73
-percent when missed cancellations are also cheaper. The costs should be confirmed
-with the operations team before the threshold is trusted.
+**Finding.** The threshold is not robust. If a false alarm costs INR 30 instead of INR 15, retaining the
+threshold of 0.10 costs 20 percent more than selecting a new threshold. The difference reaches 73
+percent when a missed cancellation also costs less. The operations team should therefore confirm the
+costs before the threshold is used in practice.
 
-**Limitations.** One row is negative because the threshold is tuned on training
-orders and happens to do slightly worse on this test set.
+**Limitations.** One value in the table is negative. The new threshold was selected on training orders,
+and for this cost pair it performs slightly worse on the test set.
 
-## 4. Choosing which policy to quote
+## 4. Selecting the policy to quote
 
-**Question.** In two of the three wrong answers the right policy was retrieved in
-the top 3 but not placed first. Would another ordering help?
+**Question.** In two of the three incorrect answers, the expected policy was retrieved in the top 3 but
+was not ranked first. Would a different ranking improve the result?
 
 **Decision rule.** Recommend the ordering with the most correct first documents on the development questions. Keep the current one on a tie.
 
@@ -130,26 +135,27 @@ the top 3 but not placed first. Would another ordering help?
 | hybrid order | 6 | 13 |
 | both, fused | 6 | 13 |
 
-Chosen on development questions: cross-encoder order (served).
+The cross-encoder ranking achieved the best result on the development questions and was selected.
 
-**Finding.** No. The served order is best on the development questions, and all
-three get 13 of 16 golden questions right, though not always the same 13. Blending
-the two rankings is not an improvement.
+**Finding.** A different ranking does not improve the assistant. The current ranking performs best on
+the development questions. All three rankings answer 13 of the 16 golden questions correctly, although
+not always the same 13. Combining the two rankings does not provide an improvement.
 
-**Limitations.** Ten development questions are few. At least one remaining
-error comes from wording, "delivery partner" against "rider", so the next step is better
-policy wording or a synonym list tested on new questions.
+**Limitations.** Ten development questions are a small sample. At least one of the remaining errors
+results from different vocabulary: the question uses "delivery partner" and the policy uses "rider". A
+suitable next step would be to improve the wording of the policies or to add a list of synonyms, and to
+test the change on new questions.
 
-## 5. Calibrating the cancellation probability
+## 5. Calibration of the cancellation probability
 
-**Question.** The threshold is compared with a probability, so a predicted 10 percent
-should mean about 10 percent. Does it, and does calibration help?
+**Question.** The threshold is compared with a predicted probability. If the model predicts 10 percent,
+about 10 percent of such orders should be canceled. Does the model have this property, and does
+calibration improve it?
 
-**Method.** Sigmoid and isotonic calibration are fitted with inner folds, inside each
-outer training fold, so no order is scored by a model that saw it. A class-weighted
-model is included as a contrast, because weighting is known to distort probabilities.
-The calibration gap is the mean difference between observed and predicted rates over
-ten equal-sized groups.
+**Method.** Sigmoid and isotonic calibration were fitted with inner folds within each outer training
+fold. No order was therefore scored by a model that had been fitted on it. A model with class weights was
+included for comparison, because class weighting is known to distort probabilities. The calibration gap
+is the mean difference between the observed and predicted rates in ten groups of equal size.
 
 **Decision rule.** Recommend a calibrated variant only if it lowers both Brier score and log loss on out-of-fold training predictions and does not raise out-of-fold cost at its own tuned threshold.
 
@@ -169,32 +175,31 @@ ten equal-sized groups.
 | test cost, tuned threshold | 5280.10 | 5280.10 | 5411.79 | 5342.81 | 5292.64 |
 | test cost, threshold 0.10 | 5280.10 | 5280.10 | 5411.79 | 13162.63 | 5292.64 |
 
-Rule met by: served, sigmoid. The 95 percent bootstrap interval for its change in test
-Brier score is -0.000074 to +0.000423.
+Only sigmoid calibration of the served model met the decision rule. The 95 percent bootstrap interval for
+its change in the test Brier score is -0.000074 to +0.000423.
 
-**Finding.** Sigmoid calibration passes the rule, but only in the fourth decimal place.
-On the test set it is slightly worse and the interval includes zero. The rule should
-have asked for a minimum improvement. The served model is already well calibrated, as
-expected from logistic regression without class weights, so calibration is not
-recommended.
+**Finding.** Sigmoid calibration met the rule, but the improvement appears only in the fourth decimal
+place. On the test set, the result is slightly worse, and the confidence interval includes zero. The rule
+should have required a minimum improvement. The current model is already well calibrated, which is
+expected for logistic regression without class weights. Calibration is therefore not recommended.
 
-The contrast is the useful part. Class weights leave PR-AUC almost unchanged but raise
-the average prediction from about 7 percent to 38 percent, so a 0.10 threshold would
-cost INR 13,163 per 1,000 orders. Any model trained with class weights needs its own
-threshold or calibration.
+The comparison with the weighted model provides a more useful result. Class weights leave PR-AUC almost
+unchanged but increase the average predicted probability from about 7 percent to 38 percent. With this
+model, a threshold of 0.10 would cost INR 13,163 per 1,000 orders. A model trained with class weights
+therefore requires its own threshold or a calibration step.
 
-**Limitations.** The test set has only 157 cancellations, so small differences in
-calibration cannot be measured reliably.
+**Limitations.** The test set contains only 157 cancellations, so small differences in calibration cannot
+be measured reliably.
 
-## 6. Windows from a separate calibration set
+## 6. Validation of the windows on a separate calibration set
 
-**Question.** Experiment 2 took its errors from cross-validation and then used a model
-refitted on all training orders. Do the windows hold under strict split conformal
-prediction, where the model has never seen the calibration orders?
+**Question.** Experiment 2 calculated the errors by cross-validation and then used a model that was
+refitted on all training orders. Are the windows also valid with strict split conformal prediction, in
+which the calibration orders are not used to fit the model?
 
-**Method.** The Lasso pipeline is fitted on 7,176 training orders, including its
-restaurant counts. The other 2,392 training orders set the window width, and the 2,392
-test orders measure coverage.
+**Method.** The Lasso pipeline, including its restaurant frequencies, was fitted on 7,176 training orders.
+The remaining 2,392 training orders determined the width of the windows. Coverage was measured on the
+2,392 test orders.
 
 **Decision rule.** Call the windows valid if test coverage is within 2 points of nominal at 80, 90 and 95 percent.
 
@@ -204,34 +209,33 @@ test orders measure coverage.
 | 90% | +/- 7.20 min | 0.8997 | +/- 7.28 min | 0.9022 |
 | 95% | +/- 8.96 min | 0.9494 | +/- 8.86 min | 0.9482 |
 
-Rule met: yes. Over 20 random splits the 90 percent window covers 0.9027 on average
-(0.8930 to 0.9122).
+The windows met the decision rule. Over 20 random splits, the 90 percent window covers a proportion of
+0.9027 on average (0.8930 to 0.9122).
 
-**Finding.** The windows are valid, and the 90 percent width is close to the one in
-experiment 2. Windows per distance band cost almost no extra width on
-average and, as experiment 2 shows, cover orders with no distance much better.
+**Finding.** The windows are valid, and the width of the 90 percent window is similar to the result of
+experiment 2. Separate windows for each distance band have almost the same average width. As experiment 2
+shows, they provide much better coverage for orders without a recorded distance.
 
-**Limitations.** The guarantee assumes new orders resemble the calibration orders. It
-would fail in the monsoon scenario, where distance and weather both shift. The served
-API still returns a single estimate.
+**Limitations.** The coverage guarantee assumes that new orders are similar to the calibration orders. It
+would not apply to the monsoon scenario, in which both distance and weather change. The API still returns a
+single estimate.
 
-## 7. Should a small language model write the answers?
+## 7. Generating answers with a small language model
 
-**Question.** The assistant quotes the top policy word for word. Would a local model,
-Qwen 2.5 0.5B Instruct, give better answers from the same three retrieved policies?
+**Question.** The assistant quotes the exact text of the highest-ranked policy. Would a local language
+model, Qwen 2.5 0.5B Instruct, provide better answers from the same three retrieved policies?
 
-**Method.** Both systems share the same guards, retrieval and prompt file
-(`prompts/rag_answer.txt`). The model uses greedy decoding on CPU. Citation and
-correctness are measured separately:
+**Method.** Both systems use the same guardrails, the same retrieval method and the same prompt file
+(`prompts/rag_answer.txt`). The model uses greedy decoding on a CPU. The citation and the correctness of
+the answer are measured separately:
 
-- **Right policy:** the first policy cited is the expected one.
-- **Correct answer:** the text states the fact that settles the question, such as
-  "Tuesday" or "5 to 7 working days", and does not open with "yes" when the answer is
-  no. The facts are listed in the script.
+- **Right policy:** The first cited policy is the expected policy.
+- **Correct answer:** The text states the fact that answers the question, such as "Tuesday" or "5 to 7
+  working days", and does not begin with "yes" when the answer is no. The script lists these facts.
 
 **Decision rule.** Recommend generation only if, on the development questions, it cites the right policy at least as often as quoting, refuses more of the unanswerable questions, and states no number that is absent from its context.
 
-Questions with an answer in the policies:
+Results for questions that the policies can answer:
 
 | measure | development (10), quoted | development, generated | golden (16), quoted | golden, generated |
 | --- | ---: | ---: | ---: | ---: |
@@ -242,53 +246,53 @@ Questions with an answer in the policies:
 | invented a number | 0 | 0 | 0 | 0 |
 | median seconds | 0.19 | 15.08 | 0.21 | 10.48 |
 
-Questions with no answer in the policies:
+Results for questions that the policies cannot answer:
 
 | measure | development (6), quoted | development, generated | out of scope (8), quoted | out of scope, generated |
 | --- | ---: | ---: | ---: | ---: |
 | refused | 2 | 2 | 5 | 8 |
 | invented a number | 0 | 2 | 0 | 0 |
 
-Rule met: no. Seconds depend on the machine.
+The generated answers did not meet the decision rule. The measured times depend on the computer.
 
-**Finding.** Quoting stays. For quoting, citation and correctness always agree, because
-the answer is the cited policy. For the model they come apart: only 2 of its 16 golden
-answers are correct and cite the right policy.
+**Finding.** Quoting the policy remains the preferred method. When the assistant quotes a policy, the
+citation and the answer are always consistent because the answer is the cited policy. For the language
+model, this is not the case. Only 2 of its 16 golden answers are correct and also cite the expected policy.
 
-- **Correct without a citation.** "Tuesday" is right, but a customer or an agent cannot
-  check it.
-- **Right citation, no answer.** Five golden or development answers are only a policy
-  id, such as "[ZPOL-QL-02]".
-- **Right citation, wrong answer.** Asked "Can I pay cash for a 4,500 rupee party
-  order?", the model replies "Yes" and then cites the policy that says cash is not
-  available above INR 3,000.
-- **Invented fact.** Asked about the commission charged to restaurants, which no policy
-  covers, it replies that the rate is 10%.
+- **Correct answer without a citation.** The answer "Tuesday" is correct, but neither a customer nor a
+  support agent can verify it.
+- **Correct citation without an answer.** Five answers to golden or development questions consist only of a
+  policy identifier, such as "[ZPOL-QL-02]".
+- **Correct citation with an incorrect answer.** For the question "Can I pay cash for a 4,500 rupee party
+  order?", the model answers "Yes" and then cites the policy that does not permit cash payments above
+  INR 3,000.
+- **Invented information.** The model states that the commission charged to restaurants is 10%, although no
+  policy contains this information.
 
-Generation does better in two respects. It correctly answered the question about
-cancelling after cooking had started, where quoting picks the wrong policy. It also
-declined all three out-of-scope questions
-that passed the similarity threshold, where quoting returned an unrelated policy. A
-larger model, or a small one used only to decide whether to answer, is worth testing
-on new questions.
+The language model performs better in two respects. It correctly answers the question about canceling an
+order after cooking has started, for which the current assistant quotes an incorrect policy. It also refuses
+all three out-of-scope questions that passed the similarity threshold, for which the assistant quotes an
+unrelated policy. Future work could test a larger model, or use a small model only to decide whether a
+question can be answered.
 
-**Limitations.** The correctness check looks for one key fact. It does not catch invented
-steps around that fact, which also occur, and it is not a human rating. It was added
-after the first run, when reading the answers showed that citations alone were
-misleading, so it is reported but is not part of the rule. The first count of invented
-numbers included list numbering. Correcting it did not change the decision. One 0.5B model and one prompt
-were tested.
+**Limitations.** The check for correctness considers only one key fact. It does not detect invented
+information about other details, which also occurs, and it does not replace a human evaluation. The check was
+added after the first run, because reading the answers showed that the citation alone was misleading. It is
+therefore reported but is not part of the decision rule. The first count of invented numbers incorrectly
+included the numbering of lists. Correcting this error did not change the decision. Only one model with
+0.5 billion parameters and one prompt were tested.
 
 ## 8. Training without the abnormal baskets
 
-**Question.** The served model gives order value a negative coefficient, so for the same
-number of items a more expensive order looks safer. The generator does the opposite. Is this caused by the
-abnormal baskets that were injected for Part C, and does leaving them out help?
+**Question.** In the current model, order value has a negative coefficient. For the same number of items, a
+more expensive order therefore receives a lower predicted risk. The data generator specifies the opposite
+relationship. Do the abnormal baskets that were injected for Part C cause this error, and does the model
+improve when they are excluded?
 
-**Method.** Training orders above the Part C z-score limit (mean plus three standard
-deviations) are removed before fitting. The limit is calculated from the fitted rows
-only. All orders are still scored. The example is a cash order for three items over
-8 km, with only its value changed.
+**Method.** Training orders above the z-score limit from Part C (the mean plus three standard deviations) were
+removed before fitting. The limit was calculated from the rows used for fitting. All orders were still scored.
+The example in the table is a cash-on-delivery order of three items over a distance of 8 km. Only its order
+value was changed.
 
 **Decision rule.** Recommend training without the abnormal baskets only if mean PR-AUC over 25 folds rises and out-of-fold cost at its own tuned threshold falls.
 
@@ -305,17 +309,18 @@ only. All orders are still scored. The example is a cash order for three items o
 | test recall | 0.5987 | 0.5223 |
 | test cost per 1,000 | 5280.10 | 5436.87 |
 
-Rule met: no. PR-AUC is lower in all 25 folds.
+The alternative model did not meet the decision rule. Its PR-AUC is lower in all 25 folds.
 
-**Cause.** The refit supports this explanation. Only 94 of 9,568 training orders are abnormal, but their values are
-far above all others and 3.2 percent of them were cancelled, against 6.6 percent of the
-rest. They pull the slope down. Without them it is +1.32 per INR 1,000, close to the 1.2
-used by the generator, and the item count no longer matters. In the served model the item
-count acts as a stand-in for value, because ordinary orders with more items also cost
-more. That is why the served ranking still works.
+**Cause.** The results support the assumption that the abnormal baskets cause the negative coefficient. Only 94
+of the 9,568 training orders are abnormal, but their values are far above those of all other orders. Only 3.2
+percent of them were canceled, compared with 6.6 percent of the remaining orders, which reduces the
+coefficient. Without the abnormal baskets, the coefficient is +1.32 per INR 1,000, which is close to the value
+of 1.2 in the data generator. The number of items then has almost no effect. In the current model, the number of
+items partly represents order value, because ordinary orders with more items also cost more. This explains why
+the current model still ranks orders usefully.
 
-**Why the score still fell.** This table was added after the result was seen and is not
-part of the rule.
+**Reason for the lower PR-AUC.** The following table was added after the result was known and is not part of the
+decision rule.
 
 | measure | served | without abnormal baskets |
 | --- | ---: | ---: |
@@ -324,17 +329,16 @@ part of the rule.
 | test cost per 1,000, normal orders only | 5319.10 | 5338.12 |
 | mean risk given to abnormal test baskets | 0.0591 | 1.0000 |
 
-On normal orders the new model ranks better. It fails on the abnormal ones: it extends
-the slope to INR 14,000 and above and calls every such basket a certain cancellation.
-Only one of the 26 in the test set was cancelled, so they fill the top of the ranking
-with false flags.
+For normal orders, the alternative model achieves a higher PR-AUC. However, it performs poorly on abnormal
+orders. It extrapolates the positive coefficient to values of INR 14,000 and above and predicts a cancellation
+for every such basket. Only one of the 26 abnormal baskets in the test set was canceled. The highest positions
+in the ranking therefore consist mainly of false alarms.
 
-**Outcome.** The served model is unchanged. A better design would send abnormal baskets
-to review with the Part C rule and score the rest with a model trained on normal orders.
-That combination has not been built or tested as a whole. On normal orders the test cost
-is almost the same for both models, so the main gain would be explanations that point in
-the right direction.
+**Outcome.** The deployed model was not changed. A better design would send abnormal baskets to a separate review
+by using the rule from Part C, and would score the remaining orders with a model trained on normal orders. This
+combination has not been implemented or tested. For normal orders, the test cost of the two models is almost the
+same. The main advantage would therefore be coefficients that can be interpreted correctly.
 
-**Limitations.** The injected baskets were added after cancellations were drawn, which
-real large orders would not be. The finding is about how a few extreme values can
-reverse a linear coefficient, not about how large orders behave.
+**Limitations.** The abnormal baskets were added after the cancellations had been generated, which would not be
+the case for real large orders. The experiment shows how a small number of extreme values can reverse the sign of
+a linear coefficient. It does not describe how customers with large orders behave.

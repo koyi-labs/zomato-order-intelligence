@@ -4,9 +4,9 @@ ETA validation split: fit part 7654 | validation 1914
 Full-rank check: rank=32, columns+1=32
 Baseline (train mean 53.92 min): test RMSE 14.7496 | success threshold (30% cut) 10.3247
 Linear regression CV RMSE: 4.7934 +- 0.1468
-  coef weather_heavy_rain: +14.0817 min, a one-hot dummy: orders with weather = heavy_rain take +14.08 minutes vs the baseline category weather = clear (all else equal)
-  coef weather_rain: +6.0134 min, a one-hot dummy: orders with weather = rain take +6.01 minutes vs the baseline category weather = clear (all else equal)
-  coef is_peak: +5.0800 min, orders placed in the 19-21 peak window take +5.08 minutes vs off-peak orders (all else equal)
+  coef weather_heavy_rain: +14.0817 min, Orders with weather = heavy_rain take +14.08 minutes compared with the baseline category weather = clear, with the other features held constant
+  coef weather_rain: +6.0134 min, Orders with weather = rain take +6.01 minutes compared with the baseline category weather = clear, with the other features held constant
+  coef is_peak: +5.0800 min, Orders placed in the 19-21 peak period take +5.08 minutes compared with off-peak orders, with the other features held constant
 kNN best k=15 (CV RMSE 6.9267)
 Ridge best alpha=1.6681005372000592 (CV RMSE 4.7934)
 Lasso best alpha=0.01 (CV RMSE 4.7917); coefficients set exactly to zero: 8

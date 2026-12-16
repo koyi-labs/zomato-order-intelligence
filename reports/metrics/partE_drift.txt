@@ -1,6 +1,6 @@
 reference: data/train.csv (9568 rows)
 actual   : data/test.csv (2392 rows)
-PSI: 10 bins at reference quantiles, 0.0001 added to empty bins, duplicate edges dropped
+PSI: 10 bins at reference quantiles, 0.0001 added to empty bins, duplicate edges removed
 
 Distinct values in the reference, which decides how many bins survive:
   items              21 distinct
@@ -24,7 +24,7 @@ Distinct values in the reference, which decides how many bins survive:
   weather counts, reference: clear 6566, rain 2053, heavy_rain 756, missing 193
   weather counts, actual   : clear 1670, rain 492, heavy_rain 184, missing 46
 
-Shifted set construction: distance_km + 4; heavy_rain 184/2392 -> target 598 (25%), 414 rows relabelled, final 598/2392
+Shifted set construction: distance_km + 4; heavy_rain 184/2392 -> target 598 (25%), 414 rows relabeled, final 598/2392
 
 ### (b) shifted test set against data/train.csv
 | feature | KS statistic | KS p-value | PSI | bins | band | note |
@@ -40,12 +40,12 @@ Shifted set construction: distance_km + 4; heavy_rain 184/2392 -> target 598 (25
   weather counts, reference: clear 6566, rain 2053, heavy_rain 756, missing 193
   weather counts, actual   : clear 1353, rain 400, heavy_rain 598, missing 41
 
-### Expected behaviour check
+### Expected behavior check
   distance_km PSI: normal 0.0031 (no drift) -> shifted 4.8945 (significant drift)
   shifted distance_km above 0.2: True
   weather PSI: normal 0.0007 -> shifted 0.2326
   features flagged as significant drift on the normal test set: none
 
 ### Retraining rule
-  Retrain when any model input shows significant drift (PSI above 0.2) in two consecutive daily checks, or when a single input exceeds 0.2 at the same time as the ETA or cancellation gate falls below its release threshold on fresh labelled data.
+  Retrain when any model input shows significant drift (PSI above 0.2) in two consecutive daily checks, or when a single input exceeds 0.2 at the same time as the ETA or cancellation gate falls below its release threshold on new labeled data.
   A single day above 0.2 raises a monitor alert and a data-quality investigation rather than an automatic retrain, because a one-day spike may come from an upstream pipeline fault, and retraining on a corrupted day would bake the fault into the model.

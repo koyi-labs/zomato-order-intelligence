@@ -4,19 +4,18 @@ Run from the repository root:
     PYTHONPATH=. python scripts/partB_eta_improve.py
 
 Stage 1 chose Lasso (test RMSE 4.9176 min). The data's built-in noise
-floor is roughly ~4.1 min, so this script tries to close the
-gap. Every challenger is chosen on validation only: the ETA
+floor is roughly ~4.1 min, and this script attempts to reduce the
+remaining difference. Every challenger is chosen on validation only: the ETA
 validation split (the same 80/20 split of the training set, seed 42)
-and 5-fold CV on the training set. The test set is never used to
-choose anything. It is evaluated exactly once, and only if a
+and 5-fold CV on the training set. The test set is never used to make a decision. It is evaluated exactly once, and only if a
 challenger wins.
 
 Decision rule, fixed in advance: a challenger replaces Lasso only if it
 beats Lasso's validation RMSE by at least 0.10 min and beats Lasso's
-5-fold CV mean RMSE (4.7917). Otherwise Lasso stays.
+5-fold CV mean RMSE (4.7917). Otherwise, Lasso remains the preferred model.
 
 Challengers:
-  (a) harder-tuned XGBoost (30 sampled configs, wider grid than
+  (a) more extensively tuned XGBoost (30 sampled configs, wider grid than
       Stage 1) and random forest (20 sampled configs);
   (b) better handling of the missing-distance orders: an explicit
       missing-distance indicator, model-based distance imputation,
@@ -30,9 +29,8 @@ If a challenger wins: the FINAL row of experiments/experiment_log.csv
 is replaced (exactly one FINAL row, same data_version hash, new test
 metrics from a single final test evaluation), models/eta_pipeline.joblib
 is re-saved, reports/partB_eta_model.md and the README are updated.
-If nothing clearly wins: a section is appended to
-reports/partB_eta_model.md listing what was tried, the validation
-numbers, and why Lasso stayed. All seeds are 42.
+Otherwise, a section is appended to reports/partB_eta_model.md that
+describes each challenger, its validation results and the decision. All seeds are 42.
 """
 
 import csv
@@ -206,7 +204,7 @@ def main():
 
     results = []  # (name, val_rmse, val_missing_rmse, cv_mean or None)
 
-    # ---- (a) Harder-tuned XGBoost: 30 sampled configs, fit on 80% ----
+    # ---- (a) XGBoost with more extensive tuning: 30 sampled configs, fit on 80% ----
     rng = np.random.default_rng(SEED)
     best_xgb = None
     for i in range(30):
@@ -241,7 +239,7 @@ def main():
     results.append(("XGBoost (tuned, 30 configs)", best_xgb[0],
                     xgb_val_missing, xgb_cv_mean, best_xgb[1]))
 
-    # ---- (a) Harder-tuned random forest: 20 sampled configs ----
+    # ---- (a) Random forest with more extensive tuning: 20 sampled configs ----
     best_rf = None
     for i in range(20):
         params = {
@@ -421,7 +419,7 @@ def main():
     builders["Ridge (wider alpha grid)"] = lambda: make_pipeline(
         Ridge(alpha=d2_alpha, random_state=SEED), drop_first=True)
 
-    # Builders for the search challengers (best configs from §(a)).
+    # Builders for the search challengers (best configurations from (a)).
     builders["XGBoost (tuned, 30 configs)"] = lambda: make_pipeline(
         XGBRegressor(random_state=SEED, n_jobs=-1, **best_xgb[1]),
         drop_first=False)
@@ -458,72 +456,69 @@ def main():
     section = f"""## 15. Improvement attempt (7 December 2026)
 
 Stage 1 chose Lasso (validation RMSE {lasso_val:.4f} minutes, test
-RMSE 4.9176 minutes). The generator's noise term is N(0, 1) ×
-(3 + 0.25 × distance_km), so the irreducible error floor is about
-{floor:.2f} minutes (square root of the mean of (3 + 0.25d)² over
-the training distances). Lasso sits about 0.8 minutes above it, and
-most of that gap is the missing-distance segment (see below). This
-attempt tried to close it. Every challenger was chosen on
-validation only (the ETA validation split and 5-fold CV on the
-training set). The test set was not used to choose anything.
-Rule fixed in advance: replace Lasso only with a validation improvement
-of at least {WIN_MARGIN:.2f} minutes AND a better 5-fold CV mean.
+RMSE 4.9176 minutes). The noise term in the data generator is
+N(0, 1) × (3 + 0.25 × distance_km). The irreducible error is therefore about
+{floor:.2f} minutes, which is the square root of the mean of (3 + 0.25d)² over the training
+distances. The test RMSE of Lasso is about 0.8 minutes higher, and most of this difference
+comes from orders with a missing distance. This experiment attempted to reduce the
+difference. Every challenger was evaluated on the validation split and by 5-fold
+cross-validation on the training set. The test set was not used for any decision.
+
+The acceptance criteria were fixed in advance. A challenger replaces Lasso only if it
+improves validation RMSE by at least {WIN_MARGIN:.2f} minutes and also has a lower mean 5-fold
+cross-validated RMSE.
 
 | Challenger | Validation RMSE (min) | Validation missing-distance RMSE (min) | 5-fold CV RMSE (min) |
 | --- | ---: | ---: | ---: |
 {table_rows()}
 | REFERENCE Lasso (Stage 1) | {lasso_val:.4f} | {lasso_val_missing:.4f} | {LASSO_CV_RMSE:.4f} |
 
-- (a) Harder-tuned XGBoost (30 configs) and random forest (20
-  configs): wider grids and more configs than Stage 1. Neither
-  beat Lasso on validation. This fits a generator that adds its effects
-  in straight lines, which leaves little for a tree ensemble to add.
-- **(b) Missing-distance handling:** the indicator, the model-based
-  imputation and mean imputation all leave the missing-distance
-  validation RMSE around {lasso_val_missing:.1f} minutes, barely
-  different from Lasso's. The reason is structural: in the generator
-  the distance is drawn independently of every other column, so no
-  other feature carries any information about a missing distance.
-  The best any model can do for those orders is assume a typical
-  distance, so their error comes mainly from not knowing the real
-  one. The missing-distance
-  segment is therefore largely irreducible, not a modelling failure.
-- **(c) Extra interactions and a wider Ridge grid:** no material
-  gain. The true function has no distance² or distance × prep term,
-  so no gain was expected from the interactions. Ridge's wider grid
-  gives almost the same result as the first grid.
+- **(a) XGBoost and random forest with more extensive tuning.** The searches tested 30
+  XGBoost configurations and 20 random forest configurations over wider grids than in
+  Stage 1. Neither model achieved a lower validation RMSE than Lasso. This result is
+  consistent with a data generator whose effects are mainly linear and additive.
+- **(b) Handling of missing distances.** The missing-distance indicator, model-based
+  imputation and mean imputation all produced a validation RMSE of about
+  {lasso_val_missing:.1f} minutes for these orders, which is almost the same as for Lasso. The
+  generator draws the distance independently of every other column, so the other features
+  contain no information about a missing distance. A model can only assume a typical value for
+  these orders. Most of this error is therefore irreducible and does not indicate a modeling
+  failure.
+- **(c) Additional interactions and a wider Ridge grid.** Neither change produced a meaningful
+  improvement. The generator does not use a distance² term or a distance × preparation time
+  term, so no benefit was expected from the interactions. The wider grid for Ridge gave almost
+  the same result as the original grid.
 
 """
 
     if not win:
         # Each condition is reported from its own result.
         # win = (validation margin met) and (CV better). A challenger can fail
-        # one and pass the other, so neither clause may be hard-coded.
+        # one and pass the other, so each clause depends on the result.
         cond_val = best_val <= lasso_val - WIN_MARGIN
         cond_cv = best_cv < LASSO_CV_RMSE
         val_clause = (
-            f"meets the {WIN_MARGIN:.2f}-minute validation bar"
+            f"meets the required improvement of {WIN_MARGIN:.2f} minutes"
             if cond_val else
-            f"is below the {WIN_MARGIN:.2f}-minute validation bar"
+            f"is below the required improvement of {WIN_MARGIN:.2f} minutes"
         )
         cv_clause = (
-            f"Its 5-fold CV of {best_cv:.4f} minutes does beat Lasso's "
-            f"{LASSO_CV_RMSE:.4f}" if cond_cv else
-            f"Its 5-fold CV of {best_cv:.4f} minutes does not beat Lasso's "
-            f"{LASSO_CV_RMSE:.4f}"
+            f"Its 5-fold cross-validated RMSE of {best_cv:.4f} minutes is "
+            f"lower than Lasso's {LASSO_CV_RMSE:.4f}" if cond_cv else
+            f"Its 5-fold cross-validated RMSE of {best_cv:.4f} minutes is "
+            f"not lower than Lasso's {LASSO_CV_RMSE:.4f}"
         )
         n_failed = (0 if cond_val else 1) + (0 if cond_cv else 1)
         tally = (
-            "so it fails both conditions" if n_failed == 2 else
-            "so it fails one of the two conditions and the rule requires both"
+            "met neither of the two acceptance criteria" if n_failed == 2 else
+            "met only one of the two acceptance criteria"
         )
-        section += f"""**Outcome: Lasso stays.** The best challenger was
+        section += f"""**Outcome: Lasso remains the preferred model.** The best challenger was
 {best_name} (validation RMSE {best_val:.4f} minutes), an
 improvement of {lasso_val - best_val:+.4f} minutes over Lasso, which
-{val_clause}. {cv_clause}, {tally}. No model file, log row or
-number in this report was changed by this attempt. The attempt is
-recorded here and in `scripts/partB_eta_improve.py` so the work is
-auditable.
+{val_clause}. {cv_clause}. The challenger therefore {tally}. No model file, log row or
+number in this report was changed. The complete experiment is documented here and can be
+reproduced with `scripts/partB_eta_improve.py`.
 """
         report_text = REPORT_PATH.read_text(encoding="utf-8")
         report_text = report_text.rstrip() + "\n\n" + section
@@ -621,9 +616,9 @@ auditable.
                                "FINAL log row")
     report_text = replace_once(
         report_text,
-        "The chosen model, lowest validation RMSE among the candidates, is\n"
-        "lasso (validation RMSE 4.7789 minutes).",
-        f"The chosen model, lowest validation RMSE among the candidates, is\n"
+        "The selected model, which has the lowest validation RMSE among the candidates, is\n"
+        "Lasso (validation RMSE 4.7789 minutes).",
+        f"The selected model, which has the lowest validation RMSE among the candidates, is\n"
         f"**{best_name}** (validation RMSE {best_val:.4f} minutes), chosen "
         f"by the 7 December 2026 improvement attempt (see §15), which "
         f"replaced the Stage 1 Lasso.",
@@ -645,12 +640,12 @@ auditable.
         "final test R2")
     report_text = replace_once(
         report_text,
-        "Versus the baseline test RMSE of 14.7496 minutes,\n"
-        "that is a **66.7% reduction**, the 30% target\n"
-        "(≤ 10.3247 minutes) is MET.",
-        f"Versus the baseline test RMSE of 14.7496 minutes,\n"
-        f"that is a **{improvement:.1f}% reduction**, the 30% target\n"
-        f"(≤ 10.3247 minutes) is MET.",
+        "Compared with the baseline test RMSE of 14.7496 minutes,\n"
+        "this is a reduction of 66.7%. The target of 30%\n"
+        "(≤ 10.3247 minutes) is met.",
+        f"Compared with the baseline test RMSE of 14.7496 minutes,\n"
+        f"this is a reduction of {improvement:.1f}%. The target of 30%\n"
+        f"(≤ 10.3247 minutes) is met.",
         "improvement sentence")
     report_text = replace_once(
         report_text,
@@ -661,15 +656,15 @@ auditable.
         f"- **File:** `models/eta_pipeline.joblib`\n"
         f"  ({model_size:,} bytes, {model_size / 1e6:.2f} MB, under the "
         f"25 MB limit)\n- **SHA-256:** `{model_sha}`",
-        "artefact block")
-    section += f"""Outcome: {best_name} wins and replaces Lasso. It beat
-Lasso's validation RMSE by {lasso_val - best_val:.4f} minutes (bar:
-{WIN_MARGIN:.2f}) and its 5-fold CV of {best_cv:.4f} minutes beats
-Lasso's {LASSO_CV_RMSE:.4f}. Refitted on the full training set and
+        "saved model block")
+    section += f"""**Outcome: {best_name} replaces Lasso.** Its validation RMSE is
+{lasso_val - best_val:.4f} minutes lower than Lasso's, compared with a required improvement
+of {WIN_MARGIN:.2f}. Its 5-fold cross-validated RMSE of {best_cv:.4f} minutes is also lower
+than Lasso's {LASSO_CV_RMSE:.4f}. Refitted on the full training set and
 evaluated once on the test set: RMSE {final_test_rmse:.4f} minutes,
 MAE {final_test_mae:.4f} minutes, R² {final_test_r2:.4f}
 ({improvement:.1f}% below the baseline). The FINAL row of the
-experiment log, the saved model and the numbers in §10-§13 of this
+experiment log, the saved model and the numbers in sections 10 to 13 of this
 report were updated to the new model.
 """
     report_text = report_text.rstrip() + "\n\n" + section

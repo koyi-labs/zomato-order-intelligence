@@ -1,18 +1,17 @@
-"""Part E task 6(i): fairness of the cancellation-risk model across cities.
+"""Part E task 6(i): fairness of the cancellation model across cities.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partE_fairness.py
 
-At the saved threshold, on the test set, reports per city the sample count,
-positive count, selection rate, true-positive rate, false-positive rate and
-precision, then the demographic parity difference, the equal-opportunity
-difference and the selection ratio (lowest selection rate divided by highest,
-flagged below 0.80). The same group metrics are printed by payment mode for the
-model card.
+For each city, the script reports the number of orders and cancellations, the selection
+rate, the true-positive rate, the false-positive rate and the precision. The results use
+the saved threshold and the test set. The script then calculates the demographic parity
+difference, the equal-opportunity difference and the selection ratio, which is the lowest
+selection rate divided by the highest. A ratio below 0.80 is flagged. The same metrics are
+printed for each payment mode and are used in the model card.
 
-City is the only attribute in this dataset that can stand in for a protected
-characteristic. It is not itself protected, but it correlates with geography and
-therefore potentially with income and access, so it is the place to look.
+The data contains no protected characteristics. City is the main attribute of this analysis
+because location can be related to income and access to services.
 """
 
 import json
@@ -106,12 +105,12 @@ def main():
           "are estimated from very few events:")
     for city in CITIES:
         m = rows[city]
-        # Wald interval on TPR, shown to make the uncertainty explicit.
+        # Wald interval of the TPR, which shows the uncertainty.
         p, k = m["tpr"], m["positives"]
         se = (p * (1 - p) / k) ** 0.5 if k else float("nan")
         print(f"    {city:<11} positives {m['positives']:>3} | TPR {p:.4f} "
               f"+- {1.96 * se:.4f} (95% Wald)")
-    print("  A difference of one or two cancelled orders moves a city's TPR by "
+    print("  A difference of one or two canceled orders moves a city's TPR by "
           "several percentage points, so the equal-opportunity difference above "
           "should not be read as a stable property of the model.")
     print("\n### Test cancellation rate by city")
@@ -131,10 +130,10 @@ def main():
 
 
 def city_effect(model, train, test, threshold):
-    """Where the disparity comes from, and what dropping city would change.
+    """Analyze the cause of the difference and the effect of removing city.
 
-    `city` is a direct input to the saved model. Nothing here is saved: the
-    refit exists only to measure the mitigation.
+    `city` is a direct input of the saved model. The model trained here is used
+    only to measure the effect and is not saved.
     """
     names = model[1].get_feature_names_out()
     print("\n### Is city a model input?")
@@ -144,14 +143,14 @@ def city_effect(model, train, test, threshold):
                   "against Bengaluru")
 
     print("\n### Same test orders, only the city value changed")
-    print("| every order relabelled as | selection rate |")
+    print("| city assigned to every order | selection rate |")
     print("| --- | ---: |")
     for city in CITIES:
         rate = (model.predict_proba(test.assign(city=city))[:, 1]
                 >= threshold).mean()
         print(f"| {city} | {rate:.4f} |")
 
-    # Constant city in fit and predict removes its information entirely.
+    # A constant city in training and prediction removes its information.
     y, yt = train["cancelled"].to_numpy(), test["cancelled"].to_numpy()
     folds = StratifiedKFold(5, shuffle=True, random_state=42)
     print("\n### Mitigation measured: model refitted without city")

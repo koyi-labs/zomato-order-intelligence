@@ -1,25 +1,21 @@
-"""TreeSHAP values for XGBoost models, without a hard dependency on `shap`.
+"""TreeSHAP values for XGBoost models without a required `shap` dependency.
 
-Why this module exists
-----------------------
-The project pins numpy 1.26.4, because the saved scikit-learn 1.3.2 pipelines
-were serialised against it and because pandas 2.1.4, scipy 1.11.4 and
-scikit-learn 1.3.2 all require numpy<2. Every released `shap` from 0.50 onward
-declares `numpy>=2`, and the one version that does not, 0.49.1, cannot read
-XGBoost 3.x model dumps:
+The project uses numpy 1.26.4, because the saved scikit-learn 1.3.2 pipelines
+were created with it and pandas 2.1.4, scipy 1.11.4 and scikit-learn 1.3.2
+require numpy<2. Every `shap` release from 0.50 onward requires `numpy>=2`.
+Version 0.49.1 does not have this requirement, but it cannot read XGBoost 3.x
+models:
 
     ValueError: could not convert string to float: '[5.0333333E-1]'
 
-(reproduced in a clean environment, see docs/environment.md). So `shap` and the
-pinned stack cannot both be satisfied by a plain `pip install`.
+The required packages and `shap` can therefore not be installed together with a
+standard `pip install` (see docs/environment.md).
 
-XGBoost computes exact TreeSHAP itself via `pred_contribs=True`, which is the
-same algorithm the `shap` library dispatches to for XGBoost models. Verified on
-an identical model: maximum absolute difference between the two value matrices
-is 0.0, and the base values agree exactly. This module therefore prefers the
-`shap` library when it is installed and otherwise uses XGBoost's own
-implementation, so the numbers are the same either way and `requirements.txt`
-stays installable in one command with no dependency conflicts.
+XGBoost can calculate exact TreeSHAP values with `pred_contribs=True`, which is
+the algorithm that the `shap` library uses for XGBoost models. In a test with an
+identical model, the maximum absolute difference between both results was 0.0 and
+the base values were equal. This module uses the `shap` library if it is
+installed and the XGBoost implementation otherwise.
 """
 
 import numpy as np
@@ -33,11 +29,11 @@ def tree_shap_values(xgb_model, X):
 
         base_value + shap_values[i].sum() == margin(X[i])
 
-    holds to floating-point tolerance. `X` must already be the transformed
-    numeric matrix the model was fitted on, not a raw DataFrame.
+    holds within floating-point tolerance. `X` must be the transformed numeric
+    matrix in the format used to fit the model and not a raw DataFrame.
 
-    Uses the `shap` library when importable, otherwise XGBoost's built-in exact
-    TreeSHAP. Both paths return identical values.
+    Uses the `shap` library if it is installed and the exact TreeSHAP method of
+    XGBoost otherwise. Both methods return identical values.
     """
     X = np.asarray(X, dtype=np.float64)
     try:
@@ -60,7 +56,7 @@ def tree_shap_values(xgb_model, X):
 
 
 def _native_tree_shap(xgb_model, X):
-    """Exact TreeSHAP from XGBoost itself. No `shap` install required."""
+    """Calculate exact TreeSHAP values with XGBoost, without the `shap` library."""
     import xgboost as xgb
 
     booster = xgb_model.get_booster() if hasattr(xgb_model, "get_booster") else xgb_model
@@ -73,7 +69,7 @@ def _native_tree_shap(xgb_model, X):
 
 
 def shap_backend():
-    """Name of the backend `tree_shap_values` will use, for reporting."""
+    """Return the name of the backend that `tree_shap_values` uses."""
     try:
         import shap
         return f"shap library {shap.__version__} (TreeExplainer)"

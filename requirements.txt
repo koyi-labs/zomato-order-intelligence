@@ -1,33 +1,29 @@
-# Pinned versions for Parts A-E (Python 3.12, CPU only, no GPU anywhere).
+# Required versions for Parts A-E (Python 3.12, CPU only).
 #
-# This file installs in one command with no dependency conflicts:
+# All packages can be installed with one command and without conflicts:
 #     python -m venv .venv
 #     .venv/Scripts/pip install -r requirements.txt     (Windows)
 #     .venv/bin/pip install -r requirements.txt         (Linux/macOS)
 #     .venv/bin/pip check            -> "No broken requirements found."
 #
-# numpy is held at 1.26.4 on purpose. The saved scikit-learn 1.3.2 pipelines
-# in models/ were serialised against it, and pandas 2.1.4, scipy 1.11.4 and
-# scikit-learn 1.3.2 all require numpy<2. Raising numpy would invalidate the
-# saved artifacts and silently change every reported metric.
+# numpy 1.26.4 is required. The saved scikit-learn 1.3.2 pipelines in models/
+# were created with it, and pandas 2.1.4, scipy 1.11.4 and scikit-learn 1.3.2
+# require numpy<2. A newer version could make the saved models unusable and
+# change the reported results.
 #
-# Note on shap: shap is not pinned here, and this choice was tested. Every shap
-# release from 0.50 onward declares
-# numpy>=2, which conflicts with the pin above. The one release that does not,
-# 0.49.1, cannot read XGBoost 3.x model dumps and fails with
-# "ValueError: could not convert string to float: '[5.0333333E-1]'" (reproduced
-# in a clean environment). TreeSHAP is therefore computed through
-# src/explain.py, which uses the shap library when it happens to be installed
-# and XGBoost's own exact TreeSHAP (pred_contribs=True) otherwise. The two were
-# verified to return identical values: maximum absolute difference 0.0 and
-# identical base values. See docs/environment.md for the full evidence.
+# Note on shap: the package is not included. Every shap release from 0.50 onward
+# requires numpy>=2. Version 0.49.1 does not, but it cannot read XGBoost 3.x
+# models and fails with "ValueError: could not convert string to float:
+# '[5.0333333E-1]'". The module src/explain.py therefore uses the shap library if
+# it is installed and the exact TreeSHAP method of XGBoost (pred_contribs=True)
+# otherwise. Both methods returned identical values in a test. The details are in
+# docs/environment.md.
 #
-# To use the shap library anyway (identical numbers, plus its plotting helpers):
+# Optional installation of the shap library (identical values, additional plots):
 #     pip install --no-deps shap==0.54.1 slicer numba
 #
-# Note on torch: pinned as torch==2.15.0 so plain PyPI installs work. On Windows
-# and Linux this resolves to the CPU build (2.15.0+cpu). The smaller CPU wheel
-# can also be fetched from https://download.pytorch.org/whl/cpu.
+# Note on torch: version 2.15.0 can be installed from PyPI. The smaller CPU
+# version is available at https://download.pytorch.org/whl/cpu.
 numpy==1.26.4
 pandas==2.1.4
 scipy==1.11.4

@@ -1,32 +1,32 @@
-# Where each reported number comes from
+# Metric Traceability
 
-This page links every group of reported numbers to the script that produces it. Run each
-command from the repository root with the prefix `PYTHONPATH=. python`. The saved output
-of each script is in `reports/metrics/` under the file name given here.
+This document links each group of reported numbers to the script that produces it. Each command must be
+run from the repository root with the prefix `PYTHONPATH=. python`. The saved output of each script is
+stored in `reports/metrics/` under the file name listed below.
 
-## Kinds of numbers
+## Types of numbers
 
-| Kind | Meaning | Examples |
+| Type | Meaning | Examples |
 | --- | --- | --- |
 | Measured | Calculated by a script from the data or a saved model | RMSE 4.9176, PR-AUC 0.3387 |
-| Theoretical | Follows from a formula or from the known data generator | Noise floor of about 4.10 minutes, no-skill PR-AUC, Gini worked by hand |
+| Theoretical | Follows from a formula or from the known data generator | Noise floor of about 4.10 minutes, no-skill PR-AUC, manually calculated Gini impurity |
 | Target | Set by the assignment or a common guideline | 30% improvement over the baseline, PSI 0.2, selection ratio 0.80 |
-| Assumption | A cost or rule that was chosen, not measured | INR 120, INR 15, INR 45 for a support call |
-| Illustration | An example to explain an idea | Example request in `README.md` |
+| Assumption | A cost or rule that was selected and not measured | INR 120, INR 15, INR 45 for a support call |
+| Illustration | An example that explains a concept | Example request in `README.md` |
 
-Only measured numbers are results. Savings in rupees combine measured counts with
-assumed costs.
+Only measured numbers are results. Estimated savings in rupees combine measured counts with assumed
+costs.
 
-## Data used
+## Data
 
-| Name below | Rows | Notes |
+| Name used below | Size | Description |
 | --- | --- | --- |
 | train | 9,568 | `data/train.csv`, SHA-256 starts with `00e17bb4d253` |
 | test | 2,392 | `data/test.csv`, used for final evaluation only |
-| 80/20 | 7,654 and 1,914 | Split of train, seed 42, for model comparison |
+| 80/20 | 7,654 and 1,914 | Split of the training data with seed 42, used for model comparison |
 | golden | 16 questions | `data/golden_set.json` |
 | out-of-scope | 8 questions | `data/oos_questions.json` |
-| development | 16 questions | `data/dev_questions.json`, for choosing settings |
+| development | 16 questions | `data/dev_questions.json`, used to select settings |
 | tickets | 100 of 600 | `sample(100, random_state=42)` |
 
 ## Part A
@@ -59,7 +59,7 @@ assumed costs.
 | --- | --- | --- | --- | --- | --- |
 | K = 3, Dunn 0.3342 | `scripts/partC_customer_intelligence.py` | `customers.csv` | K-Means, K from 2 to 7, scaled | WCSS and Dunn index | `partC.txt` |
 | F1 1.000, 0.975 and 0.870 | same | cleaned orders | z-score 3, isolation forest 0.01, IQR 1.5 | Compared with `anomaly_truth.csv` | `partC.txt` |
-| RMSE 1.0055 and 1.1751 | same | `interactions.csv`, 80/20 | Item-based, 10 neighbours | Held-out ratings | `partC.txt` |
+| RMSE 1.0055 and 1.1751 | same | `interactions.csv`, 80/20 | Item-based, 10 neighbors | Held-out ratings | `partC.txt` |
 
 ## Part D
 
@@ -69,26 +69,26 @@ assumed costs.
 | Accuracy 0.89 (stub) | `scripts/partD_triage.py --stub` | tickets | Keyword rules | Exact label match | `partD_triage_stub.txt` |
 | Hit Rate and MRR | `scripts/partD_retrieval_eval.py` | golden | Dense, BM25, hybrid, reranked | Rank of expected policy, top 10 | `partD_retrieval.txt` |
 | Threshold 0.30, rate 0.8750 | `scripts/partD_oos.py` | golden, out-of-scope | Best cosine similarity | Sweep defined in the assignment | `partD_oos.txt` |
-| 13 of 16 | `scripts/partD_rag_eval.py` | golden | Served pipeline | Cited policy equals expected policy | `partD_rag_eval.txt` |
+| 13 of 16 | `scripts/partD_rag_eval.py` | golden | Deployed pipeline | Cited policy equals expected policy | `partD_rag_eval.txt` |
 | Guard precision and recall | `scripts/partD_guardrails.py --model` | 20 prompts, 8 messages, 8 answers | Two rule levels, Qwen for comparison | Counts against labels in the script | `partD_guardrails.txt` |
 | Judge means | `scripts/partD_judge.py` | golden | Rule-based judge | Five fixed rules | `partD_judge.txt` |
 | 1.8750, 3 of 8 | `scripts/partD_human_agreement.py` | 8 answers | One human rater | Mean absolute difference | `partD_human_agreement.txt` |
 | Setting -6 | `scripts/partD_tune_relevance.py` | development | Cross-encoder | Sweep | `partD_tune_relevance.txt` |
 
-The golden questions and the out-of-scope questions also chose the 0.30 threshold, as the
-assignment requires. The rate of 0.8750 is therefore not an independent estimate.
+As the assignment requires, the threshold of 0.30 was selected on the golden and out-of-scope questions.
+The combined rate of 0.8750 is therefore not an independent estimate.
 
 ## Part E
 
 | Numbers | Script | Data | Configuration | Method | Saved output |
 | --- | --- | --- | --- | --- | --- |
-| API checks, difference 0 | `tests/api_checks.py` | 5 test orders | Served models | API against direct call | `api_checks.txt` |
-| Gates | `mlops/pipeline_gates.py` | train | Served models | Fixed limits | `release_gates.txt` |
-| Latency, log counters | `scripts/partE_monitoring_sim.py` | test, 200 requests | Served API in one process | Nearest-rank percentiles | `partE_monitoring.txt` |
+| API checks, difference 0 | `tests/api_checks.py` | 5 test orders | Deployed models | API against direct call | `api_checks.txt` |
+| Gates | `mlops/pipeline_gates.py` | train | Deployed models | Fixed limits | `release_gates.txt` |
+| Latency, log counters | `scripts/partE_monitoring_sim.py` | test, 200 requests | API in one process | Nearest-rank percentiles | `partE_monitoring.txt` |
 | KS and PSI | `mlops/drift.py` | train, test | Bins from train | Normal and shifted test set | `partE_drift.txt` |
-| Selection ratio 0.696 | `scripts/partE_fairness.py` | test | Served model at 0.10 | Rates per city and payment mode | `partE_fairness.txt` |
-| Risk bands | `scripts/partE_oversight.py` | train for the edges, test for the sizes | Served model | Out-of-fold precision | `partE_oversight.txt` |
-| 38 fields | `scripts/partE_privacy.py` | all data files | None | Each column classified | `partE_privacy.txt` |
+| Selection ratio 0.696 | `scripts/partE_fairness.py` | test | Deployed model at 0.10 | Rates per city and payment mode | `partE_fairness.txt` |
+| Risk bands | `scripts/partE_oversight.py` | train for the limits, test for the band sizes | Deployed model | Out-of-fold precision | `partE_oversight.txt` |
+| 38 fields | `scripts/partE_privacy.py` | all data files | None | Classification of each column | `partE_privacy.txt` |
 | Confidence bands | `scripts/partE_eta_confidence.py` | train | Lasso | Out-of-fold share within 5 minutes | `partE_eta_confidence.txt`, `models/eta_confidence.json` |
 
 ## Further experiments
@@ -99,33 +99,34 @@ assignment requires. The rate of 0.8750 is therefore not an independent estimate
 | Experiment 7 | `scripts/research_generation.py` | `research_generation.txt` |
 | 10 of 12 scenarios | `scripts/operational_scenarios.py` | `operational_scenarios.txt` |
 
-The numbering, data, decision rule and result of each experiment are in
+The data, decision rule and result of each experiment are described in
 `docs/scientific_model_improvements.md`.
 
-## Consistency check, 15 December 2026
+## Consistency check (15 December 2026)
 
 | Check | Result |
 | --- | --- |
-| Saved ETA model scored again on test | RMSE 4.9176, MAE 3.5317, R2 0.8888, equal to the report and the `FINAL` row |
-| Saved cancellation model scored again on test | 94 true positives, 338 false positives, 63 misses, cost 5280.10, equal to the report and `models/cancel_threshold.json` |
-| Saved neural weights scored again | Validation 0.3071, test 0.2677, cost 5756.69, equal to the report |
+| Saved delivery time model evaluated again on the test set | RMSE 4.9176, MAE 3.5317, R2 0.8888, equal to the report and the `FINAL` row |
+| Saved cancellation model evaluated again on the test set | 94 true positives, 338 false positives, 63 false negatives, cost 5280.10, equal to the report and `models/cancel_threshold.json` |
+| Saved neural network weights evaluated again | Validation 0.3071, test 0.2677, cost 5756.69, equal to the report |
 | Model hashes | Both pipeline hashes match the reports |
 | Experiment log | 14 rows with one data hash, equal to the hash of `data/train.csv` |
-| Decimals in `README.md`, reports, model cards and other documents | Compared automatically with the saved outputs, CSV and JSON files, allowing for rounding. The groups without a match are explained below |
+| Decimals in `README.md`, reports, model cards and other documents | Compared automatically with the saved outputs, CSV files and JSON files, allowing for rounding. Numbers without a match are explained below |
 
-Numbers that are not in a saved output file:
+The following numbers do not appear in a saved output file:
 
-- Tables that a script writes directly into its report, such as the city averages in Part A
-  and the kNN table in Part B. The reports for Parts A, B and C were generated again in a
-  separate copy. Their tables were identical, apart from the changes listed below.
-- Hand calculations, such as the Gini impurity and the percentage reductions.
-- Version numbers, and latency from an earlier run that the Part E report labels as such.
+- Some tables are written directly into a report, such as the city averages in Part A and the kNN table in
+  Part B. The reports for Parts A, B and C were generated again in a separate copy. The tables were
+  identical except for the differences listed below.
+- Some values were calculated manually, such as the Gini impurity and the percentage reductions.
+- Version numbers are not measured results. The Part E report also cites latency values from an earlier run
+  and identifies them as such.
 
-## Numbers that can change
+## Results that can vary between runs
 
-- **Neural network.** A rerun can change the fourth decimal. `partB_neural.txt` comes from
+- **Neural network.** The fourth decimal place can change in a new run. The file `partB_neural.txt` comes from
   a later run and shows 0.3070 and 0.2676. The report describes the saved weights.
-- **XGBoost for delivery time.** The result depends on the number of CPU threads. The
-  report keeps the first run (4.971 and, after tuning, 4.909). The saved outputs
+- **XGBoost for delivery time.** The result depends on the number of CPU threads. The report contains the
+  results of the first run (4.971 and, after tuning, 4.909). The saved outputs
   `partB_eta.txt` and `partB_eta_improve.txt` show a later run (4.966 and 4.913).
-- **Latency.** It depends on the computer and its load.
+- **Latency.** The values depend on the computer and its current load.

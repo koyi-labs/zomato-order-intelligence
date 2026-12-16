@@ -1,79 +1,79 @@
 # Zomato Order Intelligence
 
-This project builds one system for three decisions a food delivery platform makes
-on every order: when the food will arrive, whether the order is likely to be
-cancelled, and how to answer a customer who needs help. It covers data cleaning,
-modelling, customer analysis, a support assistant, and an API with monitoring and
-fairness checks.
+This project develops one system that supports three decisions on a food delivery platform. It
+predicts when an order will arrive, estimates the risk that it will be canceled, and answers
+questions from customers who need help. The project covers data cleaning, modeling, customer
+analysis, a support assistant, and an API with monitoring and fairness checks.
 
-This is an academic exercise. All data is synthetic and comes from
-`data/generate_data.py`. No real Zomato data, policy or system is involved.
+This is an academic project. All data is synthetic and was created by `data/generate_data.py`. The
+project does not use any real Zomato data, policies or systems.
 
 ## Results
 
-All figures are on held-out data unless stated otherwise.
+All results were measured on held-out data unless stated otherwise.
 
 | Part | Result | Report |
 | --- | --- | --- |
-| A. Data | 12,400 raw rows cleaned to 11,960; 9,568 train, 2,392 test | `reports/partA_data_audit.md` |
-| B. Delivery time | Lasso, RMSE 4.92 minutes, 66.7% below baseline | `reports/partB_eta_model.md` |
-| B. Cancellation | Logistic regression, PR-AUC 0.339 against 0.066 for no skill; threshold 0.10 chosen by cost | `reports/partB_cancel_risk.md` |
-| B. Neural challenger | Costs 9% more per order than logistic regression, so it is not served | `reports/partB_neural_challenger.md` |
-| C. Customers | 3 segments; abnormal baskets found with F1 1.000 (z-score) and 0.975 (isolation forest); recommender RMSE 1.0055 against 1.1751 | `reports/partC_customer_intelligence.md` |
-| D. Assistant | 13 of 16 golden questions cite the right policy; ticket triage accuracy 0.74 | `reports/partD_support_assistant.md` |
-| E. Service | API matches offline predictions; release gates pass; fairness check flagged | `reports/partE_serving_and_responsible_ai.md` |
+| A. Data foundation | 12,400 raw rows reduced to 11,960 after cleaning, with 9,568 training and 2,392 test orders | `reports/partA_data_audit.md` |
+| B. Delivery time | Lasso with an RMSE of 4.92 minutes, 66.7% below the baseline | `reports/partB_eta_model.md` |
+| B. Cancellation risk | Logistic regression with a PR-AUC of 0.339, compared with a no-skill value of 0.066. The threshold of 0.10 was selected by business cost | `reports/partB_cancel_risk.md` |
+| B. Neural network | 9% higher cost than logistic regression, so it is not deployed | `reports/partB_neural_challenger.md` |
+| C. Customer intelligence | 3 customer segments. Abnormal baskets detected with an F1 of 1.000 (z-score) and 0.975 (isolation forest). Recommender RMSE of 1.0055, compared with 1.1751 for the global mean | `reports/partC_customer_intelligence.md` |
+| D. Support assistant | Expected policy cited for 13 of 16 golden questions. Ticket triage accuracy of 0.74 | `reports/partD_support_assistant.md` |
+| E. Serving | API predictions identical to offline predictions. All release gates pass. The fairness guideline is not met | `reports/partE_serving_and_responsible_ai.md` |
 
-Beyond the assignment, `docs/scientific_model_improvements.md` describes eight further
-experiments, and `docs/real_world_operational_scenarios.md` tests twelve simulated
-situations, such as heavy rain, broken requests and a failed release check.
+In addition to the assignment, `docs/scientific_model_improvements.md` describes eight further
+experiments. The document `docs/real_world_operational_scenarios.md` tests twelve simulated
+situations, such as heavy rain, invalid requests and a failed release check.
 
-## Known problems
+## Known limitations
 
-- The cancellation model uses `city`, and its selection ratio across cities is
-  0.696, below the 0.80 guideline. Removing `city` raises it to 0.921. The served
-  model still includes it.
-- A small number of abnormal baskets in the training data give order value the wrong
-  direction in the cancellation model. For the same number of items, a more expensive
-  order receives a lower risk, when it should be higher.
-- Three of 16 golden questions receive a real policy that does not answer them.
-- The assistant refuses only 1 of 4 test questions that sound like food delivery but
-  are not covered by any policy.
-- Delivery estimates for orders with no recorded distance are poor (RMSE 13.8
-  minutes). The API requires a distance.
-- The simulated data is simpler than real orders, so none of these results would
-  carry over without new validation.
+- The cancellation model uses `city` as an input. Its selection ratio across cities is 0.696, which
+  is below the guideline of 0.80. Removing `city` increases the ratio to 0.921, but this change has
+  not been applied to the deployed model.
+- A small number of abnormal baskets in the training data reverse the effect of order value in the
+  cancellation model. For the same number of items, a more expensive order receives a lower predicted
+  risk, although its actual risk is higher.
+- For three of the 16 golden questions, the assistant quotes an existing policy that is not the
+  expected one.
+- The assistant refuses only one of four test questions that are related to food delivery but are not
+  covered by any policy.
+- Delivery time predictions are unreliable for orders without a recorded distance (RMSE 13.8
+  minutes). The API therefore requires a distance.
+- The simulated data is simpler than real order data. The results would have to be validated on real
+  data before any practical use.
 
-## Layout
+## Repository structure
 
 | Path | Contents |
 | --- | --- |
-| `data/` | Generator, generated files and the train/test split |
-| `src/` | Cleaning, features, retrieval, assistant pipeline and judge |
-| `scripts/` | Runnable scripts, named by Part |
-| `app/` | FastAPI service |
+| `data/` | Data generator, generated files and the training/test split |
+| `src/` | Data cleaning, feature engineering, retrieval, assistant pipeline and judge |
+| `scripts/` | Executable scripts, named by Part |
+| `app/` | FastAPI application |
 | `guardrails/` | Input and output checks for the assistant |
-| `mlops/` | Release gates, monitoring and drift |
-| `models/` | Saved models, threshold and ETA confidence bands |
-| `prompts/` | Triage, answer, judge and security prompts |
+| `mlops/` | Release gates, monitoring and drift detection |
+| `models/` | Saved models, threshold and confidence bands for delivery time |
+| `prompts/` | Prompts for triage, answers, the judge and security |
 | `experiments/` | Experiment logs |
-| `tests/` | API checks |
-| `reports/` | One report per Part or stage |
-| `reports/metrics/` | Printed output of each evaluation script |
-| `docs/` | Source of each reported number (`metric_traceability.md`), verification log, model cards, decisions, rubric matrix, further experiments and scenarios |
+| `tests/` | API tests |
+| `reports/` | One report for each Part or stage |
+| `reports/metrics/` | Saved output of each evaluation script |
+| `docs/` | Origin of each reported number (`metric_traceability.md`), verification log, model cards, decision records, rubric compliance, additional experiments and scenarios |
 
-`logs/` and `chroma_store/` are created locally and are not committed.
+The directories `logs/` and `chroma_store/` are created locally and are not committed.
 
 ## Setup
 
-Python 3.12, CPU only. No account, API key or paid service is needed.
+The project requires Python 3.12 and runs on a CPU. No account, API key or paid service is necessary.
 
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt      # Windows: .venv\Scripts\pip
 ```
 
-Activate the environment, then run everything from the repository root. The first
-Part D command downloads two small models. Ticket triage downloads a third.
+Activate the environment and run all commands from the repository root. The first Part D command
+downloads two small models, and ticket triage downloads a third.
 
 ## Run the API
 
@@ -82,8 +82,9 @@ PYTHONPATH=. python scripts/partD_build_index.py
 PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-`GET /health` returns `{"status": "ok"}`, and `/docs` lists every endpoint with a
-form to try it. Example request body for `/predict/eta` and `/predict/cancel-risk`:
+The endpoint `GET /health` returns `{"status": "ok"}`. The page `/docs` lists every endpoint and
+provides a form to test it. The following example is a valid request body for `/predict/eta` and
+`/predict/cancel-risk`:
 
 ```json
 {"restaurant_id": 42, "city": "Pune", "items": 3, "order_value_inr": 450,
@@ -91,23 +92,23 @@ form to try it. Example request body for `/predict/eta` and `/predict/cancel-ris
  "payment_mode": "upi", "promo_used": 0, "order_ts": "2026-02-14 19:30"}
 ```
 
-With Docker:
+To run the API with Docker:
 
 ```bash
 docker build -t zomato-order-intelligence .
 docker run --rm -p 8000:8000 zomato-order-intelligence
 ```
 
-The image does not contain the policy index, so `/support/ask` refuses there and
-the prediction endpoints work normally.
+The image does not contain the policy index. In the container, `/support/ask` therefore returns a
+refusal, and the prediction endpoints are not affected.
 
 ## Reproduce the results
 
-The trained models are committed, so Parts C, D and E can be run without
-retraining. The Part B scripts overwrite files in `models/`, and `partB_eta.py`
-also appends to the experiment log, so run them in a separate copy.
+The trained models are committed, so Parts C, D and E can be run without retraining. The Part B
+scripts overwrite files in `models/`, and `partB_eta.py` also appends rows to the experiment log.
+These scripts should therefore be run in a separate copy of the repository.
 
-| Command, prefixed with `PYTHONPATH=. python` | Key line printed |
+| Command, prefixed with `PYTHONPATH=. python` | Expected output |
 | --- | --- |
 | `data/generate_data.py` | `orders.csv rows: 12400` |
 | `scripts/partA_clean_and_audit.py` | `Cleaned rows: 11960` |
@@ -137,30 +138,31 @@ also appends to the experiment log, so run them in a separate copy.
 | `scripts/research_generation.py` | `Rule met: no` (about 10 minutes on CPU) |
 | `scripts/operational_scenarios.py` | `10 of 12 scenarios handled` |
 
-Seeds are fixed at 42, except in the generator, which uses its own seed, 2026. On
-Windows the generator writes different line endings. The values are the same.
-Two sets of figures can still differ between machines. Neural network figures may change
-in the fourth decimal place. In the delivery-time report, the XGBoost challenger (run
-`XGB-01`) uses all CPU threads, and its validation RMSE was 4.971 in the recorded run and
-4.966 in the fresh-clone run. The tuned XGBoost row in section 15 of that report varies
-for the same reason. None of this changes which model is chosen.
+All random seeds are 42, except in the data generator, which uses its own seed of 2026. On Windows, the
+generator writes different line endings, but the values are identical.
 
-## Choices on the free path
+Two groups of results can differ between computers. The neural network results may change in the fourth
+decimal place. In the delivery time report, the XGBoost model (run `XGB-01`) uses all CPU threads. Its
+validation RMSE was 4.971 in the recorded run and 4.966 in the fresh-clone run. The result of the tuned
+XGBoost model in section 15 of that report varies for the same reason. These differences do not change
+the selected models.
+
+## Free tools and models used
 
 - **Ticket triage:** a local Qwen 2.5 0.5B Instruct model.
-- **Assistant answers and judge scores:** deterministic stubs. Answers are policy
-  text copied word for word.
+- **Assistant answers and judge scores:** deterministic stubs. Each answer is the exact text of a
+  policy.
 - **Embeddings:** all-MiniLM-L6-v2, stored in ChromaDB.
-- **Re-ranking:** the local cross-encoder ms-marco-MiniLM-L-6-v2.
-- **SHAP values:** XGBoost's built-in TreeSHAP, because no `shap` release supports
-  both pinned NumPy and XGBoost versions (`docs/environment.md`).
-- **Docker:** the image has not been built. Docker is not installed on Windows here,
-  and the only Docker Engine on the computer is reserved for other work. The API
-  was checked with Uvicorn instead.
+- **Reranking:** the local cross-encoder ms-marco-MiniLM-L-6-v2.
+- **SHAP values:** the TreeSHAP implementation included in XGBoost. No release of the `shap` package
+  supports both the NumPy and XGBoost versions used in this project (`docs/environment.md`).
+- **Docker:** the image has not been built. Docker is not installed on the Windows system used for this
+  project, and the only Docker Engine on the computer is reserved for other work. The API was tested with
+  Uvicorn instead.
 
 ## Data dictionary
 
-### orders.csv (raw, deliberately dirty)
+### orders.csv (raw data with intentional errors)
 
 | Column | Meaning |
 | --- | --- |
@@ -168,34 +170,35 @@ for the same reason. None of this changes which model is chosen.
 | customer_id | Joins to customers.csv |
 | restaurant_id | Joins to restaurants.csv |
 | order_ts | Order time, stored as text in two formats (YYYY-MM-DD HH:MM and DD/MM/YYYY HH:MM) |
-| city | City, with inconsistent case, stray spaces and the spelling "Bangalore" |
+| city | City, with inconsistent capitalization, extra spaces and the spelling "Bangalore" |
 | items | Number of items |
-| order_value_inr | Basket value in Indian Rupees; some rows stored as text such as "INR 1,240" |
+| order_value_inr | Order value in Indian rupees. Some rows are stored as text, such as "INR 1,240" |
 | distance_km | Restaurant-to-customer distance in km |
 | prep_time_min | Kitchen preparation time in minutes |
-| rider_load | Orders already assigned to the rider |
-| weather | clear, rain, heavy_rain, or the text "NA" (missing) |
+| rider_load | Number of orders already assigned to the rider |
+| weather | clear, rain, heavy_rain or the text "NA" (missing) |
 | payment_mode | upi, card, cod, wallet |
 | promo_used | 0/1 |
-| delivery_time_min | Target of Part B Stage 1 (ETA) |
-| cancelled | 0/1, target of Part B Stage 2 (cancellation risk) |
-| refund_issued | 0/1, recorded after the order outcome (leaky, never a feature) |
+| delivery_time_min | Delivery time in minutes, the target of Part B Stage 1 |
+| cancelled | 0/1, the target of Part B Stage 2 |
+| refund_issued | 0/1, recorded after the order outcome and therefore never used as a feature |
 
 ### Other files
 
 - `restaurants.csv`: restaurant_id, cuisine, rating, avg_prep_min, price_tier (1-3).
-- `customers.csv`: customer_id, city, monthly_orders, avg_order_value_inr, promo_share, late_night_share (three hidden behavioural segments, used in Part C).
-- `interactions.csv`: user_id, restaurant_id, rating (1-5). A separate rating panel. Here user_id is not the customer_id of customers.csv.
+- `customers.csv`: customer_id, city, monthly_orders, avg_order_value_inr, promo_share, late_night_share. The data contains three hidden behavioral segments, which are used in Part C.
+- `interactions.csv`: user_id, restaurant_id, rating (1-5). The ratings come from a separate group of users, so user_id does not correspond to customer_id in customers.csv.
 - `tickets.csv`: ticket_id, text, category (delivery_delay, refund, wrong_item, payment_failure, food_quality, account).
-- `help_center.json` / `golden_set.json`: 18 policy documents (doc_id, text) and 16 questions with the expected_doc_id that answers each.
-- `anomaly_truth.csv`: order_id of the 120 orders into which an abnormal basket (25-39 items, INR 14,000-40,000) was injected. Used only to score anomaly detectors in Part C.
-- `train.csv` / `test.csv`: Part A 80/20 split (seed 42, stratified on cancelled), including the `is_value_outlier` flag. Missing values are kept.
-- `train_imputed.csv` / `test_imputed.csv`: same split with training only median/mode imputation applied. No values are missing.
+- `help_center.json` and `golden_set.json`: 18 policy documents (doc_id, text) and 16 questions with the expected_doc_id of the policy that answers each question.
+- `anomaly_truth.csv`: order_id of the 120 orders that contain an injected abnormal basket (25-39 items, INR 14,000-40,000). It is used only to evaluate the anomaly detectors in Part C.
+- `train.csv` and `test.csv`: the 80/20 split from Part A (seed 42, stratified on cancelled), including the `is_value_outlier` flag. Missing values are retained.
+- `train_imputed.csv` and `test_imputed.csv`: the same split after imputation with the training median or mode. They contain no missing values.
 
 ## AI Assistance
 
-AI coding assistants were used to support implementation, debugging, testing, experimental analysis and documentation.
+AI tools were used to assist with coding, debugging, and testing. They were also used to support the
+analysis of experimental results and to draft documentation.
 
 ## Author
 
-Srinath Koyi. Submitted as an individual AI/ML capstone project, December 2026.
+Srinath Koyi. This repository is an individual AI/ML capstone project, December 2026.

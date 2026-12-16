@@ -1,21 +1,20 @@
-"""Part D: build the persistent help-centre vector index.
+"""Part D: create the persistent vector index of the help center policies.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_build_index.py
 
-Loads data/help_center.json, cleans and chunks each policy document, embeds the
-chunks with a free local sentence-transformer, normalises the vectors to unit
-length and writes a persistent ChromaDB collection to chroma_store/ (gitignored,
-rebuilt by this script). The script is idempotent: it deletes and recreates the
-collection on every run, so a rebuild always matches the corpus on disk.
+The script loads data/help_center.json, cleans and splits the policy documents,
+calculates embeddings with a free local model, normalizes the vectors to unit
+length and writes a persistent ChromaDB collection to chroma_store/. This directory
+is excluded from Git. Every run deletes and recreates the collection, so the index
+always matches the policy file.
 
-After writing, it verifies the index rather than assuming it: chunk count,
-embedding dimension, unit-norm, a metadata-filtered query, and a similarity
-query whose top hit is checked against the expected document.
+The script then verifies the index. It checks the number of chunks, the size and
+length of the vectors, a query with a metadata filter, and a similarity query whose
+first result must be the expected document.
 
-Embedding model: sentence-transformers/all-MiniLM-L6-v2, chosen because it is
-free, runs on CPU, downloads once to the local Hugging Face cache and needs no
-API key. 384 dimensions.
+The embedding model is sentence-transformers/all-MiniLM-L6-v2 with 384 dimensions.
+It is free, runs on a CPU, is downloaded only once and requires no API key.
 """
 
 import json
@@ -32,20 +31,17 @@ STORE_PATH = ROOT / "chroma_store"
 COLLECTION = "help_center"
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
-# The assignment specifies a recursive character splitter with chunk size 300.
-# At that budget all 18 documents remain single chunks, which the run measures
-# and reports rather than assumes: the longest policy text is 130 characters and
-# the longest indexed string "<doc_id>: <text>" is 142, both well under 300.
-# Splitting these policies would damage them: each is one self-contained rule,
-# and a fragment such as "receives a refund of at most 50 percent of the food
-# value" retrieved without "An order cancelled after preparation has started"
-# would be cited as policy while meaning something different.
+# The assignment requires a recursive character splitter with chunk size 300. All
+# 18 documents remain single chunks: the longest policy text has 130 characters,
+# and the longest indexed text "<doc_id>: <text>" has 142. The run reports both
+# values. Each policy is one complete rule and should not be split. For example,
+# "receives a refund of at most 50 percent of the food value" would be misleading
+# without "An order cancelled after preparation has started".
 CHUNK_CHARS = 300
 CHUNK_OVERLAP_SENTENCES = 1
 
-# The assignment specifies the metadata category as the two letters after
-# "ZPOL-", so it is derived from the id rather than mapped to a friendly name.
-# The readable names are kept only for the run's own summary line.
+# The assignment defines the metadata category as the two letters after "ZPOL-".
+# The descriptive names are used only in the printed summary.
 CATEGORY_LABELS = {
     "RF": "refunds", "DL": "delivery", "PY": "payments", "AC": "account",
     "QL": "food quality", "PR": "promotions", "SF": "safety",
@@ -54,12 +50,12 @@ CATEGORY_LABELS = {
 
 
 def category_of(doc_id):
-    """The two letters after ZPOL-, e.g. ZPOL-GC-04 -> GC."""
+    """Return the two letters after ZPOL-, e.g. ZPOL-GC-04 -> GC."""
     return doc_id.split("-")[1]
 
 
 def clean_text(text):
-    """Collapse whitespace. The corpus is already plain prose."""
+    """Replace repeated whitespace with a single space."""
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -69,12 +65,11 @@ def split_sentences(text):
 
 
 def chunk_document(doc_id, text):
-    """Sentence-aware chunking with stable ids of the form <doc_id>#000.
+    """Split a document at sentence boundaries, with ids such as <doc_id>#000.
 
-    The indexed form is "doc_id: text", as the assignment specifies, so that
-    questions which quote a policy id ("What does ZPOL-GC-04 say?") can match
-    it. Without the id, a lookup has no lexical or semantic signal to match on,
-    because no policy document mentions its own id in its prose.
+    The indexed text has the form "doc_id: text", as the assignment requires. A
+    question such as "What does ZPOL-GC-04 say?" can then be matched, because no
+    policy mentions its own identifier in its text.
     """
     sentences = split_sentences(clean_text(f"{doc_id}: {text}"))
     chunks, current = [], []
@@ -143,7 +138,7 @@ def main():
         [c["text"] for c in chunks],
         batch_size=32,
         convert_to_numpy=True,
-        normalize_embeddings=True,     # unit length, so cosine == dot product
+        normalize_embeddings=True,     # unit length, so cosine similarity equals the dot product
         show_progress_bar=False,
     ).astype(np.float32)
     norms = np.linalg.norm(vectors, axis=1)
@@ -152,7 +147,7 @@ def main():
     assert vectors.shape[0] == len(chunks)
     assert np.allclose(norms, 1.0, atol=1e-5), "embeddings are not unit length"
 
-    # Rebuild from scratch so the index always matches the corpus on disk.
+    # Recreate the collection so that the index matches the policy file.
     if STORE_PATH.exists():
         shutil.rmtree(STORE_PATH)
     STORE_PATH.mkdir(parents=True, exist_ok=True)
@@ -173,7 +168,7 @@ def main():
     print(f"\nIndex written: {STORE_PATH} | collection '{COLLECTION}' "
           f"count {collection.count()}")
 
-    # ---- verification, not assumption ----
+    # ---- verification ----
     print("\nVerification")
     assert collection.count() == len(chunks)
     print(f"  count matches chunk list: {collection.count()} == {len(chunks)}")

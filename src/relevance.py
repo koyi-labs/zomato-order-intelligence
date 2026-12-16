@@ -1,32 +1,28 @@
-"""Answerability and relevance verification for the support assistant.
+"""Relevance checks for the support assistant.
 
-The problem this solves: the pipeline could return an answer that is verbatim
-policy text with a valid citation and still not address the question at all.
-"I never received the paneer roll I paid for" returned the restaurant partner
-payout policy, which is grounded but irrelevant. Grounding proves the
-text came from a document. It says nothing about whether that document answers
-the question.
+An answer can be an exact quotation with a valid citation and still not address
+the question. For example, the question "I never received the paneer roll I paid
+for" once returned the payout policy for restaurant partners. Groundedness shows
+only that the text comes from a document and not that the document answers the
+question.
 
-Three mechanisms, in the order they fire:
+Three mechanisms address this problem, in this order:
 
-1. **Explicit document-id lookup.** If the question quotes a policy id, that is
-   a lookup, not a semantic search. A regex on the question resolves it
-   directly. This is a rule about the question's form, not a hardcoded answer
-   for any particular question.
+1. **Direct identifier search.** If the question contains a policy identifier,
+   the policy is looked up directly. This rule depends on the form of the question
+   and does not contain a fixed answer.
 
-2. **Cross-encoder relevance scoring.** A bi-encoder embeds question and
-   document separately and compares vectors, which rewards topical similarity.
-   A cross-encoder reads the pair together and scores whether the document
-   answers the question. `cross-encoder/ms-marco-MiniLM-L-6-v2` is
-   free, ~90 MB, CPU-only and needs no API key, so it fits the project's
-   free-path rule.
+2. **Relevance score from a cross-encoder.** A bi-encoder processes the question
+   and the document separately and compares their vectors. A cross-encoder
+   processes both together and estimates whether the document answers the
+   question. The model `cross-encoder/ms-marco-MiniLM-L-6-v2` is free, has a size
+   of about 90 MB and runs on a CPU without an API key.
 
-3. **An answerability gate.** If the best cross-encoder score is below a
-   threshold, the pipeline must not answer. Returning a confidently irrelevant
-   policy is worse than admitting the corpus does not cover the question.
+3. **Relevance threshold.** If the highest cross-encoder score is below a
+   threshold, the assistant does not answer. This option is disabled by default.
 
-The threshold is tuned on `data/dev_questions.json` and never on the golden set
-or the out-of-scope set, both of which are held out for reporting.
+The threshold was selected on `data/dev_questions.json`. The golden questions and
+the out-of-scope questions were not used for this decision.
 """
 
 import re
@@ -34,8 +30,8 @@ import re
 DOC_ID_RE = re.compile(r"\bZPOL-[A-Z]{2}-\d{2}\b", re.IGNORECASE)
 CROSS_ENCODER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
-# Set by scripts/partD_tune_relevance.py on the development set. See
-# docs/verification_log.md for the sweep that produced it.
+# Selected by scripts/partD_tune_relevance.py on the development set. The
+# results are in docs/verification_log.md.
 ANSWERABILITY_THRESHOLD = -6.0
 
 _encoder = None
@@ -50,7 +46,7 @@ def get_encoder():
 
 
 def find_doc_id(question):
-    """Return the policy id quoted in the question, upper-cased, or None."""
+    """Return the policy identifier in the question in uppercase, or None."""
     m = DOC_ID_RE.search(question or "")
     return m.group(0).upper() if m else None
 
@@ -64,7 +60,7 @@ def score_pairs(question, docs):
 
 
 def rerank(question, docs):
-    """Reorder candidates by cross-encoder relevance, best first.
+    """Sort the candidates by cross-encoder score, highest first.
 
     Returns (ordered_docs, ordered_scores).
     """

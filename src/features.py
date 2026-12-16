@@ -14,11 +14,11 @@ computed once from the training set. It:
   (b) extracts hour from order_ts and a peak-hour flag (19-21 inclusive);
   (c) encodes hour cyclically with sin/cos;
   (d) frequency-encodes restaurant_id from freq_counts (training-order
-      counts); a restaurant id absent from freq_counts maps to 0;
+      counts), where a restaurant without training orders receives 0;
   (e) adds one interaction feature (distance_km x rain indicator) and one
       binned feature (distance_band: short / medium / long).
 
-Columns that must never reach a model are dropped here: the identifiers
+Columns that must not be used by a model are removed here: the identifiers
 (order_id, customer_id, raw restaurant_id), the raw timestamp (order_ts),
 the target (delivery_time_min), the post-outcome columns (cancelled,
 refund_issued) and the Part A outlier flag (is_value_outlier, which adds
@@ -47,8 +47,8 @@ DROP_COLUMNS = [
     "is_value_outlier",
 ]
 
-# Distance-band cut points (km), shared with the residual analysis so the
-# bands in the report match the feature exactly.
+# Limits of the distance bands (km). The residual analysis uses the same
+# limits, so the bands in the report match the feature.
 DISTANCE_BAND_EDGES = [-np.inf, 3.0, 7.0, np.inf]
 DISTANCE_BAND_LABELS = ["short", "medium", "long"]
 
@@ -115,10 +115,10 @@ def build_features(df, freq_counts):
     )
 
     # (e) interaction: distance_km x rain indicator (rain or heavy_rain).
-    # is_rain is an intermediate only: it equals the sum of the rain and
+    # is_rain is a temporary value. It equals the sum of the rain and
     # heavy_rain weather dummies, so exposing it as its own column would
     # make the linear-family design matrix rank-deficient. It is used here
-    # solely to build distance_x_rain and is not returned.
+    # only to calculate distance_x_rain and is not returned.
     is_rain = df["weather"].isin(["rain", "heavy_rain"]).astype(float)
     df["distance_x_rain"] = df["distance_km"] * is_rain
 
@@ -136,7 +136,7 @@ def build_features(df, freq_counts):
 
 # Extended numeric lists for the Stage 1 improvement attempt
 # (scripts/partB_eta_improve.py). These do not change build_features
-# itself, so Stage 1's pipeline and numbers are unaffected.
+# itself, so the Stage 1 pipeline and results are not affected.
 NUMERIC_FEATURES_IND = NUMERIC_FEATURES + ["is_distance_missing"]
 NUMERIC_FEATURES_EXTRA = NUMERIC_FEATURES + [
     "distance_sq",
@@ -148,8 +148,8 @@ NUMERIC_FEATURES_EXTRA = NUMERIC_FEATURES + [
 def build_features_with_missing_indicator(df, freq_counts):
     """build_features plus an explicit is_distance_missing flag (1 when
     distance_km is missing). Used by the ETA improvement attempt to test
-    whether telling the model that the distance is missing helps the
-    missing-distance segment."""
+    whether this information improves predictions for orders without a
+    recorded distance."""
     X = build_features(df, freq_counts)
     X = X.copy()
     X["is_distance_missing"] = df["distance_km"].isna().astype(float)
@@ -175,10 +175,9 @@ class DistanceModelImputer(BaseEstimator, TransformerMixin):
     distance_x_rain and distance_band from the filled distance so the
     downstream features stay consistent.
 
-    NOTE: in this data the distance is generated independently of every
-    other column, so a model cannot predict it better than the mean,
-    this transformer is expected to show no gain, and the attempt
-    documents that rather than assuming it.
+    In this data, the distance is generated independently of all other
+    columns. A model can therefore not predict it better than the mean, and
+    no improvement is expected. The experiment verifies this assumption.
     """
 
     # Columns that depend on distance_km and must not be used to predict it.

@@ -1,17 +1,15 @@
-"""Extended pytest suite for the API (concurrency, robustness, mixed traffic).
+"""Extended pytest tests for the API.
 
 Run from the repository root:
     PYTHONPATH=. python -m pytest tests/test_api_pytest.py -v
 
-The brief requires tests/api_checks.py as plain assert-based Python. That file
-is the graded one. This suite adds cases beyond it rather than replacing it.
+The assignment requires tests/api_checks.py. This file contains additional tests
+and does not replace it. They cover every endpoint, request validation, refusals
+by the guardrails, mixed prediction and support requests, concurrent requests and
+the comparison of API and offline predictions.
 
-Covers every required endpoint, request validation, guardrail refusals, mixed
-ML and RAG traffic, concurrency, and the offline/API prediction parity check.
-
-The native crash reproduction is not run in-process: it would kill
-the test runner. It lives in tests/integration_smoke.py and is executed here as
-an isolated subprocess.
+The native crash is reproduced in a separate process with
+tests/integration_smoke.py, because it would otherwise stop the test run.
 """
 
 import os
@@ -63,7 +61,7 @@ def test_info(client):
     body = r.json()
     assert body["models"]["eta"]["version"]
     assert body["models"]["cancel_risk"]["threshold"] == 0.1
-    # Frequency counts must be the training-derived ones baked into the model.
+    # The restaurant frequencies must be those stored in the saved model.
     assert body["models"]["eta"]["restaurant_freq_counts"] == 240
 
 
@@ -143,7 +141,7 @@ def test_out_of_scope_is_refused(client):
 # ---- parity ---------------------------------------------------------------
 
 def test_offline_and_api_predictions_match(client):
-    """Five eligible test rows, API against direct model calls, tolerance 1e-9."""
+    """Compare API and direct predictions for five test rows (tolerance 1e-9)."""
     import pandas as pd
     from app.schemas import OrderFeatures
 
@@ -216,7 +214,7 @@ def test_no_stack_trace_in_error_response(client):
 
 
 def test_native_crash_reproduction_is_isolated():
-    """The documented crash is reproduced in a subprocess, never in-process."""
+    """Reproduce the documented crash in a separate process."""
     proc = subprocess.run(
         [sys.executable, str(ROOT / "tests" / "integration_smoke.py"), "safe"],
         cwd=str(ROOT), capture_output=True, text=True,

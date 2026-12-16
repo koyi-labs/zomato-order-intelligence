@@ -1,25 +1,24 @@
-"""Model loading and prediction services for the API.
+"""Model loading and predictions for the API.
 
-Separated from routing so the same code paths can be exercised offline, which is
-what makes the offline/API parity check meaningful.
+This code is separate from the endpoints, so API and offline predictions can be
+compared.
 
-Two rules enforced here:
+Two rules apply:
 
-* **Models load once per process**, at startup, never per request. Nothing in
-  this module fits or retrains anything, and nothing writes to `models/`.
-* **ChromaDB loads before scikit-learn.** `src.runtime.preload()` is called at
-  import time, before joblib or pandas pull scikit-learn in. See
-  docs/verification_log.md Stage 2 for the segmentation fault this avoids.
+* **The models are loaded once at startup** and not for every request. This module
+  does not train a model or write to `models/`.
+* **ChromaDB is loaded before scikit-learn.** `src.runtime.preload()` is called before
+  joblib and pandas are imported. This prevents the segmentation fault described in
+  docs/verification_log.md, Stage 2.
 """
 
 import hashlib
 import json
 from pathlib import Path
 
-# Must come before anything that imports scikit-learn. `warm=True` instantiates
-# the embedding model, the Chroma collection and the cross-encoder now, because
-# loading any of them lazily after scikit-learn segfaults the process, which is
-# exactly what a first /support/ask request used to do.
+# This call must precede any import of scikit-learn. `warm=True` initializes the
+# embedding model, the Chroma collection and the cross-encoder at startup, because
+# loading them after scikit-learn can crash the process.
 from src.runtime import preload
 
 preload(with_model=True, warm=True)
@@ -34,7 +33,7 @@ THRESHOLD_PATH = ROOT / "models" / "cancel_threshold.json"
 ETA_CONFIDENCE_PATH = ROOT / "models" / "eta_confidence.json"
 TRAIN_PATH = ROOT / "data" / "train.csv"
 
-# Columns the saved pipelines expect. `build_features` drops what it does not use.
+# Columns that the saved pipelines expect. `build_features` removes unused columns.
 REQUEST_COLUMNS = [
     "order_id", "customer_id", "restaurant_id", "order_ts", "city", "items",
     "order_value_inr", "distance_km", "prep_time_min", "rider_load", "weather",
@@ -53,7 +52,7 @@ def _sha256(path, limit=None):
 
 
 class ModelBundle:
-    """Everything the API needs, loaded once."""
+    """All models and settings that the API needs, loaded once."""
 
     def __init__(self):
         self.eta = joblib.load(ETA_PATH)
@@ -66,23 +65,22 @@ class ModelBundle:
         self.eta_version = _sha256(ETA_PATH, 12)
         self.cancel_version = _sha256(CANCEL_PATH, 12)
         self.data_version = _sha256(TRAIN_PATH)
-        # Frequency counts are already frozen inside the saved pipelines as
-        # FunctionTransformer kw_args. This is only read for /info reporting, so
-        # inference can never recompute counts from request data.
+        # The restaurant frequencies are stored in the saved pipelines. They are
+        # read here only for /info and are not calculated from request data.
         ft = self.eta.named_steps["features"]
         self.freq_counts_size = len((ft.kw_args or {}).get("freq_counts", {}))
-        # Feature lists come from the same module training used, so /info
-        # cannot drift from what the pipelines use.
+        # The feature lists come from the module that was used for training, so
+        # /info always matches the pipelines.
         from src.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES
         self.numeric_features = list(NUMERIC_FEATURES)
         self.categorical_features = list(CATEGORICAL_FEATURES)
 
     def to_frame(self, features):
-        """Turn one validated request into the single-row frame the pipeline wants.
+        """Convert a validated request into a table with one row.
 
-        Target and outcome columns are present but null: `build_features` drops
-        them, and supplying them keeps the column set identical to training so
-        no transformer sees a missing column.
+        The target and outcome columns are included without values, so that the
+        table has the same columns as the training data. `build_features` removes
+        them.
         """
         row = {c: None for c in REQUEST_COLUMNS}
         row.update({
@@ -109,10 +107,10 @@ class ModelBundle:
         return float(self.eta.predict(self.to_frame(features))[0])
 
     def eta_confidence(self, eta):
-        """Out-of-fold share of similar training ETAs within the tolerance.
+        """Return the proportion of similar training predictions within 5 minutes.
 
-        Monitoring only: it is logged, never returned or used to change the
-        prediction. Built by scripts/partE_eta_confidence.py.
+        The value is used only in the log and does not change the prediction. It
+        was calculated by scripts/partE_eta_confidence.py.
         """
         for band in self.eta_confidence_bands:
             if band["upper_eta"] is None or eta <= band["upper_eta"]:
@@ -127,7 +125,7 @@ _bundle = None
 
 
 def get_bundle():
-    """Process-wide singleton. Raises if called before startup loaded it."""
+    """Return the loaded models. Raises an error before startup is complete."""
     if _bundle is None:
         raise RuntimeError("models not loaded; application startup did not run")
     return _bundle

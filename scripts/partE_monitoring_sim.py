@@ -1,18 +1,16 @@
-"""Part E task 4: 200-request monitoring simulation.
+"""Part E task 4: monitoring simulation with 200 requests.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partE_monitoring_sim.py
 
-Sends 200 requests through FastAPI's test client using real rows from
-data/test.csv, then reports the counters, the flagged-order gauge over the last
-100 cancel-risk predictions, and the P50, P95 and P99 latency measured from the
-actual calls. Also prints 20 sample log lines for the verification log.
+The script sends 200 requests through the FastAPI test client with rows from data/test.csv.
+It reports the counters, the proportion of flagged orders among the last 100 cancellation
+predictions, and the P50, P95 and P99 latency of the requests. It also prints 20 log lines
+for the verification log.
 
-The mix is uneven rather than round-robin: 90 ETA, 90 cancel-risk
-and 20 support requests, because the support path loads an embedding model and a
-cross-encoder and is two orders of magnitude slower, so a 50/50 mix would
-dominate the percentiles and hide the prediction latency the gates care about.
-The mix is stated here so the numbers are interpretable.
+The simulation contains 90 delivery time, 90 cancellation and 20 support requests. A support
+request uses an embedding model and a cross-encoder and is much slower than a prediction. With
+an equal distribution, the support requests would determine the overall percentiles.
 """
 
 import json
@@ -36,7 +34,7 @@ SUPPORT_QUESTIONS = [
     "Can I pay cash for a large order?",
     "My order is late, do I get compensation?",
     "How do I delete my account?",
-    "What is the capital of France?",          # out of scope, should refuse
+    "What is the capital of France?",          # out of scope, must be refused
 ]
 
 
@@ -57,7 +55,7 @@ def payload_from_row(row):
 
 
 def main():
-    # Start from a clean log so the sample lines below belong to this run.
+    # Delete the old log so that the sample lines belong to this run.
     if LOG_PATH.exists():
         LOG_PATH.unlink()
 
@@ -116,7 +114,7 @@ def main():
         print(f"| {key} | {value:.3f} |" if isinstance(value, float)
               else f"| {key} | {value} |")
 
-    # Percentiles per endpoint, since the support path is far slower.
+    # Percentiles for each endpoint, because support requests are much slower.
     lines = [json.loads(line) for line in
              LOG_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
     print("\n### Latency by endpoint")
@@ -138,7 +136,7 @@ def main():
 
     print(f"\n### 20 sample log lines from logs/predictions.jsonl "
           f"({len(lines)} written)")
-    # 8 ETA, 8 cancel-risk and 4 support lines, so every endpoint is visible.
+    # 8 ETA, 8 cancel-risk and 4 support lines, so every endpoint is shown.
     for endpoint, count in (("/predict/eta", 8), ("/predict/cancel-risk", 8),
                             ("/support/ask", 4)):
         for record in [r for r in lines if r["endpoint"] == endpoint][:count]:

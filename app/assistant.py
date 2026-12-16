@@ -4,10 +4,10 @@
 
 `answer(question)` runs the guarded retrieval pipeline and returns a
 SupportResponse. `classify_ticket(text, prompt, model)` labels one ticket. Both are
-implemented in src/ so that the evaluation scripts and the API run the same code.
+implemented in src/, so the evaluation scripts and the API use the same code.
 """
 
-# ChromaDB has to load before anything that imports scikit-learn (src/runtime.py).
+# ChromaDB must be loaded before any module that imports scikit-learn (src/runtime.py).
 from src.runtime import preload
 
 preload(with_model=True, warm=True)      # the same call as app/services.py

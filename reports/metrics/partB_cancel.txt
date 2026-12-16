@@ -4,7 +4,7 @@ Class counts train: 0=8942, 1=626 | test: 0=2235, 1=157
 Dummy (never cancelled) test accuracy: 0.9344
 No-skill PR-AUC (= positive rate): 0.0656
 Leakage demo LR (with refund_issued + delivery_time_min): test ROC-AUC 0.9979
-refund_issued mean among cancelled (train): 1.0000
+refund_issued mean among canceled (train): 1.0000
 Logistic regression (default, threshold 0.5): CM [[2228, 7], [144, 13]] precision 0.6500 recall 0.0828 F1 0.1469 PR-AUC 0.3387 ROC-AUC 0.8060
   hand-computed P/R/F1 0.6500/0.0828/0.1469 == library 0.6500/0.0828/0.1469
 Logistic regression (class_weight=balanced, threshold 0.5): CM [[1654, 581], [41, 116]] precision 0.1664 recall 0.7389 F1 0.2717 PR-AUC 0.3393 ROC-AUC 0.8088
@@ -101,7 +101,7 @@ SHAP lowest risk order 108900: P(cancel)=0.0008 base=0.4029 margin=-7.1583 recon
     avg_prep_min: -1.4447
     distance_km: -0.8433
 Flagged per 1,000 test orders 180.6 | cost if nothing is flagged INR 7876.25 / 1,000
-Coefficients (standardised): items +0.7443, order_value_inr -0.7477 | training correlation between them 0.8780
+Coefficients (standardized): items +0.7443, order_value_inr -0.7477 | training correlation between them 0.8780
 Model saved: models\cancel_pipeline.joblib (3,572 bytes, 0.00 MB) SHA-256 001c6e38ae2d934a5bb6884070f9d28f43d4482e838cf8f2defe20b4f91b3bc5
 Load check: 5 test rows predicted probabilities: [0.019, 0.2006, 0.0114, 0.0074, 0.5313]
 Threshold saved: models\cancel_threshold.json (threshold 0.10)

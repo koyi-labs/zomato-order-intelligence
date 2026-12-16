@@ -1,6 +1,6 @@
-Subtrain: 7654 rows, 501 cancelled (0.0655)
-Validation: 1914 rows, 125 cancelled (0.0653)
-Test: 2392 rows, 157 cancelled (0.0656)
+Subtrain: 7654 rows, 501 canceled (0.0655)
+Validation: 1914 rows, 125 canceled (0.0653)
+Test: 2392 rows, 157 canceled (0.0656)
 Preprocessed input dimension: 36 (15 numeric + 21 one-hot)
 Parameters by formula: 4673; by sum(p.numel()): 4673
 pos_weight = 7153/501 = 14.2774

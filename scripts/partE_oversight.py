@@ -1,20 +1,20 @@
-"""Part E task 6(iv): human-oversight bands for the cancellation-risk model.
+"""Part E task 6(iv): human oversight bands of the cancellation model.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partE_oversight.py
 
-Both band edges come from the Part B Stage 2 sweep (training out-of-fold
-probabilities, 0.05 to 0.95 in steps of 0.01, INR 120 per missed cancellation
-and INR 15 per false flag):
+Both limits are based on the threshold analysis in Part B Stage 2. It uses out-of-fold
+probabilities for the training set, thresholds from 0.05 to 0.95 in steps of 0.01, a cost of
+INR 120 for a missed cancellation and INR 15 for a false alarm:
 
-  lower edge  the saved cost-minimising threshold.
-  upper edge  the lowest swept threshold where an order in the flagged group
-              has an expected avoidable loss of at least CALL_MULTIPLE times
-              the INR 15 contact cost, i.e. precision >= 15 * multiple / 120.
+  lower limit  the saved threshold with the lowest cost
+  upper limit  the lowest threshold at which the expected loss per flagged order is at least
+               CALL_MULTIPLE times the contact cost of INR 15, which means
+               precision >= 15 * multiple / 120
 
-CALL_MULTIPLE is a policy assumption, not a measured cost: the brief prices a
-confirmation contact but not a support call. The sensitivity table shows how
-the bands move if it is wrong. The test set is used only to report volumes.
+CALL_MULTIPLE is an assumption and not a measured cost, because the assignment specifies the
+cost of a confirmation message but not of a support call. The sensitivity table shows how the
+bands change with this assumption. The test set is used only to report the number of orders.
 """
 
 import json
