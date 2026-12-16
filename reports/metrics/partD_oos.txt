@@ -9,7 +9,7 @@ Best similarity, golden questions (ascending)
   0.3509  The delivery partner is not picking up calls
   0.4371  What does ZPOL-GC-04 say?
   0.4531  My food came 40 minutes later than promised, do I get anything?
-  0.4683  The restaurant already started cooking and I cancelled, what do
+  0.4683  The restaurant already started cooking and I cancelled, what do 
   0.4741  Can I pay cash for a 4,500 rupee party order?
   0.4744  I am allergic to peanuts, can the kitchen be told?
   0.4978  Which form is used for ZF-330 disputes?

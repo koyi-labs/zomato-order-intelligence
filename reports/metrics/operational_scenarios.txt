@@ -20,8 +20,8 @@ injection refused: True; card message refused: True; crisis message gives a help
 Result: handled
 
 ## 6. Missing item complaint
-answer: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days. [ZPOL-RF-02]
-policies retrieved, best first: ZPOL-RF-02, ZPOL-RP-09, ZPOL-RF-03
+answer: Restaurant partners are paid out every Tuesday for orders completed in the previous week. [ZPOL-RP-09]
+policies retrieved, best first: ZPOL-RP-09, ZPOL-RF-01, ZPOL-PR-02
 Result: KNOWN GAP
 
 ## 7. Policy index missing on a new server

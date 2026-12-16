@@ -86,7 +86,7 @@ class Monitor:
             record["flagged"] = bool(flagged)
         if error is not None:
             # Only the type of the exception is stored, because its message can
-        # contain the input value.
+            # contain the input value.
             record["error"] = str(error)[:64]
         self._assert_privacy_safe(record)
 

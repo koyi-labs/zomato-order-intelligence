@@ -1,0 +1,32 @@
+{
+ "_note": "These answers differ from the answers that were rated in docs/human_eval_pack.json. Enter a rating from 1 to 5 with the same scale. A null value means that a person has not rated the answer yet.",
+ "items": [
+  {
+   "n": 1,
+   "question": "I never received the paneer roll I paid for, can I get compensated?",
+   "generated_answer": "Restaurant partners are paid out every Tuesday for orders completed in the previous week. [ZPOL-RP-09]",
+   "cited_doc_id": "ZPOL-RP-09",
+   "expected_doc_id": "ZPOL-RF-01",
+   "expected_policy_text": "Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app.",
+   "human_accuracy_rating": null
+  },
+  {
+   "n": 2,
+   "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+   "generated_answer": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value. [ZPOL-RF-03]",
+   "cited_doc_id": "ZPOL-RF-03",
+   "expected_doc_id": "ZPOL-RF-03",
+   "expected_policy_text": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.",
+   "human_accuracy_rating": null
+  },
+  {
+   "n": 3,
+   "question": "The delivery partner is not picking up calls",
+   "generated_answer": "Contactless delivery leaves the bag at the door and the rider shares a photo of the drop point inside the app. [ZPOL-SF-01]",
+   "cited_doc_id": "ZPOL-SF-01",
+   "expected_doc_id": "ZPOL-DL-02",
+   "expected_policy_text": "If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer.",
+   "human_accuracy_rating": null
+  }
+ ]
+}

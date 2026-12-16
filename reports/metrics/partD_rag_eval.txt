@@ -3,15 +3,15 @@ golden questions: 16
 === relevance gate OFF ===
   method      answd  refus  corr  coverage  prec|ans  OVERALL
   dense          16      0    13    1.0000    0.8125   0.8125
-  bm25           13      3    10    0.8125    0.7692   0.6250
-  hybrid         16      0    13    1.0000    0.8125   0.8125
+  bm25           15      1     8    0.9375    0.5333   0.5000
+  hybrid         16      0    12    1.0000    0.7500   0.7500
   reranked       16      0    13    1.0000    0.8125   0.8125
 
 === relevance gate ON (threshold -6.0) ===
   method      answd  refus  corr  coverage  prec|ans  OVERALL
-  dense          11      5    10    0.6875    0.9091   0.6250
-  bm25           11      5    10    0.6875    0.9091   0.6250
-  hybrid         11      5    10    0.6875    0.9091   0.6250
+  dense          10      6    10    0.6250    1.0000   0.6250
+  bm25            9      7     8    0.5625    0.8889   0.5000
+  hybrid         10      6    10    0.6250    1.0000   0.6250
   reranked       11      5    10    0.6875    0.9091   0.6250
 
 === baseline (original TF-IDF pipeline, same 16 questions) ===
@@ -19,11 +19,10 @@ golden questions: 16
   coverage 0.9375 | precision among answered 0.6667 | OVERALL 0.6250
 
 === detail: dense, relevance gate ON (threshold -6.0) ===
-  grounded verbatim 11/11 | expected doc in sources 11/11
-  wrong citation:
-    expected ZPOL-RF-03, cited ZPOL-RF-02: The restaurant already started cooking and I cancell
+  grounded verbatim 10/10 | expected doc in sources 10/10
   refused:
     I never received the paneer roll I paid for, can I -> the help center does not contain an answer to this questio
+    My food came 40 minutes later than promised, do I  -> the help center does not contain an answer to this questio
     The delivery partner is not picking up calls -> the help center does not contain an answer to this questio
     I want all my personal data erased -> the help center does not contain an answer to this questio
     The dal was spoiled, until when can I complain? -> the help center does not contain an answer to this questio

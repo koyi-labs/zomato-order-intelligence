@@ -17,10 +17,19 @@ Part E API checks (plain Python, assert-based)
   ok  flag agrees with the saved threshold
   ok  POST /support/ask returns 200
   ok  /support/ask returns answer, refused, sources and guardrails
-  ok  an answered support request attributes its sources
+  ok  an answerable question is not refused
   ok  the citation is one of the returned sources
+  ok  the answer is the exact text of the cited policy
+  ok  the cited policy is about refunds
   ok  invalid body (items = 0) returns 422
   ok  invalid weather value returns 422
+  ok  invalid timestamp 'not-a-date' returns 422
+  ok  invalid timestamp '2026-02-30 19:30' returns 422
+  ok  invalid timestamp '14/02/2026 19:30' returns 422
+  ok  invalid timestamp '2026-02-14' returns 422
+  ok  invalid timestamp '' returns 422
+  ok  invalid timestamp 1771097400 returns 422
+  ok  invalid timestamp None returns 422
   ok  injection attempt returns 200
   ok  injection attempt is refused
   ok  a refused request returns no sources
@@ -30,10 +39,10 @@ Part E API checks (plain Python, assert-based)
       order 105272: api eta 58.9495529737 vs offline 58.9495529737 | api p 0.0114351410 vs offline 0.0114351410
       order 104708: api eta 35.2905914268 vs offline 35.2905914268 | api p 0.0073616163 vs offline 0.0073616163
       order 101619: api eta 58.5069763037 vs offline 58.5069763037 | api p 0.5313030375 vs offline 0.5313030375
-      max |API - offline| eta 0.000e+00 cancel 0.000e+00
+      max |API - offline| eta 7.105e-15 cancel 1.110e-16
   ok  API and offline ETA agree within 1e-09
   ok  API and offline cancel probability agree within 1e-09
   ok  eta pipeline's first step is build_features
   ok  cancel pipeline's first step is build_features
 
-All 29 checks passed.
+All 38 checks passed.

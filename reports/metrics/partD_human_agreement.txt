@@ -1,13 +1,27 @@
-| # | original | corrected | judge | reason for correction |
-| ---: | ---: | ---: | ---: | --- |
-| 1 | 5 |  | 1 |  |
-| 2 | 5 |  | 3 |  |
-| 3 | 4 |  | 1 |  |
-| 4 | 5 |  | 5 |  |
-| 5 | 1 |  | 5 |  |
-| 6 | 3 |  | 5 |  |
-| 7 | 5 |  | 5 |  |
-| 8 | 5 |  | 5 |  |
+Rated answers
+| # | cited | expected | human rating | judge |
+| ---: | --- | --- | ---: | ---: |
+| 1 | ZPOL-RF-02 | ZPOL-RF-01 | 5 | 1 |
+| 2 | ZPOL-RF-02 | ZPOL-RF-03 | 5 | 3 |
+| 3 | ZPOL-PY-02 | ZPOL-DL-02 | 4 | 1 |
+| 4 | ZPOL-PY-02 | ZPOL-PY-02 | 5 | 5 |
+| 5 | ZPOL-AC-02 | ZPOL-AC-02 | 1 | 5 |
+| 6 | ZPOL-QL-02 | ZPOL-QL-02 | 3 | 5 |
+| 7 | ZPOL-GC-04 | ZPOL-GC-04 | 5 | 5 |
+| 8 | ZPOL-RP-09 | ZPOL-RP-09 | 5 | 5 |
 
-original ratings: mean absolute difference 1.8750 | within one point 3 of 8 (37.5%)
-no corrections confirmed
+All eight rated answers: mean absolute difference 1.8750 | within one point 3 of 8 (37.5%)
+
+Current pipeline
+| # | answer | cited now | expected | human rating | judge |
+| ---: | --- | --- | --- | ---: | ---: |
+| 1 | changed | ZPOL-RP-09 | ZPOL-RF-01 | not rated | 3 |
+| 2 | changed | ZPOL-RF-03 | ZPOL-RF-03 | not rated | 5 |
+| 3 | changed | ZPOL-SF-01 | ZPOL-DL-02 | not rated | 1 |
+| 4 | unchanged | ZPOL-PY-02 | ZPOL-PY-02 | 5 | 5 |
+| 5 | unchanged | ZPOL-AC-02 | ZPOL-AC-02 | 1 | 5 |
+| 6 | unchanged | ZPOL-QL-02 | ZPOL-QL-02 | 3 | 5 |
+| 7 | unchanged | ZPOL-GC-04 | ZPOL-GC-04 | 5 | 5 |
+| 8 | unchanged | ZPOL-RP-09 | ZPOL-RP-09 | 5 | 5 |
+
+Current answers with a human rating (5 of 8): mean absolute difference 1.2000 | within one point 3 of 5 (60.0%)

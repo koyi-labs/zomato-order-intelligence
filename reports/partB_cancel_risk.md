@@ -273,7 +273,8 @@ INR 120. The selected model has a test PR-AUC of 0.3387 and a test ROC-AUC of
 
 ## 7. Explanation with SHAP (XGBoost (fitted for this task, not the chosen model))
 
-The tree explainer was used to calculate SHAP values for the XGBoost model on the test set.
+`shap.TreeExplainer` was used to calculate SHAP values for the XGBoost model on the test set.
+The module `src/explain.py` contains the code.
 The values explain the output in log-odds (`predict(X, output_margin=True)`) and not the
 probability.
 

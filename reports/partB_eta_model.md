@@ -95,8 +95,10 @@ A single 80/20 random split of the training set
 stratification) is defined once and used for every validation
 result in this stage. It contains 7,654 training orders and 1,914 validation
 orders. Each `val_rmse` value in the experiment log is the RMSE on these validation orders
-for a model fitted on the other 80%. The test set is not used to make any decision. It is
-evaluated once, at the end, for the selected model only.
+for a model fitted on the other 80%. The test set is not used to make any decision. The selected
+model is evaluated on it once, at the end. The baseline (section 4) and the random forest
+(section 8) also have test results. The assignment permits both as reporting figures, and neither
+influenced the choice of a model or parameter.
 
 ## 6. Linear regression and kNN
 
@@ -145,8 +147,26 @@ neighbors, predictions include orders that are less similar.
 ## 7. Ridge, Lasso, ElasticNet
 
 The penalty strength was selected by 5-fold cross-validation over a logarithmic grid of 10
-values (0.01, 0.03, 0.10, 0.32, 1.00, 3.16, 10.00, 31.62, 100.00,
-1000.00). ElasticNet uses `l1_ratio=0.5`.
+values from 0.01 to 1000. Each value is about 3.6 times the previous one. ElasticNet uses
+`l1_ratio=0.5`. The table shows the mean cross-validated RMSE in minutes and its standard
+deviation for every value.
+
+| Alpha | Ridge | Lasso | ElasticNet |
+| ---: | ---: | ---: | ---: |
+| 0.01 | 4.7934 ± 0.1468 | 4.7917 ± 0.1481 | 4.8094 ± 0.1530 |
+| 0.03594 | 4.7934 ± 0.1468 | 4.7963 ± 0.1511 | 4.9170 ± 0.1635 |
+| 0.1292 | 4.7934 ± 0.1468 | 4.8800 ± 0.1632 | 5.2578 ± 0.1717 |
+| 0.4642 | 4.7934 ± 0.1469 | 5.4033 ± 0.1714 | 6.0051 ± 0.1730 |
+| 1.668 | 4.7934 ± 0.1471 | 6.6237 ± 0.1630 | 8.3371 ± 0.2054 |
+| 5.995 | 4.7937 ± 0.1477 | 10.8749 ± 0.2272 | 12.3624 ± 0.2601 |
+| 21.54 | 4.7985 ± 0.1499 | 14.5551 ± 0.2913 | 14.5147 ± 0.2948 |
+| 77.43 | 4.8421 ± 0.1564 | 14.5551 ± 0.2913 | 14.5551 ± 0.2913 |
+| 278.3 | 5.0368 ± 0.1662 | 14.5551 ± 0.2913 | 14.5551 ± 0.2913 |
+| 1000 | 5.4675 ± 0.1695 | 14.5551 ± 0.2913 | 14.5551 ± 0.2913 |
+
+A strong penalty reduces accuracy for every model. From an alpha of about 22 for Lasso and 77 for
+ElasticNet, all coefficients are zero, and the model predicts the mean for every order. The
+following table lists the selected values:
 
 | Model | Chosen alpha | CV RMSE (min) | Validation RMSE (min) |
 | --- | ---: | ---: | ---: |
@@ -154,7 +174,10 @@ values (0.01, 0.03, 0.10, 0.32, 1.00, 3.16, 10.00, 31.62, 100.00,
 | Lasso | 0.01 | 4.7917 ± 0.1481 | 4.7789 |
 | ElasticNet | 0.01 | 4.8094 ± 0.1530 | 4.7878 |
 
-The selected strengths have the lowest cross-validated RMSE. The grid and the search are
+The selected strengths have the lowest cross-validated RMSE. For Lasso and ElasticNet, the lowest
+RMSE occurs at the smallest value of the grid. A weaker penalty was not tested, so a smaller value
+could be slightly better. The possible gain is small, because linear regression, which has no
+penalty, has a cross-validated RMSE of 4.7934 minutes. The grid and the search are
 defined in `scripts/partB_eta.py` as `ALPHA_GRID` and `alpha_cv`. For Ridge, an exhaustive
 `GridSearchCV` was run over the same grid, as described in section 10.
 
@@ -185,8 +208,8 @@ remaining 20%.
   remaining 20%. The two values are close, so the OOB score provides a reliable estimate of
   performance on unseen data here. It does not show whether the forest overfits, because that
   would also require the score on the fitted orders. Test R²
-  0.8654 is provided for reference only. It did not influence any decision and is
-  not recorded in the experiment log.
+  0.8654 is a reporting figure, which the assignment permits. It did not influence any
+  decision and is not recorded in the experiment log.
 - XGBoost (learning rate 0.05, max depth 6, subsample 0.8,
   colsample 0.8, up to 1000 trees, early stopping after 50 rounds
   without improvement on the validation split): best iteration
@@ -247,11 +270,12 @@ customers.
   5.2773); second-best {'n_estimators': 400, 'min_samples_split': 10, 'min_samples_leaf': 2, 'max_features': 0.7, 'max_depth': 16} (CV RMSE
   5.2775) is logged as RF-RS-02.
 
-Every run is recorded in `experiments/experiment_log.csv` (13 runs). In every
-row, `data_version` is the SHA-256 hash of `data/train.csv` and `val_rmse` is the RMSE on the
-validation split. The test columns are empty except in the FINAL row, because the test set was
-evaluated once for the selected model. Test results for the baseline and the random forest
-appear only in this report.
+Every run is recorded in `experiments/experiment_log.csv`. The file contains 14 rows:
+13 candidate runs and one FINAL row for the selected model. In every row,
+`data_version` is the SHA-256 hash of `data/train.csv` and `val_rmse` is the RMSE on the
+validation split. The test columns are empty except in the FINAL row, which contains the single
+test evaluation of the selected model. The test results of the baseline and the random forest are
+reporting figures. They appear only in this report.
 
 | run_id | model | cv_rmse_mean | cv_rmse_std | val_rmse | test_rmse | test_mae | test_r2 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -397,8 +421,8 @@ PYTHONPATH=. python scripts/partB_eta.py
 ```
 
 The script prints the result of each step described in this report, including the final test
-metrics and the hash of the saved model. It appends 14 rows to
-`experiments/experiment_log.csv` and writes this report.
+metrics and the hash of the saved model. It replaces `experiments/experiment_log.csv` with the
+14 rows of the run and writes this report. A repeated run therefore does not create duplicate rows.
 
 ## 15. Improvement attempt (7 December 2026)
 

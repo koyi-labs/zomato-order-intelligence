@@ -30,10 +30,11 @@ from src.runtime import preload
 
 preload(with_model=True)
 
-from src.retrieval import all_rankings, load_corpus  # noqa: E402
+from src.lexical import hit_rate_and_mrr, rank_of    # noqa: E402
+from src.retrieval import METHODS, all_rankings, load_corpus  # noqa: E402
+from src.support_pipeline import DEFAULT_METHOD      # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-METHODS = ["dense", "bm25", "hybrid", "reranked"]
 TOP_N = 10          # a lower rank counts as a miss
 HIT_RATE_K = 3
 
@@ -53,16 +54,8 @@ def main():
         rankings = all_rankings(question, docs)
         row = {"question": question, "expected": expected}
         for m in METHODS:
-            ranking = rankings[m]
-            if expected_idx in ranking:
-                pos = ranking.index(expected_idx) + 1
-                # A document outside the top 10 is a miss.
-                row[m] = pos if pos <= TOP_N else None
-            else:
-                # BM25 returns only documents with a positive score, so a document
-            # without a match is not part of the ranking.
-                row[m] = None
-            row[m + "_top3"] = [doc_ids[i] for i in ranking[:3]]
+            row[m] = rank_of(rankings[m], expected_idx, TOP_N)
+            row[m + "_top3"] = [doc_ids[i] for i in rankings[m][:3]]
         rows.append(row)
 
     print("Rank of the expected document (miss = absent from the top 10)")
@@ -78,14 +71,21 @@ def main():
     results = {}
     for m in METHODS:
         ranks = [r[m] for r in rows]
-        hits = sum(1 for p in ranks if p is not None and p <= HIT_RATE_K)
-        mrr = sum(0.0 if p is None else 1.0 / p for p in ranks) / len(ranks)
-        results[m] = {"hit_rate_at_3": hits / len(ranks), "mrr": mrr,
+        hit_rate, mrr = hit_rate_and_mrr(ranks, HIT_RATE_K)
+        results[m] = {"hit_rate_at_3": hit_rate, "mrr": mrr,
                       "misses": sum(1 for p in ranks if p is None)}
-        print(f"| {m} | {hits / len(ranks):.4f} | {mrr:.4f} |")
+        print(f"| {m} | {hit_rate:.4f} | {mrr:.4f} |")
     print()
     for m in METHODS:
         print(f"  {m}: {results[m]['misses']} miss(es) outside the top {TOP_N}")
+
+    served = max(METHODS, key=lambda m: results[m]["mrr"])
+    print(f"\nHighest Hit Rate@{HIT_RATE_K}: "
+          f"{max(METHODS, key=lambda m: results[m]['hit_rate_at_3'])} | "
+          f"highest MRR: {served}")
+    print(f"The assistant quotes only the first policy, so the method with the highest "
+          f"MRR is used: {served}")
+    assert served == DEFAULT_METHOD, "the assistant uses a different method"
 
     print("\nDoes cross-encoder reranking change the hybrid ordering?")
     changed = [r for r in rows if r["hybrid_top3"] != r["reranked_top3"]]
@@ -99,19 +99,14 @@ def main():
         print("  no: the cross-encoder left every top 3 unchanged, so rows (c)")
         print("  and (d) score identically on this corpus.")
 
-    print("\nFailure analysis: expected document outside the top 3 after reranking")
+    print("\nFailure analysis: expected document outside the top 3 for at least one method")
     misses = [r for r in rows
-              if r["reranked"] is None or r["reranked"] > HIT_RATE_K]
-    if not misses:
-        ranked = sorted(rows, key=lambda r: -(r["reranked"] or TOP_N + 1))
-        misses = ranked[:2]
-        print("  (none outside the top 3, so the two lowest-ranked are shown)")
+              if any(r[m] is None or r[m] > HIT_RATE_K for m in METHODS)]
     for r in misses:
-        pos = "miss" if r["reranked"] is None else r["reranked"]
         print(f"\n  {r['question']}")
-        print(f"    expected {r['expected']} at rank {pos} after reranking")
-        print(f"    dense {r['dense']} | bm25 {r['bm25']} | hybrid {r['hybrid']}")
-        print(f"    retrieved top 3: {r['reranked_top3']}")
+        print(f"    expected {r['expected']} | "
+              + " | ".join(f"{m} {r[m] or 'miss'}" for m in METHODS))
+        print(f"    top 3 of {served}: {r[served + '_top3']}")
     return results
 
 

@@ -11,17 +11,18 @@ a random forest with OOB scoring and an XGBoost regressor with early
 stopping on one shared 80/20 validation split, exhaustive grid
 search (Ridge) and randomized search (random forest). It then fits the
 single chosen model on the full training set and evaluates it once on
-the test set. Every run is appended to experiments/experiment_log.csv.
+the test set. Every run is written to experiments/experiment_log.csv. The
+file is replaced, so a repeated run does not create duplicate rows.
 The final model is saved to models/eta_pipeline.joblib and the report
 is written to reports/partB_eta_model.md. Every number in the report
 is computed by this script. All seeds are 42.
 
-The script follows three rules. The test set is never used to make a decision and
-is evaluated once, for the chosen model only. Early stopping is used only in the
+The script follows three rules. The test set is never used to make a decision, and
+the chosen model is evaluated on it once, after all choices are complete. Early stopping is used only in the
 single XGBoost fit on the 80% portion, with the 20% validation split as the
-evaluation set, and never inside cross-validation or a parameter search. Test
-results for the baseline and the random forest appear only in the report and
-never enter the experiment log.
+evaluation set, and never inside cross-validation or a parameter search. The test
+results of the baseline and the random forest are calculated for the report, as the
+assignment allows. They influence no choice and are not part of the experiment log.
 """
 
 import csv
@@ -210,23 +211,22 @@ def describe_coef(name, coef, baselines=None):
     )
 
 
-def log_row(writer, run_id, model, data_version, params, cv_mean, cv_std,
-            val, test_rmse_v, test_mae_v, test_r2_v, notes):
-    writer.writerow(
-        {
-            "run_id": run_id,
-            "model": model,
-            "data_version": data_version,
-            "params_json": json.dumps(params, sort_keys=True),
-            "cv_rmse_mean": f"{cv_mean:.4f}" if cv_mean is not None else "",
-            "cv_rmse_std": f"{cv_std:.4f}" if cv_std is not None else "",
-            "val_rmse": f"{val:.4f}" if val is not None else "",
-            "test_rmse": f"{test_rmse_v:.4f}" if test_rmse_v is not None else "",
-            "test_mae": f"{test_mae_v:.4f}" if test_mae_v is not None else "",
-            "test_r2": f"{test_r2_v:.4f}" if test_r2_v is not None else "",
-            "notes": notes,
-        }
-    )
+def write_experiment_log(rows, fieldnames, path=LOG_PATH):
+    """Replace the experiment log with the rows of this run.
+
+    The script always repeats the complete experiment, so replacing the file keeps
+    one row for each run. Adding rows would repeat every run_id and create several
+    FINAL rows.
+    """
+    run_ids = [r["run_id"] for r in rows]
+    assert len(set(run_ids)) == len(run_ids), "duplicate run_id"
+    with_test = [r["run_id"] for r in rows if r["test_rmse"] or r["test_mae"]
+                 or r["test_r2"]]
+    assert with_test == ["FINAL"], "only the FINAL row may contain test metrics"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def main():
@@ -686,7 +686,7 @@ def main():
         "CV row refits with fixed n_estimators, no early stopping in CV")
 
     # ---- FINAL: fit the chosen model on the full training set ----
-    # The test set is evaluated exactly once, here, for this one model.
+    # The chosen model is evaluated on the test set exactly once, here.
     final_pipe = candidates[chosen_name][1]()
     final_pipe.fit(train, y_train)
     y_test_pred = final_pipe.predict(test)
@@ -712,12 +712,11 @@ def main():
         "notes": "Chosen model (lowest validation RMSE); fitted on the "
                  "full training set; test set evaluated once.",
     }
+    n_candidate_runs = len(log_rows)
     log_rows.append(final_row)
-    with open(LOG_PATH, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        for row in log_rows:
-            writer.writerow(row)
-    print(f"Experiment log appended: {len(log_rows)} rows -> {LOG_PATH}")
+    write_experiment_log(log_rows, fieldnames)
+    print(f"Experiment log written: {n_candidate_runs} candidate runs and 1 FINAL "
+          f"row -> {LOG_PATH}")
 
     # ---- Residual / segment analysis on the test set (final model) ----
     residuals = y_test - y_test_pred
@@ -822,8 +821,10 @@ def main():
         top3,
         lambda n, c: f"| `{n}` | {c:+.4f} | {describe_coef(n, c, baselines)} |",
     )
-    alpha_rows = lambda rows: md_table(
-        rows, lambda a, m, s: f"| {a:g} | {m:.4f} | {s:.4f} |"
+    grid_rows = "\n".join(
+        f"| {ridge[0]:.4g} | " + " | ".join(
+            f"{m:.4f} ± {s:.4f}" for _, m, s in (ridge, lasso, elnet)) + " |"
+        for ridge, lasso, elnet in zip(ridge_rows, lasso_rows, elnet_rows)
     )
     city_rmse_rows = md_table(
         city_rows, lambda c, n, v: f"| {c} | {n:,} | {v:.4f} |"
@@ -962,8 +963,10 @@ A single 80/20 random split of the training set
 stratification) is defined once and used for every validation
 result in this stage. It contains 7,654 training orders and 1,914 validation
 orders. Each `val_rmse` value in the experiment log is the RMSE on these validation orders
-for a model fitted on the other 80%. The test set is not used to make any decision. It is
-evaluated once, at the end, for the selected model only.
+for a model fitted on the other 80%. The test set is not used to make any decision. The selected
+model is evaluated on it once, at the end. The baseline (section 4) and the random forest
+(section 8) also have test results. The assignment permits both as reporting figures, and neither
+influenced the choice of a model or parameter.
 
 ## 6. Linear regression and kNN
 
@@ -996,8 +999,17 @@ neighbors, predictions include orders that are less similar.
 ## 7. Ridge, Lasso, ElasticNet
 
 The penalty strength was selected by 5-fold cross-validation over a logarithmic grid of 10
-values (0.01, 0.03, 0.10, 0.32, 1.00, 3.16, 10.00, 31.62, 100.00,
-1000.00). ElasticNet uses `l1_ratio=0.5`.
+values from 0.01 to 1000. Each value is about 3.6 times the previous one. ElasticNet uses
+`l1_ratio=0.5`. The table shows the mean cross-validated RMSE in minutes and its standard
+deviation for every value.
+
+| Alpha | Ridge | Lasso | ElasticNet |
+| ---: | ---: | ---: | ---: |
+{grid_rows}
+
+A strong penalty reduces accuracy for every model. From an alpha of about 22 for Lasso and 77 for
+ElasticNet, all coefficients are zero, and the model predicts the mean for every order. The
+following table lists the selected values:
 
 | Model | Chosen alpha | CV RMSE (min) | Validation RMSE (min) |
 | --- | ---: | ---: | ---: |
@@ -1005,7 +1017,10 @@ values (0.01, 0.03, 0.10, 0.32, 1.00, 3.16, 10.00, 31.62, 100.00,
 | Lasso | {lasso_alpha:g} | {lasso_cv_mean:.4f} ± {lasso_cv_std:.4f} | {lasso_val:.4f} |
 | ElasticNet | {elnet_alpha:g} | {elnet_cv_mean:.4f} ± {elnet_cv_std:.4f} | {elnet_val:.4f} |
 
-The selected strengths have the lowest cross-validated RMSE. The grid and the search are
+The selected strengths have the lowest cross-validated RMSE. For Lasso and ElasticNet, the lowest
+RMSE occurs at the smallest value of the grid. A weaker penalty was not tested, so a smaller value
+could be slightly better. The possible gain is small, because linear regression, which has no
+penalty, has a cross-validated RMSE of {lin_cv_mean:.4f} minutes. The grid and the search are
 defined in `scripts/partB_eta.py` as `ALPHA_GRID` and `alpha_cv`. For Ridge, an exhaustive
 `GridSearchCV` was run over the same grid, as described in section 10.
 
@@ -1036,8 +1051,8 @@ remaining 20%.
   remaining 20%. The two values are close, so the OOB score provides a reliable estimate of
   performance on unseen data here. It does not show whether the forest overfits, because that
   would also require the score on the fitted orders. Test R²
-  {rf_test_r2:.4f} is provided for reference only. It did not influence any decision and is
-  not recorded in the experiment log.
+  {rf_test_r2:.4f} is a reporting figure, which the assignment permits. It did not influence any
+  decision and is not recorded in the experiment log.
 - XGBoost (learning rate 0.05, max depth 6, subsample 0.8,
   colsample 0.8, up to 1000 trees, early stopping after 50 rounds
   without improvement on the validation split): best iteration
@@ -1090,11 +1105,12 @@ customers.
   {rs_best_cv_mean:.4f}); second-best {rs_second_params} (CV RMSE
   {rs_second_cv_mean:.4f}) is logged as RF-RS-02.
 
-Every run is recorded in `experiments/experiment_log.csv` (13 runs). In every
-row, `data_version` is the SHA-256 hash of `data/train.csv` and `val_rmse` is the RMSE on the
-validation split. The test columns are empty except in the FINAL row, because the test set was
-evaluated once for the selected model. Test results for the baseline and the random forest
-appear only in this report.
+Every run is recorded in `experiments/experiment_log.csv`. The file contains {len(log_rows)} rows:
+{n_candidate_runs} candidate runs and one FINAL row for the selected model. In every row,
+`data_version` is the SHA-256 hash of `data/train.csv` and `val_rmse` is the RMSE on the
+validation split. The test columns are empty except in the FINAL row, which contains the single
+test evaluation of the selected model. The test results of the baseline and the random forest are
+reporting figures. They appear only in this report.
 
 | run_id | model | cv_rmse_mean | cv_rmse_std | val_rmse | test_rmse | test_mae | test_r2 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1221,8 +1237,8 @@ PYTHONPATH=. python scripts/partB_eta.py
 ```
 
 The script prints the result of each step described in this report, including the final test
-metrics and the hash of the saved model. It appends {len(log_rows)} rows to
-`experiments/experiment_log.csv` and writes this report.
+metrics and the hash of the saved model. It replaces `experiments/experiment_log.csv` with the
+{len(log_rows)} rows of the run and writes this report. A repeated run therefore does not create duplicate rows.
 """
 
     with open(REPORT_PATH, "w", encoding="utf-8", newline="\n") as f:

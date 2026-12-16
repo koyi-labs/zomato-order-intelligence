@@ -3,7 +3,7 @@
     from app.assistant import answer, classify_ticket
 
 `answer(question)` runs the guarded retrieval pipeline and returns a
-SupportResponse. `classify_ticket(text, prompt, model)` labels one ticket. Both are
+SupportResponse. `classify_ticket(text, prompt)` labels one ticket. Both are
 implemented in src/, so the evaluation scripts and the API use the same code.
 """
 

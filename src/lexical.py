@@ -13,16 +13,14 @@ from collections import Counter
 
 import numpy as np
 
-STOP = set(
-    "a an the is are was were i my me we you your it its this that "
-    "what which who when where why how can do does did will would "
-    "for of on in to from with and or but if then so as at by be "
-    "been have has had not no yes get got".split()
-)
-
-
 def tokens(text):
-    return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOP]
+    """Split a text at every character that is not a letter or digit.
+
+    This is the rule in the assignment. ZPOL-GC-04 becomes zpol, gc and 04, and no
+    word is removed. An earlier version also removed common words such as "the",
+    which the assignment does not specify.
+    """
+    return re.findall(r"[a-z0-9]+", text.lower())
 
 
 def rank_from_scores(scores):
@@ -57,14 +55,21 @@ def rrf(rankings, k=60):
     return [doc for doc, _ in scores.most_common()]
 
 
-def metrics(rankings, expected_indices):
-    """Hit Rate@3 and MRR over parallel ranking / expected-index lists."""
-    hits = 0
-    reciprocal = 0.0
-    for ranking, expected in zip(rankings, expected_indices):
-        position = ranking.index(expected) + 1
-        if position <= 3:
-            hits += 1
-        reciprocal += 1.0 / position
-    n = len(expected_indices)
-    return hits / n, reciprocal / n
+def rank_of(ranking, expected, top_n=10):
+    """Return the position of the expected document, or None for a miss.
+
+    A document is a miss if it is absent from the ranking or below `top_n`. BM25 returns
+    only documents with a positive score, so an expected document can be absent.
+    """
+    try:
+        position = list(ranking).index(expected) + 1
+    except ValueError:
+        return None
+    return position if position <= top_n else None
+
+
+def hit_rate_and_mrr(ranks, k=3):
+    """Return (Hit Rate at k, Mean Reciprocal Rank). A miss counts as 0 in both."""
+    hits = sum(r is not None and r <= k for r in ranks)
+    reciprocal = sum(1.0 / r for r in ranks if r is not None)
+    return hits / len(ranks), reciprocal / len(ranks)

@@ -30,6 +30,7 @@ logger = logging.getLogger("zoi.api")
 
 # Imported after app.services, so ChromaDB is loaded before scikit-learn.
 from app.assistant import DEFAULT_METHOD, answer_question    # noqa: E402
+from src.retrieval import EMBED_MODEL                         # noqa: E402
 
 
 @asynccontextmanager
@@ -102,7 +103,7 @@ def info():
         },
         "retrieval": {
             "method": DEFAULT_METHOD,
-            "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+            "embedding_model": EMBED_MODEL,
             "index": "chroma_store/help_center",
         },
         "data_version": b.data_version,
@@ -165,7 +166,7 @@ def support_ask(payload: SupportRequest):
             error=type(exc).__name__)
         raise HTTPException(status_code=500, detail="support request failed")
     # The question and answer are not logged. The log contains only the
-        # decision and the similarity score.
+    # decision and the similarity score.
     monitor.log_prediction(
         "/support/ask", "refused" if result.refused else "answered",
         round(result.confidence, 6) if result.confidence is not None else None,

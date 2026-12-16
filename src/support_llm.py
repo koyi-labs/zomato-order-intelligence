@@ -5,11 +5,11 @@ project uses the local model for ticket triage (`src/llm.py`). The stub is the
 alternative for computers that cannot run the model and serves as a comparison in
 the Part D report. It requires no download or API key.
 
-The stub reads the prompt that it receives:
-- For a triage prompt with examples, it selects the example with the largest
-  number of shared words (few-shot behavior).
-- For a triage prompt without examples, it applies keyword rules (zero-shot
-  behavior).
+The stub applies keyword rules to the ticket in the prompt, as the assignment
+describes. If no rule matches, the result depends on the prompt:
+- For a prompt with examples, the category of the example with the most similar words
+  is used (few-shot behavior).
+- For a prompt without examples, the category is `account` (zero-shot behavior).
 The output is always the JSON object that the prompt requests.
 """
 
@@ -47,17 +47,23 @@ KEYWORD_RULES = {
 }
 
 
+EXAMPLE_RE = re.compile(
+    r'^Ticket: "(.*)"\nAnswer: \{"category": "([a-z_]+)"\}$', re.M)
+TICKET_RE = re.compile(r'^Ticket: "(.*)"\s*\Z', re.M | re.S)
+
+
 def _tokens(text):
     return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def _keyword_classify(text):
+    """Return the category with the most matching keywords, or None."""
     lowered = text.lower()
     scores = {}
     for category, keywords in KEYWORD_RULES.items():
         scores[category] = sum(1 for kw in keywords if kw in lowered)
     best = max(CATEGORIES, key=lambda c: (scores[c], -CATEGORIES.index(c)))
-    return best
+    return best if scores[best] else None
 
 
 def _example_classify(text, examples):
@@ -78,16 +84,15 @@ class StubLLM:
     name = "deterministic-stub"
 
     def generate(self, prompt):
-        ticket_match = re.search(r'Ticket:\s*"(.*?)"\s*$', prompt, re.S)
+        # The examples in prompts/triage_few_shot.txt and the ticket use the same
+        # label "Ticket:". An example is followed by an answer, and the ticket to be
+        # classified is the last one.
+        examples = EXAMPLE_RE.findall(prompt)
+        ticket_match = TICKET_RE.search(EXAMPLE_RE.sub("", prompt))
         if ticket_match is None:
-            return json.dumps({"category": "account"})
+            return json.dumps({"category": None})        # reported as invalid output
         ticket = ticket_match.group(1)
-        examples = re.findall(
-            r'Example ticket:\s*"(.*?)"\s*\nExample answer:\s*\{"category":\s*"([a-z_]+)"\}',
-            prompt,
-        )
-        if examples:
-            category = _example_classify(ticket, examples)
-        else:
-            category = _keyword_classify(ticket)
+        category = _keyword_classify(ticket)
+        if category is None:
+            category = _example_classify(ticket, examples) if examples else "account"
         return json.dumps({"category": category})

@@ -3,13 +3,14 @@
 The limits match the cleaned training data. `items` must be at least 1 and
 `distance_km` must be positive, because Part A removes impossible values. The fields
 `city`, `weather` and `payment_mode` accept only the categories in the training data. A
-request with an unknown category is rejected with 422.
+request with an unknown category or an invalid timestamp is rejected with 422.
 """
 
+from datetime import datetime
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 
 class Weather(str, Enum):
@@ -33,6 +34,29 @@ class PaymentMode(str, Enum):
     wallet = "wallet"
 
 
+def _local_timestamp(value):
+    """Convert an ISO 8601 timestamp in local order time to a datetime.
+
+    Numbers are rejected, because Pydantic would otherwise interpret them as Unix
+    time. A date without a time is rejected, because it would be read as midnight and
+    the model uses the hour. Time zones are rejected, because the training data
+    contains local times without a time zone.
+    """
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and ":" in value:
+        parsed = datetime.fromisoformat(value.strip())
+    else:
+        raise ValueError("order_ts must be text in the form YYYY-MM-DD HH:MM")
+    if parsed.tzinfo is not None:
+        raise ValueError("order_ts must be local time without a time zone")
+    return parsed
+
+
+OrderTimestamp = Annotated[
+    datetime, BeforeValidator(_local_timestamp, json_schema_input_type=str)]
+
+
 class OrderFeatures(BaseModel):
     """One order with the information available at prediction time.
 
@@ -53,7 +77,8 @@ class OrderFeatures(BaseModel):
     weather: Weather
     payment_mode: PaymentMode
     promo_used: int = Field(..., ge=0, le=1)
-    order_ts: str = Field(..., description="ISO timestamp, e.g. 2026-02-14 19:30")
+    order_ts: OrderTimestamp = Field(
+        ..., description="Local order time, e.g. 2026-02-14 19:30")
 
 
 class EtaResponse(BaseModel):

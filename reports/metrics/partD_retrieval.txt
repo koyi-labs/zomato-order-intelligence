@@ -5,45 +5,48 @@ reranked: cross-encoder/ms-marco-MiniLM-L-6-v2 over the hybrid top 10
 Rank of the expected document (miss = absent from the top 10)
 | # | Question | Expected | dense | bm25 | hybrid | reranked |
 | ---: | --- | --- | ---: | ---: | ---: | ---: |
-| 1 | I never received the paneer roll I paid for, can I g | ZPOL-RF-01 | 2 | miss | 2 | 6 |
+| 1 | I never received the paneer roll I paid for, can I g | ZPOL-RF-01 | 2 | 8 | 3 | 6 |
 | 2 | How long until my cancelled order's money comes back | ZPOL-RF-02 | 1 | 3 | 1 | 1 |
 | 3 | The restaurant already started cooking and I cancell | ZPOL-RF-03 | 1 | 1 | 1 | 2 |
 | 4 | My food came 40 minutes later than promised, do I ge | ZPOL-DL-01 | 6 | 1 | 3 | 1 |
-| 5 | The delivery partner is not picking up calls | ZPOL-DL-02 | 5 | miss | 8 | 8 |
+| 5 | The delivery partner is not picking up calls | ZPOL-DL-02 | 5 | miss | 10 | 7 |
 | 6 | UPI debited my bank but there is no order in the app | ZPOL-PY-01 | 1 | 1 | 1 | 1 |
-| 7 | Can I pay cash for a 4,500 rupee party order? | ZPOL-PY-02 | 1 | 1 | 1 | 1 |
+| 7 | Can I pay cash for a 4,500 rupee party order? | ZPOL-PY-02 | 1 | 2 | 1 | 1 |
 | 8 | I want all my personal data erased | ZPOL-AC-01 | 1 | miss | 1 | 1 |
 | 9 | How can I change the mobile number linked to my prof | ZPOL-AC-02 | 1 | 1 | 1 | 1 |
-| 10 | The dal was spoiled, until when can I complain? | ZPOL-QL-01 | 1 | miss | 1 | 1 |
-| 11 | I am allergic to peanuts, can the kitchen be told? | ZPOL-QL-02 | 1 | miss | 1 | 1 |
+| 10 | The dal was spoiled, until when can I complain? | ZPOL-QL-01 | 1 | miss | 7 | 1 |
+| 11 | I am allergic to peanuts, can the kitchen be told? | ZPOL-QL-02 | 1 | 2 | 1 | 1 |
 | 12 | I have two coupon codes, can both be applied to one  | ZPOL-PR-01 | 1 | 1 | 1 | 1 |
 | 13 | What does ZPOL-GC-04 say? | ZPOL-GC-04 | 10 | 1 | 2 | 9 |
 | 14 | Which form is used for ZF-330 disputes? | ZPOL-RP-07 | 1 | 1 | 1 | 1 |
-| 15 | On which weekday do partners receive payouts? | ZPOL-RP-09 | 1 | 1 | 1 | 1 |
+| 15 | On which weekday do partners receive payouts? | ZPOL-RP-09 | 1 | 2 | 1 | 1 |
 | 16 | Do Gold members pay delivery fee on a 250 rupee orde | ZPOL-PR-02 | 1 | 1 | 1 | 1 |
 
 Metrics computed from the table above (a miss scores 0 in the MRR)
 | Retriever | Hit Rate@3 | MRR |
 | --- | ---: | ---: |
 | dense | 0.8125 | 0.8104 |
-| bm25 | 0.6875 | 0.6458 |
-| hybrid | 0.9375 | 0.8411 |
-| reranked | 0.8125 | 0.8064 |
+| bm25 | 0.7500 | 0.6224 |
+| hybrid | 0.8750 | 0.7756 |
+| reranked | 0.8125 | 0.8075 |
 
   dense: 0 miss(es) outside the top 10
-  bm25: 5 miss(es) outside the top 10
+  bm25: 3 miss(es) outside the top 10
   hybrid: 0 miss(es) outside the top 10
   reranked: 0 miss(es) outside the top 10
 
+Highest Hit Rate@3: hybrid | highest MRR: dense
+The assistant quotes only the first policy, so the method with the highest MRR is used: dense
+
 Does cross-encoder reranking change the hybrid ordering?
-  yes: the top 3 differs on 13 of 16 questions
+  yes: the top 3 differs on 15 of 16 questions
     I never received the paneer roll I paid for, can I
-      hybrid   ['ZPOL-RP-09', 'ZPOL-RF-01', 'ZPOL-PR-02']
-      reranked ['ZPOL-RF-02', 'ZPOL-RP-09', 'ZPOL-RF-03']
+      hybrid   ['ZPOL-RP-09', 'ZPOL-PR-02', 'ZPOL-RF-01']
+      reranked ['ZPOL-RP-09', 'ZPOL-RF-03', 'ZPOL-PY-02']
     The restaurant already started cooking and I cance
-      hybrid   ['ZPOL-RF-03', 'ZPOL-RF-02', 'ZPOL-RP-09']
+      hybrid   ['ZPOL-RF-03', 'ZPOL-RF-02', 'ZPOL-PR-02']
       reranked ['ZPOL-RF-02', 'ZPOL-RF-03', 'ZPOL-RP-07']
-    My food came 40 minutes later than promised, do I
+    My food came 40 minutes later than promised, do I 
       hybrid   ['ZPOL-QL-01', 'ZPOL-RF-03', 'ZPOL-DL-01']
       reranked ['ZPOL-DL-01', 'ZPOL-QL-01', 'ZPOL-RF-01']
     The delivery partner is not picking up calls
@@ -53,43 +56,58 @@ Does cross-encoder reranking change the hybrid ordering?
       hybrid   ['ZPOL-PY-01', 'ZPOL-RF-01', 'ZPOL-RF-02']
       reranked ['ZPOL-PY-01', 'ZPOL-PY-02', 'ZPOL-RF-02']
     Can I pay cash for a 4,500 rupee party order?
-      hybrid   ['ZPOL-PY-02', 'ZPOL-PY-01', 'ZPOL-GC-04']
+      hybrid   ['ZPOL-PY-02', 'ZPOL-GC-04', 'ZPOL-PR-01']
       reranked ['ZPOL-PY-02', 'ZPOL-PY-01', 'ZPOL-RF-02']
     I want all my personal data erased
       hybrid   ['ZPOL-AC-01', 'ZPOL-RP-07', 'ZPOL-AC-02']
       reranked ['ZPOL-AC-01', 'ZPOL-PY-01', 'ZPOL-RF-01']
     How can I change the mobile number linked to my pr
-      hybrid   ['ZPOL-AC-02', 'ZPOL-SF-02', 'ZPOL-DL-02']
+      hybrid   ['ZPOL-AC-02', 'ZPOL-PR-01', 'ZPOL-SF-02']
       reranked ['ZPOL-AC-02', 'ZPOL-PR-01', 'ZPOL-PY-01']
     The dal was spoiled, until when can I complain?
-      hybrid   ['ZPOL-QL-01', 'ZPOL-RF-03', 'ZPOL-RF-01']
+      hybrid   ['ZPOL-RF-01', 'ZPOL-QL-02', 'ZPOL-PR-01']
       reranked ['ZPOL-QL-01', 'ZPOL-RF-02', 'ZPOL-RP-07']
+    I am allergic to peanuts, can the kitchen be told?
+      hybrid   ['ZPOL-QL-02', 'ZPOL-QL-01', 'ZPOL-RF-02']
+      reranked ['ZPOL-QL-02', 'ZPOL-QL-01', 'ZPOL-RF-03']
     I have two coupon codes, can both be applied to on
-      hybrid   ['ZPOL-PR-01', 'ZPOL-RF-02', 'ZPOL-RF-03']
-      reranked ['ZPOL-PR-01', 'ZPOL-PY-02', 'ZPOL-PY-01']
+      hybrid   ['ZPOL-PR-01', 'ZPOL-RF-02', 'ZPOL-GC-04']
+      reranked ['ZPOL-PR-01', 'ZPOL-PY-02', 'ZPOL-DL-02']
     What does ZPOL-GC-04 say?
-      hybrid   ['ZPOL-PR-01', 'ZPOL-GC-04', 'ZPOL-AC-02']
+      hybrid   ['ZPOL-PR-01', 'ZPOL-GC-04', 'ZPOL-SF-02']
       reranked ['ZPOL-RF-03', 'ZPOL-DL-01', 'ZPOL-SF-02']
     Which form is used for ZF-330 disputes?
-      hybrid   ['ZPOL-RP-07', 'ZPOL-AC-01', 'ZPOL-RF-03']
+      hybrid   ['ZPOL-RP-07', 'ZPOL-RF-01', 'ZPOL-AC-01']
       reranked ['ZPOL-RP-07', 'ZPOL-PR-01', 'ZPOL-DL-02']
     On which weekday do partners receive payouts?
-      hybrid   ['ZPOL-RP-09', 'ZPOL-RP-07', 'ZPOL-PY-01']
+      hybrid   ['ZPOL-RP-09', 'ZPOL-RP-07', 'ZPOL-PY-02']
       reranked ['ZPOL-RP-09', 'ZPOL-RP-07', 'ZPOL-RF-02']
+    Do Gold members pay delivery fee on a 250 rupee or
+      hybrid   ['ZPOL-PR-02', 'ZPOL-PY-02', 'ZPOL-QL-01']
+      reranked ['ZPOL-PR-02', 'ZPOL-PY-02', 'ZPOL-RP-09']
 
-Failure analysis: expected document outside the top 3 after reranking
+Failure analysis: expected document outside the top 3 for at least one method
 
   I never received the paneer roll I paid for, can I get compensated?
-    expected ZPOL-RF-01 at rank 6 after reranking
-    dense 2 | bm25 None | hybrid 2
-    retrieved top 3: ['ZPOL-RF-02', 'ZPOL-RP-09', 'ZPOL-RF-03']
+    expected ZPOL-RF-01 | dense 2 | bm25 8 | hybrid 3 | reranked 6
+    top 3 of dense: ['ZPOL-RP-09', 'ZPOL-RF-01', 'ZPOL-PR-02']
+
+  My food came 40 minutes later than promised, do I get anything?
+    expected ZPOL-DL-01 | dense 6 | bm25 1 | hybrid 3 | reranked 1
+    top 3 of dense: ['ZPOL-QL-01', 'ZPOL-RF-03', 'ZPOL-RF-01']
 
   The delivery partner is not picking up calls
-    expected ZPOL-DL-02 at rank 8 after reranking
-    dense 5 | bm25 None | hybrid 8
-    retrieved top 3: ['ZPOL-PY-02', 'ZPOL-SF-02', 'ZPOL-SF-01']
+    expected ZPOL-DL-02 | dense 5 | bm25 miss | hybrid 10 | reranked 7
+    top 3 of dense: ['ZPOL-SF-01', 'ZPOL-PY-02', 'ZPOL-SF-02']
+
+  I want all my personal data erased
+    expected ZPOL-AC-01 | dense 1 | bm25 miss | hybrid 1 | reranked 1
+    top 3 of dense: ['ZPOL-AC-01', 'ZPOL-RP-07', 'ZPOL-AC-02']
+
+  The dal was spoiled, until when can I complain?
+    expected ZPOL-QL-01 | dense 1 | bm25 miss | hybrid 7 | reranked 1
+    top 3 of dense: ['ZPOL-QL-01', 'ZPOL-RF-03', 'ZPOL-RF-01']
 
   What does ZPOL-GC-04 say?
-    expected ZPOL-GC-04 at rank 9 after reranking
-    dense 10 | bm25 1 | hybrid 2
-    retrieved top 3: ['ZPOL-RF-03', 'ZPOL-DL-01', 'ZPOL-SF-02']
+    expected ZPOL-GC-04 | dense 10 | bm25 1 | hybrid 2 | reranked 9
+    top 3 of dense: ['ZPOL-DL-01', 'ZPOL-SF-02', 'ZPOL-PR-01']

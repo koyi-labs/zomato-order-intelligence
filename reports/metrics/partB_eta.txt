@@ -19,7 +19,7 @@ XGBoost best iteration 185 (186 trees) | val RMSE 4.9664
 Chosen model by validation RMSE: lasso (val RMSE 4.7789)
 FINAL lasso: test RMSE 4.9176 | MAE 3.5317 | R2 0.8888
 Improvement vs baseline: 66.7% (target >=30%: MET)
-Experiment log appended: 14 rows -> experiments\experiment_log.csv
+Experiment log written: 13 candidate runs and 1 FINAL row -> experiments\experiment_log.csv
 Residuals: mean -0.0450 | std 4.9184
 RMSE by city: [('Bengaluru', 4.6189), ('Delhi', 4.7394), ('Hyderabad', 4.9281), ('Mumbai', 4.8216), ('Pune', 5.4666)]
 RMSE by band: [('short', 3.5894), ('medium', 4.199), ('long', 5.5861)]

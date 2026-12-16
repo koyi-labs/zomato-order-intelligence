@@ -50,7 +50,7 @@ costs.
 | Five cancellation approaches | same | train | Defaults, class weights, SMOTE, forest, XGBoost | Stratified 5-fold CV, resampling inside folds | `partB_cancel.txt` |
 | Threshold 0.10, cost 5676.73 | same | train | Default logistic regression | 91 thresholds on out-of-fold probabilities | `partB_cancel.txt`, `models/cancel_threshold.json` |
 | PR-AUC 0.3387, cost 5280.10 | same | test | Same model at 0.10 | One test evaluation | `partB_cancel.txt` |
-| SHAP values | same | test | XGBoost fitted for this task | Exact TreeSHAP | `partB_cancel.txt` |
+| SHAP values | same | test | XGBoost fitted for this task | `shap.TreeExplainer` (`shap` 0.49.1) | `partB_cancel.txt` |
 | PR-AUC 0.2677, cost 5756.69 | `scripts/partB_neural.py` | 80/20, test | 64 and 32 units, 4,673 parameters, threshold 0.58 | Early stopping on validation, then test | `partB_neural.txt` |
 
 ## Part C
@@ -66,13 +66,13 @@ costs.
 | Numbers | Script | Data | Configuration | Method | Saved output |
 | --- | --- | --- | --- | --- | --- |
 | Accuracy 0.73 and 0.74 | `scripts/partD_triage.py` | tickets | Qwen 2.5 0.5B, greedy | Exact label match | `partD_triage.txt` |
-| Accuracy 0.89 (stub) | `scripts/partD_triage.py --stub` | tickets | Keyword rules | Exact label match | `partD_triage_stub.txt` |
-| Hit Rate and MRR | `scripts/partD_retrieval_eval.py` | golden | Dense, BM25, hybrid, reranked | Rank of expected policy, top 10 | `partD_retrieval.txt` |
+| Accuracy 0.89 (stub) | `scripts/partD_triage.py --stub` | tickets | Keyword rules, both prompts | Exact label match | `partD_triage_stub.txt` |
+| Hit Rate and MRR | `scripts/partD_retrieval_eval.py` | golden | Dense (served), BM25, hybrid, reranked | Rank of expected policy, top 10. A miss counts as 0 | `partD_retrieval.txt` |
 | Threshold 0.30, rate 0.8750 | `scripts/partD_oos.py` | golden, out-of-scope | Best cosine similarity | Sweep defined in the assignment | `partD_oos.txt` |
-| 13 of 16 | `scripts/partD_rag_eval.py` | golden | Deployed pipeline | Cited policy equals expected policy | `partD_rag_eval.txt` |
-| Guard precision and recall | `scripts/partD_guardrails.py --model` | 20 prompts, 8 messages, 8 answers | Two rule levels, Qwen for comparison | Counts against labels in the script | `partD_guardrails.txt` |
+| 13 of 16 | `scripts/partD_rag_eval.py` | golden | Deployed pipeline, dense retrieval | Cited policy equals expected policy | `partD_rag_eval.txt` |
+| Guard precision and recall | `scripts/partD_guardrails.py --model` | 20 prompts, 36 development prompts, 24 check prompts, 9 messages, 8 answers | Keywords and rules (served), Qwen for comparison | Counts against labels in the script and in `data/guardrail_*_prompts.json` | `partD_guardrails.txt` |
 | Judge means | `scripts/partD_judge.py` | golden | Rule-based judge | Five fixed rules | `partD_judge.txt` |
-| 1.8750, 3 of 8 | `scripts/partD_human_agreement.py` | 8 answers | One human rater | Mean absolute difference | `partD_human_agreement.txt` |
+| 1.8750, 3 of 8 | `scripts/partD_human_agreement.py` | 8 stored answers | One human rater | Mean absolute difference | `partD_human_agreement.txt` |
 | Setting -6 | `scripts/partD_tune_relevance.py` | development | Cross-encoder | Sweep | `partD_tune_relevance.txt` |
 
 As the assignment requires, the threshold of 0.30 was selected on the golden and out-of-scope questions.
@@ -82,7 +82,7 @@ The combined rate of 0.8750 is therefore not an independent estimate.
 
 | Numbers | Script | Data | Configuration | Method | Saved output |
 | --- | --- | --- | --- | --- | --- |
-| API checks, difference 0 | `tests/api_checks.py` | 5 test orders | Deployed models | API against direct call | `api_checks.txt` |
+| 38 API checks, difference 7.1e-15 | `tests/api_checks.py` | 5 test orders | Deployed models | API against the saved models, loaded separately | `api_checks.txt` |
 | Gates | `mlops/pipeline_gates.py` | train | Deployed models | Fixed limits | `release_gates.txt` |
 | Latency, log counters | `scripts/partE_monitoring_sim.py` | test, 200 requests | API in one process | Nearest-rank percentiles | `partE_monitoring.txt` |
 | KS and PSI | `mlops/drift.py` | train, test | Bins from train | Normal and shifted test set | `partE_drift.txt` |

@@ -23,4 +23,5 @@ Holdout: 15755 train / 3939 test ratings; global-mean RMSE 1.1751, item-based RM
 User 1 top-5: [(71, 2.469), (58, 2.344), (56, 2.289), (46, 2.282), (6, 2.279)]
 User 2 top-5: [(42, 4.782), (68, 4.724), (10, 4.699), (8, 4.68), (59, 4.645)]
 User 3 top-5: [(1, 4.0), (11, 4.0), (12, 4.0), (13, 4.0), (14, 4.0)]
+User 3: mean 2.6667, rated [(2, 2), (28, 4), (39, 2)], neighbors used for the top 5 {1: [28], 11: [28], 12: [28], 13: [28], 14: [28]}, no neighbor for 33 of 77 candidates, 21 candidates share the highest prediction
 Report written: reports\partC_customer_intelligence.md

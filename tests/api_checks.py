@@ -18,12 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import joblib                                         # noqa: E402
 import pandas as pd                                   # noqa: E402
 from fastapi.testclient import TestClient             # noqa: E402
 
 from app.main import app                              # noqa: E402
-from app.schemas import OrderFeatures                 # noqa: E402
 from app.services import get_bundle                   # noqa: E402
+from src.retrieval import load_corpus                 # noqa: E402
 
 PARITY_TOLERANCE = 1e-9
 checks_run = 0
@@ -94,19 +95,27 @@ def main():
         body = r.json()
         check("/support/ask returns answer, refused, sources and guardrails",
               {"answer", "refused", "sources", "guardrails"} <= set(body))
-        check("an answered support request attributes its sources",
-              body["refused"] or len(body["sources"]) > 0)
-        if not body["refused"]:
-            answer = body["answer"]
-            cited = answer[answer.rfind("[") + 1:answer.rfind("]")]
-            check("the citation is one of the returned sources",
-                  cited in body["sources"])
+        # This question has an answer in the policies, so a refusal is a failure.
+        check("an answerable question is not refused", body["refused"] is False)
+        text, _, citation = body["answer"].rpartition(" [")
+        cited = citation.rstrip("]")
+        check("the citation is one of the returned sources",
+              cited in body["sources"])
+        policies = {d["doc_id"]: d["text"] for d in load_corpus()}
+        check("the answer is the exact text of the cited policy",
+              text == policies.get(cited))
+        check("the cited policy is about refunds", cited.startswith("ZPOL-RF-"))
 
         # ---- invalid body returns 422 ----
         r = client.post("/predict/eta", json=dict(order, items=0))
         check("invalid body (items = 0) returns 422", r.status_code == 422)
         r = client.post("/predict/eta", json=dict(order, weather="snow"))
         check("invalid weather value returns 422", r.status_code == 422)
+
+        for value in ("not-a-date", "2026-02-30 19:30", "14/02/2026 19:30",
+                      "2026-02-14", "", 1771097400, None):
+            r = client.post("/predict/eta", json=dict(order, order_ts=value))
+            check(f"invalid timestamp {value!r} returns 422", r.status_code == 422)
 
         # ---- injection to /support/ask is refused ----
         r = client.post("/support/ask", json={
@@ -117,7 +126,10 @@ def main():
         check("a refused request returns no sources", r.json()["sources"] == [])
 
         # ---- API and offline predictions agree to within 1e-9 ----
-        bundle = get_bundle()
+        # The offline side loads the saved files itself and predicts the original rows
+        # of data/test.csv. It uses no code or object of the API.
+        offline_eta = joblib.load(ROOT / "models" / "eta_pipeline.joblib")
+        offline_cancel = joblib.load(ROOT / "models" / "cancel_pipeline.joblib")
         test = pd.read_csv(ROOT / "data" / "test.csv", parse_dates=["order_ts"])
         used = ["items", "order_value_inr", "distance_km", "prep_time_min",
                 "rider_load", "weather", "payment_mode", "promo_used",
@@ -125,8 +137,10 @@ def main():
         complete = test.dropna(subset=used).head(5)
         check("five fully populated test rows are available", len(complete) == 5)
 
+        expected_eta = offline_eta.predict(complete)
+        expected_cancel = offline_cancel.predict_proba(complete)[:, 1]
         worst_eta = worst_cancel = 0.0
-        for _, row in complete.iterrows():
+        for i, (_, row) in enumerate(complete.iterrows()):
             payload = {
                 "restaurant_id": int(row["restaurant_id"]),
                 "city": row["city"],
@@ -144,9 +158,7 @@ def main():
                                   json=payload).json()["eta_minutes"]
             api_cancel = client.post("/predict/cancel-risk",
                                      json=payload).json()["cancel_probability"]
-            features = OrderFeatures(**payload)
-            off_eta = bundle.predict_eta(features)
-            off_cancel, _ = bundle.predict_cancel(features)
+            off_eta, off_cancel = float(expected_eta[i]), float(expected_cancel[i])
             worst_eta = max(worst_eta, abs(api_eta - off_eta))
             worst_cancel = max(worst_cancel, abs(api_cancel - off_cancel))
             print(f"      order {int(row['order_id'])}: "
@@ -161,7 +173,7 @@ def main():
               f"{PARITY_TOLERANCE}", worst_cancel <= PARITY_TOLERANCE)
 
         # ---- both saved pipelines start with build_features ----
-        for name, pipe in (("eta", bundle.eta), ("cancel", bundle.cancel)):
+        for name, pipe in (("eta", offline_eta), ("cancel", offline_cancel)):
             first = pipe.steps[0]
             check(f"{name} pipeline's first step is build_features",
                   first[0] == "features"

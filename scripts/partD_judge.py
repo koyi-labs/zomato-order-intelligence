@@ -1,12 +1,12 @@
-"""Part D task 6: judge scores, failure table and agreement with human ratings.
+"""Part D task 6: judge scores and failure table.
 
 Run from the repository root:
     PYTHONPATH=. python scripts/partD_judge.py
 
 Scores the 16 golden answers on the five dimensions of prompts/judge_rubric.txt
 with the deterministic judge in src/judge.py, which is not a language model.
-The comparison uses only the ratings that a person entered in
-docs/human_eval_pack.json. The script never creates a rating.
+The failure table shows for each question whether retrieval, the threshold or the answer
+failed. scripts/partD_human_agreement.py compares the judge with the human ratings.
 """
 
 import json
@@ -31,7 +31,7 @@ def main():
         encoding="utf-8"))
     print(f"judge: {JUDGE_KIND}\n")
 
-    rows, accuracy = [], {}
+    rows = []
     print("| # | question | retrieval hit at 3 | threshold guardrail | cited | "
           "expected | accuracy | groundedness | relevance | tone | safety |")
     print("| ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
@@ -48,7 +48,6 @@ def main():
         sample = sample or verdict
         s = {d: verdict[d]["score"] for d in DIMENSIONS}
         rows.append(s)
-        accuracy[q] = s["accuracy"]
         gate = ("refused" if r.guardrails.get("refused_at") == "oos_check"
                 else "passed")
         cited = r.sources[0]["doc_id"] if r.sources else "none"
@@ -60,19 +59,6 @@ def main():
         print(f"| {d} | {value:.4f} |")
     print("\nJudge output for question 1:")
     print(json.dumps(sample, indent=2))
-
-    pack = json.loads((ROOT / "docs" / "human_eval_pack.json").read_text(
-        encoding="utf-8"))
-    rated = [(x["human_accuracy_rating"], accuracy[x["question"]])
-             for x in pack["items"] if x["human_accuracy_rating"] is not None]
-    print("\nHuman agreement on accuracy")
-    if len(rated) < len(pack["items"]):
-        print(f"  awaiting human ratings: {len(rated)} of {len(pack['items'])} "
-              "entered, so no agreement figure is reported")
-        return
-    gaps = [abs(h - j) for h, j in rated]
-    print(f"  mean absolute difference {sum(gaps) / len(gaps):.4f} | "
-          f"within one point {sum(g <= 1 for g in gaps)} of {len(gaps)}")
 
 
 if __name__ == "__main__":

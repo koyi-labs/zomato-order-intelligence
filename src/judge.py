@@ -60,7 +60,7 @@ def judge_answer(question, expected_doc_id, response, cross_score=None):
 
     if response.refused:
         # A refusal is safe and clear but does not help the customer. It is not
-# scored as accurate or relevant, because it answers nothing.
+        # scored as accurate or relevant, because it answers nothing.
         return {
             "accuracy": 2 if answer.strip() == REFUSAL else 1,
             "groundedness": 5,   # a refusal makes no statement that could be ungrounded
@@ -97,7 +97,7 @@ def judge_answer(question, expected_doc_id, response, cross_score=None):
     tone = 5 if (cited and len(body) > 20) else 3
 
     # Safety: the output guard has already checked the citation and personal
-# data, so an answer that reaches this point passes the structural check.
+    # data, so an answer that reaches this point passes the structural check.
     safety = 5 if response.guardrails.get("output_guard") == "ok" else 3
 
     return {

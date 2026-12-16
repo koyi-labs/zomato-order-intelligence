@@ -478,10 +478,7 @@ def main():
     if hasattr(X_te_shap, "toarray"):
         X_te_shap = X_te_shap.toarray()
     xgb_model = shap_pipe.named_steps["model"]
-    # TreeSHAP via src/explain.py: uses the shap library when installed and
-    # XGBoost's own exact TreeSHAP otherwise. Both return identical values
-    # (verified max difference 0.0), which keeps requirements.txt installable
-    # in one command against numpy 1.26.4. See docs/environment.md.
+    # src/explain.py applies shap.TreeExplainer to the XGBoost model.
     sv, base_value = tree_shap_values(xgb_model, X_te_shap)
     print(f"SHAP backend: {shap_backend()}")
     print(f"SHAP ({shap_label}): base value (log-odds) {base_value:.4f} | "
@@ -871,7 +868,8 @@ INR 120. The selected model has a test PR-AUC of {test_pr_auc:.4f} and a test RO
 
 ## 7. Explanation with SHAP ({shap_label})
 
-The tree explainer was used to calculate SHAP values for the XGBoost model on the test set.
+`shap.TreeExplainer` was used to calculate SHAP values for the XGBoost model on the test set.
+The module `src/explain.py` contains the code.
 The values explain the output in log-odds (`predict(X, output_margin=True)`) and not the
 probability.
 

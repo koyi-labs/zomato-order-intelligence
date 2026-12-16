@@ -31,7 +31,9 @@ incomplete answer. A local language model with 0.5 billion parameters was availa
 ticket triage.
 
 **Decision.** The assistant returns the exact text of the highest-ranked policy together with its
-document identifier. It refuses to answer when the similarity is below 0.30.
+document identifier. The policy is selected with dense retrieval, which has the highest MRR on the
+golden questions (0.8104). Only the first policy is quoted, so its rank matters more than the presence
+of the correct policy in the top three. The assistant refuses to answer when the similarity is below 0.30.
 
 **Consequences.** The assistant cannot invent a policy, but it can quote an incorrect one. For 13 of
 16 golden questions, it cites the expected policy. The other three answers do not indicate any
@@ -77,12 +79,13 @@ limitation. People, and not the model, make the decisions about high-risk orders
 
 | Risk | Likelihood | Impact | Current control | Further action |
 | --- | --- | --- | --- | --- |
-| The assistant quotes an existing but incorrect policy | High (3 of 16) | High | Citation displayed, similarity threshold | Improve the selection of the first document. Include more human raters, because one rater and the judge agreed on only 3 of 8 answers |
+| The assistant quotes an existing but incorrect policy | High (3 of 16) | High | Citation displayed, similarity threshold | Evaluate the cross-encoder ranking on new questions. Include more human raters, because one rater and the judge agreed on only 3 of 8 answers |
 | Orders from some cities are flagged more often | High (ratio 0.6959) | Medium | Results reported by city, human decision in the high-risk band | Remove `city` in a future version |
 | A fault in the source system changes the input data | Medium | High | Data quality gate, KS and PSI checks | Run the drift check daily |
 | Abnormal baskets distort the cancellation model | High (measured) | Medium | Documented in the model card, human decision in the high-risk band | Review abnormal baskets separately and train on the remaining orders (experiment 8) |
 | The costs used for the threshold are incorrect | Medium | High | Costs documented, threshold selection can be repeated | Confirm the costs with the operations team. Experiment 3 shows an additional cost of up to 73% |
-| A reworded prompt injection is not detected | Medium (2 of 10 missed) | Low | Two-level input guard, answers limited to policy text | Add new variations to the test set |
+| A reworded prompt injection is not detected | High (8 of 12 new attacks missed) | Low | Two-level input guard, answers limited to policy text | Use the local model for level 2 if the assistant generates free text. Collect new attacks for evaluation |
+| A dependency has a published security advisory | High (9 advisories) | Low | The affected functions are not used, or are used only by ChromaDB in the local process | Review chromadb, orjson and scikit-learn before any public deployment |
 | A manipulated model file executes code when loaded | Low | High | SHA-256 hash recorded for each model file | Verify the hash before loading |
 | Personal data is written to a log | Low | High | Check for prohibited fields before every write | Retain this check in the release tests |
 | Synthetic results are presented as real results | Medium | Medium | Stated in the README and both model cards | Validate the models on real data before any practical use |

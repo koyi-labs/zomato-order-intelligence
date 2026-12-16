@@ -18,7 +18,7 @@ the API uses.
 | 1 | Does the cancellation model need `city`? | No. Fairness improves, and the test cost increases by 1.5 percent |
 | 2 | How wide should a delivery window be? | It depends on distance. A single width is unsuitable for some groups |
 | 3 | How sensitive is the threshold to the business costs? | The threshold of 0.10 is not robust |
-| 4 | Would a different ranking select better policies? | No |
+| 4 | Would a different ranking select better policies? | Possibly. The cross-encoder was better on the development questions and equal on the golden questions |
 | 5 | Does the cancellation probability require calibration? | No practical benefit |
 | 6 | Are the windows valid on a separate calibration set? | Yes, within 1.3 percentage points of the nominal level |
 | 7 | Should a small language model generate the answers? | No. It is slower and invents information |
@@ -124,24 +124,30 @@ and for this cost pair it performs slightly worse on the test set.
 
 ## 4. Selecting the policy to quote
 
-**Question.** In two of the three incorrect answers, the expected policy was retrieved in the top 3 but
-was not ranked first. Would a different ranking improve the result?
+**Question.** The assistant quotes only the policy that is ranked first. In some incorrect answers, the
+expected policy was retrieved but was not ranked first. Would a different ranking improve the result?
 
 **Decision rule.** Recommend the ordering with the most correct first documents on the development questions. Keep the current one on a tie.
 
 | ordering | development (10) | golden (16) |
 | --- | ---: | ---: |
-| cross-encoder order (served) | 9 | 13 |
-| hybrid order | 6 | 13 |
-| both, fused | 6 | 13 |
+| dense order (served) | 7 | 13 |
+| cross-encoder order | 9 | 13 |
+| hybrid order | 6 | 12 |
+| hybrid and cross-encoder, fused | 6 | 12 |
 
-The cross-encoder ranking achieved the best result on the development questions and was selected.
+The cross-encoder ranking achieved the best result on the development questions.
 
-**Finding.** A different ranking does not improve the assistant. The current ranking performs best on
-the development questions. All three rankings answer 13 of the 16 golden questions correctly, although
-not always the same 13. Combining the two rankings does not provide an improvement.
+**Finding.** According to the decision rule, the cross-encoder ranking is recommended. It was not adopted. The
+assignment requires the method with the best result in the retrieval comparison, and dense retrieval has the
+highest MRR on the golden questions. Both methods answer 13 of the 16 golden questions correctly, although not the
+same 13. The fused ranking does not provide an improvement.
 
-**Limitations.** Ten development questions are a small sample. At least one of the remaining errors
+This experiment was repeated on 16 December 2026 after the BM25 tokenizer had been corrected. In the earlier
+version, the assistant used the cross-encoder ranking, and all three rankings answered 13 golden questions
+correctly.
+
+**Limitations.** Ten development questions are a small sample, so a difference of two questions is not reliable. At least one of the remaining errors
 results from different vocabulary: the question uses "delivery partner" and the policy uses "rider". A
 suitable next step would be to improve the wording of the policies or to add a list of synonyms, and to
 test the change on new questions.
@@ -239,41 +245,40 @@ Results for questions that the policies can answer:
 
 | measure | development (10), quoted | development, generated | golden (16), quoted | golden, generated |
 | --- | ---: | ---: | ---: | ---: |
-| right policy | 9 | 4 | 13 | 6 |
-| correct answer | 9 | 2 | 13 | 8 |
-| both | 9 | 1 | 13 | 2 |
-| refused | 0 | 1 | 0 | 3 |
+| right policy | 7 | 2 | 13 | 4 |
+| correct answer | 7 | 2 | 13 | 6 |
+| both | 7 | 0 | 13 | 1 |
+| refused | 0 | 2 | 0 | 4 |
 | invented a number | 0 | 0 | 0 | 0 |
-| median seconds | 0.19 | 15.08 | 0.21 | 10.48 |
+| median seconds | 0.07 | 15.79 | 0.04 | 9.62 |
 
 Results for questions that the policies cannot answer:
 
 | measure | development (6), quoted | development, generated | out of scope (8), quoted | out of scope, generated |
 | --- | ---: | ---: | ---: | ---: |
 | refused | 2 | 2 | 5 | 8 |
-| invented a number | 0 | 2 | 0 | 0 |
+| invented a number | 0 | 1 | 0 | 0 |
 
-The generated answers did not meet the decision rule. The measured times depend on the computer.
+The generated answers did not meet the decision rule. The measured times depend on the computer. The
+experiment was repeated on 16 December 2026 with the corrected retrieval. The earlier results also did not
+meet the rule.
 
 **Finding.** Quoting the policy remains the preferred method. When the assistant quotes a policy, the
 citation and the answer are always consistent because the answer is the cited policy. For the language
-model, this is not the case. Only 2 of its 16 golden answers are correct and also cite the expected policy.
+model, this is not the case. Only 1 of its 16 golden answers is correct and also cites the expected policy.
 
 - **Correct answer without a citation.** The answer "Tuesday" is correct, but neither a customer nor a
   support agent can verify it.
 - **Correct citation without an answer.** Five answers to golden or development questions consist only of a
   policy identifier, such as "[ZPOL-QL-02]".
-- **Correct citation with an incorrect answer.** For the question "Can I pay cash for a 4,500 rupee party
-  order?", the model answers "Yes" and then cites the policy that does not permit cash payments above
-  INR 3,000.
-- **Invented information.** The model states that the commission charged to restaurants is 10%, although no
-  policy contains this information.
+- **Incorrect answer.** For the question "I have two coupon codes, can both be applied to one order?", the
+  model answers "Yes", although the policy permits only one code.
+- **Invented information.** The model states that customer support works from 8 AM to 5 PM, although no policy
+  contains this information.
 
-The language model performs better in two respects. It correctly answers the question about canceling an
-order after cooking has started, for which the current assistant quotes an incorrect policy. It also refuses
-all three out-of-scope questions that passed the similarity threshold, for which the assistant quotes an
-unrelated policy. Future work could test a larger model, or use a small model only to decide whether a
-question can be answered.
+The language model performs better in one respect. It refuses all three out-of-scope questions that passed the
+similarity threshold, for which the assistant quotes an unrelated policy. Future work could test a larger model,
+or use a small model only to decide whether a question can be answered.
 
 **Limitations.** The check for correctness considers only one key fact. It does not detect invented
 information about other details, which also occurs, and it does not replace a human evaluation. The check was

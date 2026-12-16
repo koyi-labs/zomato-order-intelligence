@@ -51,12 +51,14 @@ E3,"miss 240, flag 15",threshold,0.06
 E3,"miss 240, flag 15",extra share,0.0934
 E3,"miss 240, flag 30",threshold,0.1
 E3,"miss 240, flag 30",extra share,0.0
-E4,cross-encoder order (served),development correct first,9.0
-E4,cross-encoder order (served),golden correct first,13.0
+E4,dense order (served),development correct first,7.0
+E4,dense order (served),golden correct first,13.0
+E4,cross-encoder order,development correct first,9.0
+E4,cross-encoder order,golden correct first,13.0
 E4,hybrid order,development correct first,6.0
-E4,hybrid order,golden correct first,13.0
-E4,"both, fused",development correct first,6.0
-E4,"both, fused",golden correct first,13.0
+E4,hybrid order,golden correct first,12.0
+E4,"hybrid and cross-encoder, fused",development correct first,6.0
+E4,"hybrid and cross-encoder, fused",golden correct first,12.0
 E5,served,training Brier score,0.055
 E5,"served, sigmoid",training Brier score,0.0549
 E5,"served, isotonic",training Brier score,0.0551
@@ -163,16 +165,16 @@ E8,served,"test cost per 1,000, normal orders only",5319.104
 E8,without abnormal baskets,"test cost per 1,000, normal orders only",5338.1234
 E8,served,mean risk given to abnormal test baskets,0.0591
 E8,without abnormal baskets,mean risk given to abnormal test baskets,1.0
-E7,"development, answerable","right policy, quoted",9
-E7,"development, answerable","right policy, generated",4
-E7,"development, answerable","correct answer, quoted",9
+E7,"development, answerable","right policy, quoted",7
+E7,"development, answerable","right policy, generated",2
+E7,"development, answerable","correct answer, quoted",7
 E7,"development, answerable","correct answer, generated",2
-E7,"development, answerable","both, generated",1
+E7,"development, answerable","both, generated",0
 E7,"development, answerable","refused, quoted",0
-E7,"development, answerable","refused, generated",1
+E7,"development, answerable","refused, generated",2
 E7,"development, answerable",invented a number,0
-E7,"development, answerable","median seconds, quoted",0.19
-E7,"development, answerable","median seconds, generated",15.08
+E7,"development, answerable","median seconds, quoted",0.07
+E7,"development, answerable","median seconds, generated",15.79
 E7,"development, unanswerable","right policy, quoted",0
 E7,"development, unanswerable","right policy, generated",0
 E7,"development, unanswerable","correct answer, quoted",0
@@ -180,19 +182,19 @@ E7,"development, unanswerable","correct answer, generated",0
 E7,"development, unanswerable","both, generated",0
 E7,"development, unanswerable","refused, quoted",2
 E7,"development, unanswerable","refused, generated",2
-E7,"development, unanswerable",invented a number,2
-E7,"development, unanswerable","median seconds, quoted",0.18
-E7,"development, unanswerable","median seconds, generated",9.9
+E7,"development, unanswerable",invented a number,1
+E7,"development, unanswerable","median seconds, quoted",0.05
+E7,"development, unanswerable","median seconds, generated",11.55
 E7,golden,"right policy, quoted",13
-E7,golden,"right policy, generated",6
+E7,golden,"right policy, generated",4
 E7,golden,"correct answer, quoted",13
-E7,golden,"correct answer, generated",8
-E7,golden,"both, generated",2
+E7,golden,"correct answer, generated",6
+E7,golden,"both, generated",1
 E7,golden,"refused, quoted",0
-E7,golden,"refused, generated",3
+E7,golden,"refused, generated",4
 E7,golden,invented a number,0
-E7,golden,"median seconds, quoted",0.21
-E7,golden,"median seconds, generated",10.48
+E7,golden,"median seconds, quoted",0.04
+E7,golden,"median seconds, generated",9.62
 E7,out of scope,"right policy, quoted",0
 E7,out of scope,"right policy, generated",0
 E7,out of scope,"correct answer, quoted",0

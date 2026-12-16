@@ -1,28 +1,21 @@
-"""Relevance checks for the support assistant.
+"""Relevance functions of the support assistant.
 
-An answer can be an exact quotation with a valid citation and still not address
-the question. For example, the question "I never received the paneer roll I paid
-for" once returned the payout policy for restaurant partners. Groundedness shows
-only that the text comes from a document and not that the document answers the
-question.
+An answer can be an exact quotation with a valid citation and still not address the
+question. Groundedness shows only that the text comes from a document and not that
+the document answers the question. This module provides three functions:
 
-Three mechanisms address this problem, in this order:
+1. `find_doc_id` finds a policy identifier in the question, so that the policy can be
+   looked up directly.
+2. `rerank` sorts documents with a cross-encoder, which processes the question and the
+   document together. It is the fourth retrieval method in Part D task 3. The model
+   `cross-encoder/ms-marco-MiniLM-L-6-v2` is free, has a size of about 90 MB and runs
+   on a CPU without an API key.
+3. `score_pairs` returns the scores of the cross-encoder. The optional relevance
+   threshold and the judge use them.
 
-1. **Direct identifier search.** If the question contains a policy identifier,
-   the policy is looked up directly. This rule depends on the form of the question
-   and does not contain a fixed answer.
-
-2. **Relevance score from a cross-encoder.** A bi-encoder processes the question
-   and the document separately and compares their vectors. A cross-encoder
-   processes both together and estimates whether the document answers the
-   question. The model `cross-encoder/ms-marco-MiniLM-L-6-v2` is free, has a size
-   of about 90 MB and runs on a CPU without an API key.
-
-3. **Relevance threshold.** If the highest cross-encoder score is below a
-   threshold, the assistant does not answer. This option is disabled by default.
-
-The threshold was selected on `data/dev_questions.json`. The golden questions and
-the out-of-scope questions were not used for this decision.
+The threshold was selected on `data/dev_questions.json`. The golden questions and the
+out-of-scope questions were not used for this decision. The API does not use the
+threshold.
 """
 
 import re
@@ -67,7 +60,3 @@ def rerank(question, docs):
     scores = score_pairs(question, docs)
     order = sorted(range(len(docs)), key=lambda i: -scores[i])
     return [docs[i] for i in order], [scores[i] for i in order]
-
-
-def is_answerable(best_score, threshold=ANSWERABILITY_THRESHOLD):
-    return best_score >= threshold

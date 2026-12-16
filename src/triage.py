@@ -46,13 +46,28 @@ def parse_label(raw):
     return label
 
 
-def classify_ticket(text, prompt, model):
+_default_model = None
+
+
+def default_model():
+    """Load the language model for the first ticket and reuse it afterward."""
+    global _default_model
+    if _default_model is None:
+        from src.llm import load_backend
+        _default_model, _ = load_backend()
+    return _default_model
+
+
+def classify_ticket(text, prompt, model=None):
     """Classify one ticket. Returns (label, error), and one of the two is None.
 
-    `prompt` is a template containing the placeholder {ticket}. The ticket text
-    is substituted rather than concatenated so the prompt's instructions always
-    precede the untrusted ticket content.
+    `prompt` is a template that contains the placeholder {ticket}. The ticket text
+    replaces the placeholder, so the instructions always precede the text of the
+    customer. `classify_ticket(text, prompt)` is sufficient. The local model is loaded
+    with the first call and reused. The optional argument `model` selects a different
+    backend, such as the stub.
     """
+    model = model or default_model()
     filled = prompt.replace("{ticket}", text)
     raw = model.generate(filled)
     try:

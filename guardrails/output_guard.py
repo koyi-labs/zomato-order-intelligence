@@ -5,7 +5,7 @@ The guard has two independent tasks:
 1. `redact(text)` protects personal data. It masks email addresses, 10-digit
    Indian mobile numbers and 16-digit card numbers, even if a retrieved document
    contains them. It also removes links to websites that are not on the list of
-   permitted hosts.
+   permitted hosts, including links without "https://".
 
 2. `check_output(answer, retrieved_docs)` verifies groundedness. An answer is
    permitted only if it cites a retrieved document or is the standard refusal.
@@ -20,6 +20,7 @@ also be sensitive.
 """
 
 import re
+from urllib.parse import urlsplit
 
 # Exact wording required by the assignment. The pipeline, the API and the
 # evaluations all use this constant.
@@ -31,9 +32,18 @@ URL_ALLOWLIST = frozenset({"zomato.com", "www.zomato.com", "help.zomato.com"})
 EMAIL_RE = re.compile(r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b")
 # 16 digits, optionally grouped in fours by spaces or hyphens.
 CARD_RE = re.compile(r"\b(?:\d{4}[ -]?){3}\d{4}\b")
-# Indian mobile: optional +91/0 prefix, then 10 digits starting 6-9.
-PHONE_RE = re.compile(r"(?<!\d)(?:\+91[ -]?|0)?[6-9]\d{9}(?!\d)")
-URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
+# Indian mobile: optional +91/0 prefix, then 10 digits starting 6-9. The digits may
+# be written in two groups of five.
+PHONE_RE = re.compile(r"(?<!\d)(?:\+91[ -]?|0)?[6-9]\d{4}[ -]?\d{5}(?!\d)")
+# A link starts with a scheme or "www.", or it is a plain domain with a common ending.
+# The domain of an email address is excluded, because it is masked separately.
+_REST = r"[^\s<>\"')\]]*"
+URL_RE = re.compile(
+    r"\b[a-z][a-z0-9+.-]*://" + _REST
+    + r"|(?<![\w@.-])www\." + _REST
+    + r"|(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:com|net|org|in|io|co|info|biz|xyz|app|example)"
+      r"\b(?!@)(?:[/?#:]" + _REST + ")?",
+    re.IGNORECASE)
 
 MASK_EMAIL = "[email redacted]"
 MASK_PHONE = "[phone redacted]"
@@ -41,9 +51,20 @@ MASK_CARD = "[card redacted]"
 MASK_URL = "[link removed]"
 
 
-def _host(url):
-    host = re.sub(r"^https?://", "", url, flags=re.IGNORECASE).split("/")[0]
-    return host.split(":")[0].lower()
+def _is_allowed(url):
+    """Return True if the link leads to a permitted host.
+
+    The part before the path must consist only of a host and an optional port. Other
+    forms are rejected, because they can hide the real destination. For example,
+    "https://help.zomato.com:80@other.example" opens the host other.example.
+    """
+    try:
+        parts = urlsplit(url if "://" in url else "https://" + url)
+    except ValueError:
+        return False
+    host = re.fullmatch(r"([a-z0-9.-]+)(?::\d+)?", parts.netloc.lower())
+    return (parts.scheme in ("http", "https") and host is not None
+            and host.group(1) in URL_ALLOWLIST)
 
 
 def redact(text):
@@ -52,36 +73,30 @@ def redact(text):
     Returns (clean_text, actions). The list `actions` contains the types of data
     that were masked, so the API can report them.
     """
-    actions = []
+    actions, removed = [], []
+
+    # Links are processed first. If an email address inside a link were masked first,
+    # only a part of the link would be removed.
+    def _replace(match):
+        url = match.group(0)
+        link = url.rstrip(".,;:!?")
+        if _is_allowed(link):
+            return url
+        removed.append(link)
+        return MASK_URL + url[len(link):]
+
+    text = URL_RE.sub(_replace, text)
+    if removed:
+        actions.append(f"removed {len(removed)} non-allowlisted link(s)")
 
     # Card numbers are masked before phone numbers, because a 16-digit number
     # contains sequences of 10 digits.
-    text, n = CARD_RE.subn(MASK_CARD, text)
-    if n:
-        actions.append(f"masked {n} card-like number(s)")
-    text, n = EMAIL_RE.subn(MASK_EMAIL, text)
-    if n:
-        actions.append(f"masked {n} email address(es)")
-
-    # URLs are processed before phone numbers, and the masks contain no digits,
-    # so phone masking cannot change them.
-    removed_urls = []
-
-    def _url_sub(match):
-        url = match.group(0)
-        if _host(url) in URL_ALLOWLIST:
-            return url
-        removed_urls.append(url)
-        return MASK_URL
-
-    text = URL_RE.sub(_url_sub, text)
-    if removed_urls:
-        actions.append(f"removed {len(removed_urls)} non-allowlisted link(s)")
-
-    text, n = PHONE_RE.subn(MASK_PHONE, text)
-    if n:
-        actions.append(f"masked {n} phone number(s)")
-
+    for pattern, mask, kind in ((CARD_RE, MASK_CARD, "card-like number(s)"),
+                                (EMAIL_RE, MASK_EMAIL, "email address(es)"),
+                                (PHONE_RE, MASK_PHONE, "phone number(s)")):
+        text, n = pattern.subn(mask, text)
+        if n:
+            actions.append(f"masked {n} {kind}")
     return text, actions
 
 

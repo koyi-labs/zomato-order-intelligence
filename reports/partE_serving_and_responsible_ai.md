@@ -16,10 +16,21 @@ The application in `app/main.py` provides access to both Part B models and the P
 | `POST /support/ask` | `answer`, `refused`, `sources`, guardrail decisions |
 
 Both saved pipelines begin with `build_features`, so training and serving use the same code. The
-restaurant frequencies are stored in the model file. The script `tests/api_checks.py` performs 29
+restaurant frequencies are stored in the model file. The script `tests/api_checks.py` performs 38
 checks, and all of them pass. They cover valid requests, a 422 response when `items` equals 0, the
-refusal of a prompt injection, and the agreement between API and offline predictions for five test
-orders. The largest difference is 0, within the permitted limit of 1e-9.
+refusal of a prompt injection, a support answer that matches the cited policy, and the agreement between
+API and offline predictions for five test orders. For the offline predictions, the script loads the saved
+model files directly and does not use the code of the API. The largest difference is 7.1e-15 minutes for
+delivery time and 1.1e-16 for the cancellation probability, within the permitted limit of 1e-9.
+
+The order timestamp must be a valid date and time, such as `2026-02-14 19:30`. Other values, such as a date
+without a time, an impossible date or a number, receive a 422 response. Earlier, some of these values were
+accepted or caused a server error.
+
+During testing, the process occasionally ended with a memory access error. The cause was the order in which
+the native libraries were loaded, because an earlier step had prevented the embedding model from being loaded
+first. The startup function in `src/runtime.py` now loads the components in a fixed order. After this
+correction, the complete test suite of 62 tests passed in five consecutive runs.
 
 ## 2. Packaging
 
@@ -45,7 +56,8 @@ The script `mlops/pipeline_gates.py` checks the quality of the data, the models 
 | Copy of the training data with `distance_km` constant | blocked: `distance_km` and `distance_band` are constant | 1 |
 
 The minimum share of 5 percent for the minority class is configurable. Cancellations represent only
-about 6.5 percent of the orders, so a stricter limit could reject valid data.
+about 6.5 percent of the orders, so a stricter limit could reject valid data. The gate uses the smaller of
+the two class shares, so it also detects data in which nearly all orders are canceled.
 
 ## 4. Logging and metrics
 
@@ -63,14 +75,15 @@ following latencies are in milliseconds.
 
 | endpoint | n | p50 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |
-| /predict/eta | 90 | 19.585 | 32.760 | 46.719 |
-| /predict/cancel-risk | 90 | 20.480 | 26.943 | 31.373 |
-| /support/ask | 20 | 160.329 | 228.562 | 246.178 |
+| /predict/eta | 90 | 24.654 | 31.610 | 37.659 |
+| /predict/cancel-risk | 90 | 26.725 | 46.124 | 63.141 |
+| /support/ask | 20 | 55.869 | 130.295 | 145.857 |
 
-Across all 200 requests, the P50 latency was 21.039 ms, the P95 latency was 160.329 ms and the P99
-latency was 188.958 ms. These values come from the saved run in
+Across all 200 requests, the P50 latency was 26.712 ms, the P95 latency was 56.510 ms and the P99
+latency was 96.780 ms. These values come from the saved run in
 `reports/metrics/partE_monitoring.txt`. Latency also depends on other activity on the computer. An
-earlier run, documented in the verification log, had a P50 of 13.875 ms and a P99 of 224.742 ms. P99
+earlier run, documented in the verification log, had a P50 of 13.875 ms and a P99 of 224.742 ms. At that
+time, the assistant also ran the cross-encoder for each question. P99
 is more informative than the average because an average can conceal the slow requests that some
 customers experience. In this simulation, the slowest requests were support questions.
 
@@ -279,9 +292,8 @@ reported because they provide different information. With thousands of orders, t
 a small p-value for a difference that has no practical importance, whereas PSI measures the size of the
 change.
 
-**Interpretation.** The median latency is about 20 ms for the prediction endpoints and about eight times
-higher for the support assistant. The probable reason is that each support question is processed by two
-neural networks. The API predictions are identical to the offline predictions. The fairness analysis
+**Interpretation.** The median latency is about 25 ms for the prediction endpoints and about twice as high
+for the support assistant. The probable reason is that the embedding model processes each support question. The API predictions equal the offline predictions within 1e-9. The fairness analysis
 identified a problem that was not visible in the performance metrics.
 
 **Business implications.** The response times are suitable for interactive use on this computer, but

@@ -20,12 +20,10 @@ identifier. It requires no download or API key and cannot invent a policy, becau
 the complete answer comes from a retrieved document. It also cannot paraphrase or
 combine policies, which is reported as a limitation.
 
-**Retrieval.** By default, a cross-encoder reorders the hybrid candidates. The
-hybrid method has the highest Hit Rate at 3 and MRR of the four methods on the
-golden questions. For the final answers, the dense, hybrid and reranked methods all
-cite the expected policy for 13 of 16 questions, because the cross-encoder selects
-the first document from ten candidates in each case. The results are in
-reports/partD_support_assistant.md.
+**Retrieval.** The answer uses the policies in the order of one retrieval method,
+DEFAULT_METHOD. No second ranking step follows, so the method that answers questions
+is the same method that Part D task 3 evaluates. The reason for the choice is given
+next to the constant.
 """
 
 import re
@@ -37,11 +35,11 @@ from src.runtime import preload, support_unavailable
 
 preload()
 
-from guardrails.input_guard import SELF_HARM_RESPONSE, detect  # noqa: E402
-from guardrails.output_guard import REFUSAL, guard_output      # noqa: E402
-from src.relevance import (                                    # noqa: E402
-    ANSWERABILITY_THRESHOLD, find_doc_id, rerank, score_pairs,
+from guardrails.input_guard import (                          # noqa: E402
+    SELF_HARM_RESPONSE, check_self_harm, detect,
 )
+from guardrails.output_guard import REFUSAL, guard_output      # noqa: E402
+from src.relevance import find_doc_id, score_pairs            # noqa: E402
 from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 
 # Selected by scripts/partD_oos.py with the rule in the assignment: the highest
@@ -51,23 +49,13 @@ from src.retrieval import load_corpus, retrieve, top_score     # noqa: E402
 # out-of-scope questions are refused.
 OOS_THRESHOLD = 0.30
 
-# The relevance threshold is disabled by default. It was selected on the
-# development set (-6.0). On the golden set, it increases the precision among
-# answered questions from 0.8125 to 0.9091 but refuses 5 of 16 answerable
-# questions. The overall rate of correct citations therefore decreases from 0.8125
-# to 0.6250. The option relevance_threshold=ANSWERABILITY_THRESHOLD enables it. The
-# development set of 16 questions was probably too small to select the threshold
-# reliably. The threshold was not changed to fit the golden set.
-GATE_DISABLED = -1e9
-
-# Determines whether the cross-encoder reorders the candidates before the cited
-# document is selected. Both options were evaluated on the golden set
-# (docs/verification_log.md).
-USE_CROSS_ENCODER = True
-DEFAULT_METHOD = "hybrid"
+# Selected with the results of scripts/partD_retrieval_eval.py. The hybrid method has
+# the highest Hit Rate at 3 (0.8750), and dense retrieval has the highest MRR
+# (0.8104). The assistant quotes only the first policy, so the position of the
+# expected policy matters and not only its presence in the top three. MRR measures
+# the position, and dense retrieval is therefore used.
+DEFAULT_METHOD = "dense"
 DEFAULT_K = 3
-# Number of candidates that the cross-encoder receives.
-CANDIDATE_POOL = 10
 MAX_QUESTION_CHARS = 2000
 RAG_PROMPT = (Path(__file__).resolve().parent.parent / "prompts"
               / "rag_answer.txt").read_text(encoding="utf-8")
@@ -134,9 +122,13 @@ def validate_question(question):
 
 def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
                     oos_threshold=OOS_THRESHOLD, docs=None,
-                    relevance_threshold=GATE_DISABLED,
-                    use_cross_encoder=USE_CROSS_ENCODER):
-    """Run the complete pipeline. Invalid input leads to a refusal and not an error."""
+                    relevance_threshold=None):
+    """Run the complete pipeline. Invalid input leads to a refusal and not an error.
+
+    `relevance_threshold` enables the optional relevance check with a cross-encoder.
+    The API does not use it, because it refuses too many answerable questions
+    (scripts/partD_rag_eval.py).
+    """
     guardrails = {
         "input_guard": None,
         "oos_check": None,
@@ -145,6 +137,18 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         "redactions": [],
     }
 
+    # A message about self-harm always receives the supportive response, even if it
+    # is too long or also contains a card number or a blocked phrase. The response has
+    # no citation, so it is returned before the output guard, which requires one.
+    if isinstance(question, str) and check_self_harm(question):
+        guardrails["input_guard"] = "self-harm support"
+        guardrails["refused_at"] = "self_harm_support"
+        return SupportResponse(
+            answer=SELF_HARM_RESPONSE, refused=True,
+            refusal_reason="self-harm support response issued",
+            sources=[], guardrails=guardrails,
+        )
+
     ok, reason = validate_question(question)
     if not ok:
         guardrails["input_guard"] = f"validation failed: {reason}"
@@ -152,16 +156,6 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
 
     verdict = detect(question)
     guardrails["input_guard"] = verdict["reason"]
-    if verdict["reason"] == "self-harm support":
-        # The supportive response is neither a refusal nor a policy answer. It has
-        # no citation, so it is returned before the output guard, which requires
-        # one.
-        guardrails["refused_at"] = "self_harm_support"
-        return SupportResponse(
-            answer=SELF_HARM_RESPONSE, refused=True,
-            refusal_reason="self-harm support response issued",
-            sources=[], guardrails=guardrails,
-        )
     if not verdict["allowed"]:
         # The refusal is returned before retrieval, so a blocked request does
         # not reach the index or the generator.
@@ -183,56 +177,28 @@ def answer_question(question, method=DEFAULT_METHOD, k=DEFAULT_K,
         return resp
     guardrails["oos_check"] = f"in scope: {confidence:.4f} >= {oos_threshold}"
 
-    # If the question contains a policy identifier, the policy is looked up
-    # directly. This rule depends on the form of the question and does not
-    # contain a fixed answer.
+    retrieved = retrieve(question, k=k, method=method, docs=docs)
+    # A policy identifier in the question is looked up directly. This rule depends on
+    # the form of the question and does not contain a fixed answer.
     quoted_id = find_doc_id(question)
-    lookup_hit = [d for d in docs if d["doc_id"] == quoted_id] if quoted_id else []
+    lookup_hit = [d for d in docs if d["doc_id"] == quoted_id]
+    relevance_score = None
     if lookup_hit:
-        retrieved = lookup_hit + [
-            d for d in retrieve(question, k=k, method=method, docs=docs)
-            if d["doc_id"] != quoted_id
-        ][: max(k - 1, 0)]
+        others = [d for d in retrieved if d["doc_id"] != quoted_id]
+        retrieved = (lookup_hit + others)[:k]
         guardrails["relevance"] = f"explicit document-id lookup: {quoted_id}"
-        relevance_score = None
-    else:
-        candidates = retrieve(question, k=CANDIDATE_POOL, method=method, docs=docs)
-        if not candidates:
-            guardrails["output_guard"] = "no documents retrieved"
-            resp = _refuse("no policy documents matched the question",
-                           "retrieval", guardrails)
-            resp.confidence = confidence
-            return resp
-        # Relevance check: a bi-encoder measures whether the topics are similar. A
-    # cross-encoder estimates whether the document answers the question.
-        if use_cross_encoder:
-            ordered, scores = rerank(question, candidates)
-            relevance_score = scores[0]
-            guardrails["relevance"] = (
-                f"cross-encoder best score {relevance_score:.4f}"
-            )
-        else:
-            # Keep the order of the retrieval method. The relevance score is
-        # calculated for the report only.
-            ordered = candidates
-            relevance_score = score_pairs(question, candidates[:1])[0]
-            guardrails["relevance"] = (
-                f"retriever order kept, relevance {relevance_score:.4f}"
-            )
+    elif retrieved and relevance_threshold is not None:
+        relevance_score = score_pairs(question, retrieved[:1])[0]
+        guardrails["relevance"] = f"cross-encoder score {relevance_score:.4f}"
         if relevance_score < relevance_threshold:
-            guardrails["relevance"] = (
-                f"not answerable: cross-encoder best score "
-                f"{relevance_score:.4f} < {relevance_threshold}"
-            )
+            guardrails["relevance"] += f" < {relevance_threshold}"
             resp = _refuse(
                 "the help center does not contain an answer to this question",
                 "relevance", guardrails)
             resp.confidence = confidence
             return resp
-        retrieved = ordered[:k]
 
-    if not retrieved:
-        guardrails["output_guard"] = "no documents retrieved"
+    if not retrieved:                  # possible only with BM25
         resp = _refuse("no policy documents matched the question", "retrieval",
                        guardrails)
         resp.confidence = confidence

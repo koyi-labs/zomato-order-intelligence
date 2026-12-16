@@ -86,7 +86,7 @@ anomaly rate of 120 in 11,960 orders, which explains the high precision and reca
 | 0.01 | 120 | 117 | 0.9750 | 0.9750 | 0.9750 |
 | 0.02 | 240 | 120 | 0.5000 | 1.0000 | 0.6667 |
 
-**Deployment recommendation.** Deploy the z-score rule. It has the highest F1 score in the table (1.0000 compared with 0.9750) and is the easiest detector to explain. A z-score rule can fail when the data is strongly skewed or when extreme values inflate the mean and standard deviation used to judge them (masking). Both conditions exist here. Order value has a skewness of 10.58, and the injected baskets inflate its standard deviation to INR 2,721. The rule succeeds only because those baskets are far above the limit of about INR 9,184. A fraudulent basket of INR 6,000 would not be detected. Also run the isolation forest to produce a weekly review list, and adopt it if smaller abnormal baskets appear.
+**Deployment recommendation.** Deploy the z-score rule. It has the highest F1 score in the table (1.0000 compared with 0.9750) and is the easiest detector to explain. A z-score rule can fail when the data is strongly skewed or when extreme values inflate the mean and standard deviation used to judge them (masking). Both conditions exist here. Order value has a skewness of 10.58, and the injected baskets inflate its standard deviation to INR 2,721. The rule succeeds only because those baskets are far above the limit of about INR 9,184. An abnormal basket of INR 6,000 would not be detected. The isolation forest could be tested on smaller abnormal baskets before any change.
 
 ## 4. Restaurant recommender
 
@@ -117,9 +117,17 @@ ratings for each user, excluding restaurants that the user has already rated:
 | 2 | 42 (4.782), 68 (4.724), 10 (4.699), 8 (4.680), 59 (4.645) |
 | 3 | 1 (4.000), 11 (4.000), 12 (4.000), 13 (4.000), 14 (4.000) |
 
-The list for user 3 shows the effect of the fallback rule. Every candidate has the same
-predicted rating, so the order is determined only by restaurant ID. This user has too few
-useful neighbors, and the list is not a personalized ranking.
+The list for user 3 needs an explanation. This user rated only three restaurants:
+restaurant 2 with 2, restaurant 28 with 4, restaurant 39 with 2. The mean rating is therefore 2.667, and the centered
+rating of restaurant 28 is 4 - 2.667 = +1.333. For each of the five restaurants in the list,
+restaurant 28 is the only rated neighbor with a positive similarity. With a single neighbor, the
+similarity appears in both the numerator and the denominator and cancels out. The prediction is
+2.667 + 1.333 = 4.000. The predictions are therefore not the fallback value. The fallback, which is
+the user's mean of 2.667, applies to the 33 of 77 candidates without a positive neighbor. In total,
+21 candidates share the highest prediction of 4.000, and the tie-break rule selects those with
+the smallest IDs. The five restaurants match the reference list in the assignment. However, the assignment
+describes 4.0 as the user's mean, which does not agree with the ratings in the generated file.
+The list depends on one rating and is not a reliable personalized ranking.
 
 ### Discussion
 
@@ -138,6 +146,12 @@ because its limit is based on the central part of a skewed distribution. The iso
 considers five variables, which is helpful only when the combination of values is unusual.
 The injected baskets do not test this ability, so the result does not show which detector is
 better in general.
+
+The perfect score of the z-score rule must be interpreted with caution. The anomalies are
+synthetic, and there is a wide gap between the two groups. The largest ordinary order value is INR
+2,738, whereas the smallest injected value is INR 14,264. Any limit between these
+two values would give the same result. Real abnormal orders would probably overlap with ordinary
+orders, and no detector should be expected to reach a precision and recall of 1.0 in practice.
 
 **Recommender.** The item-based method has the lower prediction error. Although about 92%
 of the matrix is empty, the ratings cover only a small number of restaurants. Each restaurant

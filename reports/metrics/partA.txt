@@ -1,4 +1,5 @@
 Raw rows: 12400
+Raw file: 1491 missing cells in 1432 rows (59 rows have at least two); 5219 consistency defects in 4574 rows (619 rows have at least two)
 Cleaned rows: 11960
   Raw: rows=12400, missing_cells=1245
   1. Remove exact duplicates: rows=12000, missing_cells=1200

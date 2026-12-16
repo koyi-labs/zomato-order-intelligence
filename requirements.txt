@@ -11,16 +11,10 @@
 # require numpy<2. A newer version could make the saved models unusable and
 # change the reported results.
 #
-# Note on shap: the package is not included. Every shap release from 0.50 onward
-# requires numpy>=2. Version 0.49.1 does not, but it cannot read XGBoost 3.x
-# models and fails with "ValueError: could not convert string to float:
-# '[5.0333333E-1]'". The module src/explain.py therefore uses the shap library if
-# it is installed and the exact TreeSHAP method of XGBoost (pred_contribs=True)
-# otherwise. Both methods returned identical values in a test. The details are in
+# Note on shap: 0.49.1 is the newest release that supports numpy<2. Every release
+# from 0.50 onward requires numpy>=2. The module src/explain.py adapts one value
+# so that this release can read XGBoost 3.x models. The details are in
 # docs/environment.md.
-#
-# Optional installation of the shap library (identical values, additional plots):
-#     pip install --no-deps shap==0.54.1 slicer numba
 #
 # Note on torch: version 2.15.0 can be installed from PyPI. The smaller CPU
 # version is available at https://download.pytorch.org/whl/cpu.
@@ -30,6 +24,7 @@ scipy==1.11.4
 scikit-learn==1.3.2
 xgboost==3.4.1
 joblib==1.6.0
+shap==0.49.1
 imbalanced-learn==0.13.0
 torch==2.15.0
 # Part D: embeddings, cross-encoder, vector store and the local triage model.

@@ -414,7 +414,9 @@ A stratified 20% of the training set is held out for validation with seed 42. Th
 training portion contains {r['n_sub']} rows ({r['n_sub_pos']} canceled), and the validation set
 contains {r['n_val']} rows ({r['n_val_pos']} canceled). Restaurant frequencies,
 imputation values, scaling parameters and categories are learned from the training portion
-only. Validation rows are therefore not used to fit the network or its preprocessing. They
+only. The preprocessing steps are the same as in Stage 2, but they are fitted again on the training
+portion, because the saved Stage 2 pipeline was fitted on all training orders, including these
+validation orders. Validation rows are therefore not used to fit the network or its preprocessing. They
 determine only the learning rate schedule, the stopping epoch and the threshold. The input has
 {r['input_dim']} dimensions, of which {len(NUMERIC_FEATURES)} are numeric and
 {r['input_dim'] - len(NUMERIC_FEATURES)} are one-hot encoded. The test set is evaluated once, at the end.

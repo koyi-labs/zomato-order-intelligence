@@ -72,13 +72,13 @@ def data_quality_gate(train_path):
     train = pd.read_csv(train_path, parse_dates=["order_ts"])
 
     # The saved pipelines perform the imputation, so the gate checks the
-# output of the pipeline and not the original data.
+    # output of the pipeline and not the original data.
     eta = joblib.load(ROOT / "models" / "eta_pipeline.joblib")
     features = eta.named_steps["features"].transform(train)
     model_columns = [c for c in NUMERIC_FEATURES + CATEGORICAL_FEATURES
                      if c in features.columns]
     # The preprocessing step requires the output of the feature engineering
-        # step, so the new columns must exist before imputation.
+    # step, so the new columns must exist before imputation.
     imputed = eta.named_steps["pre"].transform(features)
     if hasattr(imputed, "toarray"):
         imputed = imputed.toarray()
@@ -100,9 +100,12 @@ def data_quality_gate(train_path):
     gate.require("no constant feature", not constant,
                  f"constant columns: {constant}" if constant else "none")
 
-    share = float(train["cancelled"].mean())
+    # The minority class is the smaller of the two classes, whichever it is.
+    positive_rate = float(train["cancelled"].mean())
+    share = min(positive_rate, 1 - positive_rate)
     gate.require(f"minority-class share at least {MIN_MINORITY_SHARE:.0%}",
-                 share >= MIN_MINORITY_SHARE, f"positive rate {share:.4f}")
+                 share >= MIN_MINORITY_SHARE,
+                 f"share {share:.4f}, positive rate {positive_rate:.4f}")
     return gate
 
 

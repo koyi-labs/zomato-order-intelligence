@@ -13,8 +13,9 @@ src/support_pipeline.answer_question and reports three different metrics:
 Precision can be increased by refusing more questions. Only the overall rate allows a
 fair comparison of configurations with different coverage.
 
-The pipeline is evaluated with and without the relevance threshold, which increases
-precision but reduces coverage.
+Every retrieval method is evaluated in the complete pipeline, so the first policy of
+each ranking is quoted. The pipeline is also evaluated with the optional relevance
+threshold, which increases precision but reduces coverage.
 
 The original TF-IDF pipeline serves as the baseline on the same 16 questions: 15
 answered, 1 refused and 10 correct. Its coverage is 0.9375, its precision is 0.6667
@@ -28,12 +29,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.support_pipeline import answer_question
-from src.retrieval import load_corpus
+from src.retrieval import METHODS, load_corpus
 
 ROOT = Path(__file__).resolve().parent.parent
-METHODS = ["dense", "bm25", "hybrid", "reranked"]
-# -1e9 disables the threshold, because every candidate exceeds it.
-GATE_OFF = -1e9
+GATE_OFF = None          # the optional relevance check is not used
 
 
 def evaluate(golden, docs, method, threshold):

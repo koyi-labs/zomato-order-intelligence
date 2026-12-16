@@ -20,7 +20,9 @@ A stratified 20% of the training set is held out for validation with seed 42. Th
 training portion contains 7654 rows (501 canceled), and the validation set
 contains 1914 rows (125 canceled). Restaurant frequencies,
 imputation values, scaling parameters and categories are learned from the training portion
-only. Validation rows are therefore not used to fit the network or its preprocessing. They
+only. The preprocessing steps are the same as in Stage 2, but they are fitted again on the training
+portion, because the saved Stage 2 pipeline was fitted on all training orders, including these
+validation orders. Validation rows are therefore not used to fit the network or its preprocessing. They
 determine only the learning rate schedule, the stopping epoch and the threshold. The input has
 36 dimensions, of which 15 are numeric and
 21 are one-hot encoded. The test set is evaluated once, at the end.

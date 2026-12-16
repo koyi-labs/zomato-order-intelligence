@@ -207,15 +207,17 @@ def first_document():
             "golden": read("golden_set.json")}
 
     def orders(q):
-        pool = retrieve(q, k=10, docs=docs)
+        dense = [d["doc_id"] for d in retrieve(q, k=10, method="dense", docs=docs)]
+        pool = retrieve(q, k=10, method="hybrid", docs=docs)
         ids = [d["doc_id"] for d in pool]
         cross = [d["doc_id"] for d in rerank(q, pool)[0]]
         fused = sorted(ids, key=lambda i: -(1 / (60 + ids.index(i) + 1)
                                             + 1 / (60 + cross.index(i) + 1)))
-        return {"cross-encoder order (served)": cross, "hybrid order": ids,
-                "both, fused": fused}
+        return {"dense order (served)": dense, "cross-encoder order": cross,
+                "hybrid order": ids, "hybrid and cross-encoder, fused": fused}
 
-    names = ["cross-encoder order (served)", "hybrid order", "both, fused"]
+    names = ["dense order (served)", "cross-encoder order", "hybrid order",
+             "hybrid and cross-encoder, fused"]
     right = {n: {} for n in names}
     for s, items in sets.items():
         for n in names:
@@ -234,7 +236,7 @@ def first_document():
         for s in sets:
             record("E4", n, f"{s} correct first", right[n][s])
     best = max(names, key=lambda n: right[n]["development"])
-    print(f"\nChosen on development questions: {best}.")
+    print(f"\nBest on the development questions: {best}. The served order is unchanged.")
 
 
 def calibration(train, test, model):

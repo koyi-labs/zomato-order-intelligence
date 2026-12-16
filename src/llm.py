@@ -28,32 +28,42 @@ class LocalLLM:
 
     kind = "local instruction model"
 
-    def __init__(self, model_name=MODEL_NAME):
+    def __init__(self, model_name=MODEL_NAME, dtype=torch.bfloat16):
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self.model_name = model_name
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        # bfloat16 needs half the memory of float32, and the model is small
-        # enough to complete 200 calls on the CPU.
+        # bfloat16 needs half the memory of float32. Computers without hardware
+        # support for bfloat16 calculate faster with float32.
         self.model = AutoModelForCausalLM.from_pretrained(
-            model_name, dtype=torch.bfloat16, low_cpu_mem_usage=True
+            model_name, dtype=dtype, low_cpu_mem_usage=True
         )
         self.model.eval()
         self.param_count = sum(p.numel() for p in self.model.parameters())
 
     def describe(self):
         return (f"{self.model_name} ({self.param_count / 1e6:.1f}M parameters, "
-                f"CPU, bfloat16, greedy decoding)")
+                f"CPU, {str(self.model.dtype).removeprefix('torch.')}, greedy decoding)")
 
-    def generate(self, prompt):
+    def _encode(self, prompt):
         # transformers 5.x returns a BatchEncoding from apply_chat_template, so
-        # return_dict=True is used and the result is passed to generate.
-        inputs = self.tokenizer.apply_chat_template(
+        # return_dict=True is used and the result is passed to the model.
+        return self.tokenizer.apply_chat_template(
             [{"role": "user", "content": prompt}],
             add_generation_prompt=True,
             return_tensors="pt",
             return_dict=True,
         )
+
+    def first_token_difference(self, prompt, a, b):
+        """Return logit(a) - logit(b) for the first token of the answer."""
+        token = lambda word: self.tokenizer.encode(word, add_special_tokens=False)[0]
+        with torch.no_grad():
+            logits = self.model(**self._encode(prompt)).logits[0, -1].float()
+        return float(logits[token(a)] - logits[token(b)])
+
+    def generate(self, prompt):
+        inputs = self._encode(prompt)
         with torch.no_grad():
             out = self.model.generate(
                 **inputs,

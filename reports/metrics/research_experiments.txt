@@ -55,11 +55,12 @@ Rule: Recommend the ordering with the most correct first documents on the develo
 
 | ordering | development (10) | golden (16) |
 | --- | ---: | ---: |
-| cross-encoder order (served) | 9 | 13 |
-| hybrid order | 6 | 13 |
-| both, fused | 6 | 13 |
+| dense order (served) | 7 | 13 |
+| cross-encoder order | 9 | 13 |
+| hybrid order | 6 | 12 |
+| hybrid and cross-encoder, fused | 6 | 12 |
 
-Chosen on development questions: cross-encoder order (served).
+Best on the development questions: cross-encoder order. The served order is unchanged.
 
 ## E5. Calibrating the cancellation probability
 Rule: Recommend a calibrated variant only if it lowers both Brier score and log loss on out-of-fold training predictions and does not raise out-of-fold cost at its own tuned threshold.

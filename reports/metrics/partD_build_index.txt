@@ -1,20 +1,26 @@
-Corpus: 18 documents -> 18 chunks (chunk budget 300 chars, overlap 1 sentence)
+Corpus: 18 documents -> 18 chunks (recursive character splitter, at most 300 characters)
   documents yielding more than one chunk: none
   categories: ['AC', 'DL', 'GC', 'PR', 'PY', 'QL', 'RF', 'RP', 'SF']
   longest policy text: 130 characters
   longest indexed string '<doc_id>: <text>': 142 characters
-  chunk size 300 leaves all 18 documents as single chunks: True
+  chunk size 300, policy text: 18 of 18 documents remain single chunks
+  chunk size 300, indexed string: 18 of 18 documents remain single chunks
 
 Embedding with sentence-transformers/all-MiniLM-L6-v2 (CPU, downloads once)...
-  vectors (18, 384) | norm min 1.000000 max 1.000000
+  vectors (18, 384)
+  calculated vectors: largest deviation from unit length 9.83e-08
 
-Index written: chroma_store | collection 'help_center' count 18
+Index written: D:\zomato-order-intelligence\chroma_store | collection 'help_center' count 18
 
 Verification
   count matches chunk list: 18 == 18
   stored embedding dimension: 384
-  metadata filter category=RF -> 3 chunks: ['ZPOL-RF-01#000', 'ZPOL-RF-02#000', 'ZPOL-RF-03#000']
-  similarity probe: "How long until my cancelled order's money comes back?"
-    top 3 doc_ids: ['ZPOL-RF-02', 'ZPOL-RF-03', 'ZPOL-PY-01'] | distances [0.3275, 0.4733, 0.4744]
+  stored vectors: largest deviation from unit length 9.83e-08
+  query vector: largest deviation from unit length 5.17e-08
+  query restricted to category RF: "How long until my cancelled order's money comes back?"
+    ZPOL-RF-02 | similarity 0.6725
+    ZPOL-RF-03 | similarity 0.5267
+    ZPOL-RF-01 | similarity 0.5136
+  same query without a filter, top 3: ['ZPOL-RF-02', 'ZPOL-RF-03', 'ZPOL-PY-01'] | similarities [0.6725, 0.5267, 0.5256]
 
 Index build complete.

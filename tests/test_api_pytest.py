@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from fastapi.testclient import TestClient            # noqa: E402
 from app.main import app                             # noqa: E402
-from app.services import get_bundle                  # noqa: E402
+from src.retrieval import load_corpus                # noqa: E402
 
 ORDER = {
     "restaurant_id": 42, "city": "Bengaluru", "items": 3,
@@ -85,9 +85,11 @@ def test_support_ask_answers_and_cites(client):
     body = r.json()
     assert body["refused"] is False
     assert body["sources"], "an answered support request must attribute sources"
-    answer = body["answer"]
-    cited = answer[answer.rfind("[") + 1:answer.rfind("]")]
+    text, _, citation = body["answer"].rpartition(" [")
+    cited = citation.rstrip("]")
     assert cited in body["sources"], "citation must be one of the returned sources"
+    policies = {d["doc_id"]: d["text"] for d in load_corpus()}
+    assert text == policies[cited], "the answer must be the text of the cited policy"
 
 
 # ---- validation -----------------------------------------------------------
@@ -98,11 +100,25 @@ def test_support_ask_answers_and_cites(client):
     (dict(ORDER, city="Chennai"), "invalid city"),
     (dict(ORDER, payment_mode="crypto"), "invalid payment mode"),
     (dict(ORDER, distance_km=-1), "negative distance"),
+    (dict(ORDER, order_ts="not-a-date"), "invalid timestamp"),
+    (dict(ORDER, order_ts="2026-02-30 19:30"), "impossible date"),
+    (dict(ORDER, order_ts="14/02/2026 19:30"), "day-first date"),
+    (dict(ORDER, order_ts="2026-02-14"), "date without time"),
+    (dict(ORDER, order_ts="2026-02-14T19:30:00+05:30"), "time zone"),
+    (dict(ORDER, order_ts=1771097400), "number as timestamp"),
     ({"items": 2}, "missing fields"),
     (dict(ORDER, sneaky=1), "unexpected field"),
 ])
 def test_invalid_requests_return_422(client, payload, label):
-    assert client.post("/predict/eta", json=payload).status_code == 422, label
+    for endpoint in ("/predict/eta", "/predict/cancel-risk"):
+        assert client.post(endpoint, json=payload).status_code == 422, label
+
+
+def test_equivalent_timestamps_give_the_same_prediction(client):
+    values = {client.post("/predict/eta", json=dict(ORDER, order_ts=ts))
+              .json()["eta_minutes"]
+              for ts in ("2026-02-14 19:30", "2026-02-14T19:30:00")}
+    assert len(values) == 1
 
 
 def test_unknown_restaurant_is_served_not_rejected(client):
@@ -141,20 +157,27 @@ def test_out_of_scope_is_refused(client):
 # ---- parity ---------------------------------------------------------------
 
 def test_offline_and_api_predictions_match(client):
-    """Compare API and direct predictions for five test rows (tolerance 1e-9)."""
-    import pandas as pd
-    from app.schemas import OrderFeatures
+    """Compare API and offline predictions for five test rows (tolerance 1e-9).
 
-    bundle = get_bundle()
+    The offline side loads the saved files with joblib and predicts the original rows
+    of data/test.csv. It uses no code or object of the API.
+    """
+    import joblib
+    import pandas as pd
+
     test = pd.read_csv(ROOT / "data" / "test.csv", parse_dates=["order_ts"])
     eligible = test[
         test["distance_km"].notna() & test["prep_time_min"].notna()
         & test["rider_load"].notna() & test["weather"].notna()
     ].head(5)
     assert len(eligible) == 5
+    expected_eta = joblib.load(
+        ROOT / "models" / "eta_pipeline.joblib").predict(eligible)
+    expected_cancel = joblib.load(
+        ROOT / "models" / "cancel_pipeline.joblib").predict_proba(eligible)[:, 1]
 
     worst_eta = worst_cancel = 0.0
-    for _, row in eligible.iterrows():
+    for i, (_, row) in enumerate(eligible.iterrows()):
         payload = {
             "restaurant_id": int(row["restaurant_id"]),
             "city": row["city"],
@@ -171,11 +194,8 @@ def test_offline_and_api_predictions_match(client):
         api_eta = client.post("/predict/eta", json=payload).json()["eta_minutes"]
         api_cancel = client.post("/predict/cancel-risk",
                                  json=payload).json()["cancel_probability"]
-        features = OrderFeatures(**payload)
-        off_eta = bundle.predict_eta(features)
-        off_cancel, _ = bundle.predict_cancel(features)
-        worst_eta = max(worst_eta, abs(api_eta - off_eta))
-        worst_cancel = max(worst_cancel, abs(api_cancel - off_cancel))
+        worst_eta = max(worst_eta, abs(api_eta - expected_eta[i]))
+        worst_cancel = max(worst_cancel, abs(api_cancel - expected_cancel[i]))
 
     print(f"\n  max abs API-offline difference: eta={worst_eta:.3e} "
           f"cancel={worst_cancel:.3e}")

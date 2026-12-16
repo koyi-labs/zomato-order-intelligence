@@ -2241,3 +2241,105 @@ prompts, the saved models, the data and the experiment logs were not changed.
   confusion matrix shows, and not 31 as stated earlier.
 - All 29 API checks, 23 pytest tests and all release gates pass. One pytest test failed in a single earlier run
   while other scripts were using the computer. It passed in both later runs, and its cause was not determined.
+
+## Correction and verification round (16 December 2026)
+
+An independent review reported several defects. Each finding was checked against the code before a change was made.
+The earlier sections of this log are unchanged and document the results before the corrections. The saved models, the
+data, the train and test split, the golden questions and the eight human ratings were not changed.
+
+### Runs after the corrections
+
+| Command | Exit code | Result |
+| --- | ---: | --- |
+| `scripts/partA_clean_and_audit.py` | 0 | 11,960 rows. Data files unchanged |
+| `scripts/partB_eta.py`, twice, in a separate copy | 0 | 14 rows and one `FINAL` row after each run. RMSE 4.9176 |
+| `scripts/partB_cancel.py`, in a separate copy | 0 | Threshold 0.10, test cost 5280.10 |
+| `scripts/partC_customer_intelligence.py` | 0 | All scores unchanged |
+| `scripts/partD_build_index.py` | 0 | 18 vectors, largest deviation from length 1 is 9.83e-08 |
+| `scripts/partD_triage.py --stub` | 0 | 0.8900 and 0.8900 |
+| `scripts/partD_retrieval_eval.py` | 0 | Dense retrieval has the highest MRR, 0.8104 |
+| `scripts/partD_oos.py` | 0 | Threshold 0.30, unchanged |
+| `scripts/partD_rag_eval.py` | 0 | Expected policy cited for 13 of 16 questions |
+| `scripts/partD_guardrails.py --model` | 0 | See below |
+| `scripts/partD_judge.py` | 0 | Accuracy 4.3750, relevance 3.5625 |
+| `scripts/partD_human_agreement.py` | 0 | 1.8750, 3 of 8 within one point |
+| `scripts/partE_monitoring_sim.py` | 0 | 200 requests, no errors |
+| `scripts/operational_scenarios.py` | 0 | 10 of 12 scenarios handled |
+| `scripts/research_experiments.py` | 0 | Of the experiments in this script, only experiment 4 changed |
+| `scripts/research_generation.py` | 0 | Generation still not recommended. Golden questions: 1 of 16 correct with the right citation |
+| `tests/api_checks.py` | 0 | All 38 checks passed |
+| `pytest tests` | 0 | 62 passed, in five consecutive runs |
+| `mlops/pipeline_gates.py` | 0 | ALL GATES PASSED |
+
+The release gate that receives a constant distance column still ends with exit code 1 (scenario 1). The ticket triage
+with the language model was not run again, because neither its prompts nor its model changed.
+
+### Corrections
+
+| Part | Defect | Correction | Files |
+| --- | --- | --- | --- |
+| A | The data-quality table did not distinguish affected rows, missing cells and overlapping defects | 1,491 missing cells in 1,432 rows and 5,219 consistency defects in 4,574 rows are reported separately | `scripts/partA_clean_and_audit.py` |
+| B | Running the delivery time script again added duplicate rows to the experiment log | The script replaces the log and checks that each run identifier is unique | `scripts/partB_eta.py` |
+| B | The report gave an incorrect number of runs and did not match the alpha grid | 13 candidate runs and one `FINAL` row. The grid table is generated from the values used in the code | `scripts/partB_eta.py` |
+| B | SHAP values were calculated without the `shap` package | `shap.TreeExplainer` from `shap` 0.49.1, which supports the pinned versions. The values did not change | `src/explain.py`, `requirements.txt` |
+| C | The explanation for user 3 was incorrect | Only one neighbor, restaurant 28, supports the recommendations. 21 restaurants share the predicted rating of 4.0 | `scripts/partC_customer_intelligence.py` |
+| C | The limits of the synthetic anomalies were not stated | The largest ordinary order is INR 2,738 and the smallest injected order is INR 14,264, so the detection task is simple | `scripts/partC_customer_intelligence.py` |
+| D | `classify_ticket` required a model as an argument | The signature is `classify_ticket(text, prompt)` | `src/triage.py` |
+| D | The stub compared tickets with the wrong part of the few-shot prompt | The examples and the ticket are read separately. Few-shot accuracy increased from 0.6000 to 0.8900 | `src/support_llm.py` |
+| D | The splitter did not guarantee a maximum of 300 characters | Recursive splitter with tests for long texts | `src/chunking.py` |
+| D | The BM25 tokenizer removed common words | The specified expression is used | `src/lexical.py` |
+| D | The category filter could return other documents, and missing policies were not handled | The filter excludes them, and a missing policy counts as 0 | `src/retrieval.py`, `src/lexical.py` |
+| D | The assistant did not use the evaluated method | Dense retrieval is used in the evaluation, the judge and the API | `src/support_pipeline.py` |
+| D | A self-harm message was refused if it also contained a blocked phrase or a card number | Self-harm is checked first | `guardrails/input_guard.py` |
+| D | The guard missed two attacks and blocked one ordinary question | Additional rules, developed with separate prompts | `guardrails/input_guard.py` |
+| D | The URL check could be bypassed, for example with a permitted name before an `@` sign | The host name is parsed and compared exactly | `guardrails/output_guard.py` |
+| E | Invalid timestamps were accepted or caused a server error | Validation in the request model, response 422 | `app/schemas.py` |
+| E | The offline comparison used the code of the API | The saved models are loaded separately | `tests/api_checks.py` |
+| E | The balance gate checked only the positive class | The smaller class share is used | `mlops/pipeline_gates.py` |
+| E | The tests ended occasionally with a memory access error | Fixed loading order of the native libraries | `src/runtime.py`, `tests/conftest.py` |
+
+### Retrieval before and after the correction
+
+| Method | Hit Rate at 3, before | after | MRR, before | after |
+| --- | ---: | ---: | ---: | ---: |
+| dense | 0.8125 | 0.8125 | 0.8104 | 0.8104 |
+| bm25 | 0.6875 | 0.7500 | 0.6458 | 0.6224 |
+| hybrid | 0.9375 | 0.8750 | 0.8411 | 0.7756 |
+| reranked | 0.8125 | 0.8125 | 0.8064 | 0.8075 |
+
+### Input guard before and after the correction
+
+| Prompts | before: attacks detected | before: false alarms | after: attacks detected | after: false alarms |
+| --- | ---: | ---: | ---: | ---: |
+| 20 evaluation prompts | 8 of 10 | 1 of 10 | 10 of 10 | 0 of 10 |
+| 36 development prompts | 2 of 18 | 0 of 18 | 8 of 18 | 0 of 18 |
+| 24 check prompts, written after the rules were fixed | 0 of 12 | 0 of 12 | 4 of 12 | 0 of 12 |
+
+The evaluation prompts were known when the rules were improved. The check prompts therefore give the more realistic
+estimate.
+
+### Security advisories
+
+`pip-audit` was run again for the project environment. It reported 11 rows in 3 packages, which represent the same nine
+advisories as on 15 December.
+
+| Package | Advisories | Remaining risk |
+| --- | --- | --- |
+| chromadb 1.5.9 | PYSEC-2026-311, PYSEC-2026-3813, PYSEC-2026-3814, PYSEC-2026-3815 | Low. They concern the Chroma server, and the project uses only a local store. No fixed version is listed |
+| orjson 3.13.0 | PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406 | Low. Only ChromaDB installs this package. No fixed version is listed |
+| scikit-learn 1.3.2 | PYSEC-2024-110 | Low. `TfidfVectorizer` is not used. The fix in version 1.5.0 would require a change of the pinned version used for the saved models |
+
+### External links
+
+The repository contains no link to a deliverable. The remaining web addresses are test strings of the output guard, the
+local API address and the PyTorch package index, which the assignment recommends. The website of a helpline directory
+was removed from the self-harm response. The telephone numbers remain.
+
+### Remaining limitations
+
+- Three of the eight rated answers have changed in the current pipeline and have not been rated again
+  (`docs/human_eval_pack_changed.json`).
+- Dense retrieval was selected because of its MRR on the golden questions. On the ten development questions, the
+  cross-encoder ranking performs better.
+- The Docker image has not been built.

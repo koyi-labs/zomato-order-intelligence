@@ -2,7 +2,7 @@ development set: 10 answerable, 6 unanswerable
 golden set and OOS set are held out and NOT used here
 
 Answerable development questions
-    -4.3051  [wrong-doc] top=ZPOL-RF-01  My refund has not arrived after a week, what is
+    -4.3051  [wrong-doc] top=ZPOL-RF-01  My refund has not arrived after a week, what is 
     -5.9795  [ok       ] top=ZPOL-SF-01  The rider left my food outside without telling m
      0.0188  [ok       ] top=ZPOL-PY-01  Money left my account but I see no order
    -10.7232  [ok       ] top=ZPOL-PR-01  Can I use two discount vouchers together?

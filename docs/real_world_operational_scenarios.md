@@ -63,18 +63,18 @@ The check compares every stored value with a list of permitted values. An earlie
 log for "4111" and failed during the fresh-clone run, because a random request identifier contained
 these digits. No message text had been logged.
 
-The guard does not detect every attack. Two of the 10 test attacks pass it, as shown in the Part D
-report.
+The guard does not detect every attack. Eight of 12 new attack prompts pass it, as shown in section 5 of the
+Part D report.
 
 ## 6. Missing item complaint
 
-A customer asks about a paneer roll that was not delivered. Observed: answer: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days. [ZPOL-RF-02]
+A customer asks about a paneer roll that was not delivered. Observed: answer: Restaurant partners are paid out every Tuesday for orders completed in the previous week. [ZPOL-RP-09]
 
-Policies returned, best first: ZPOL-RF-02, ZPOL-RP-09, ZPOL-RF-03.
+Policies returned, best first: ZPOL-RP-09, ZPOL-RF-01, ZPOL-PR-02.
 
 **Cause.** The expected policy, ZPOL-RF-01, refers to "wrong or missing items". The customer uses the
-words "never received" and "compensated". Hybrid retrieval includes the expected policy in the top 3,
-but the cross-encoder then ranks it lower.
+words "never received" and "compensated". Dense retrieval ranks the expected policy second, after a
+policy about payments to restaurant partners.
 
 The answer contains an existing policy that does not address the question. All automatic checks pass
 because the quotation is accurate. Until this problem is resolved, answers about refunds should

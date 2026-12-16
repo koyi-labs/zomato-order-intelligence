@@ -254,6 +254,8 @@ def anomaly_detection():
         "n_orders": len(orders), "n_true": int(is_true.sum()),
         "value_mean": float(values.mean()), "value_std": float(values.std()),
         "value_max": float(values.max()),
+        "max_normal": float(values[~is_true].max()),
+        "min_injected": float(values[is_true].min()),
         "z_threshold": float(values.mean() + 3 * values.std()),
         "z": z_result, "iqr": iqr_result,
         "q1": float(q1), "q3": float(q3),
@@ -281,24 +283,27 @@ def build_recommender(ratings):
     return user_means, pivot, centered, similarity
 
 
-def predict_rating(model, global_mean, user_id, restaurant_id):
-    user_means, pivot, centered, similarity = model
+def rated_neighbors(model, user_id, restaurant_id):
+    """Return up to 10 rated neighbors as (similarity, restaurant_id) pairs.
+
+    Only positive similarities are used. Ties are broken by the smaller ID.
+    """
+    _, pivot, centered, similarity = model
     items = list(pivot.columns)
+    target = items.index(restaurant_id)
+    pairs = [(similarity[target, items.index(r)], r)
+             for r in centered.loc[user_id].dropna().index]
+    return sorted((p for p in pairs if p[0] > 0), key=lambda t: (-t[0], t[1]))[:10]
+
+
+def predict_rating(model, global_mean, user_id, restaurant_id):
+    user_means, pivot, centered, _ = model
     if user_id not in user_means.index:
         return float(global_mean)
-    if restaurant_id not in items:
+    if restaurant_id not in pivot.columns:
         return float(user_means[user_id])
-    target = items.index(restaurant_id)
-    rated = centered.loc[user_id].dropna()
-    # Neighbor rule: positive similarity only, top 10,
-    # ties broken by smaller restaurant ID.
-    candidates = [
-        (similarity[target, items.index(r)], r)
-        for r in rated.index
-        if similarity[target, items.index(r)] > 0
-    ]
-    candidates.sort(key=lambda t: (-t[0], t[1]))
-    candidates = candidates[:10]
+    rated = centered.loc[user_id]
+    candidates = rated_neighbors(model, user_id, restaurant_id)
     if not candidates:
         return float(user_means[user_id])
     numerator = sum(sim * rated[r] for sim, r in candidates)
@@ -351,17 +356,37 @@ def recommender(interactions):
             for item in full_model[1].columns
             if item not in already_rated
         ]
-        scored.sort(key=lambda t: (-t[0], t[1]))
+        # The assignment compares the predictions after rounding to 6 decimals.
+        scored.sort(key=lambda t: (-round(t[0], 6), t[1]))
         top5[user_id] = [(int(item), float(pred)) for pred, item in scored[:5]]
         print(f"User {user_id} top-5: "
               f"{[(item, round(pred, 3)) for item, pred in top5[user_id]]}")
+
+    # The calculation behind the list for user 3.
+    own = interactions[interactions["user_id"] == 3]
+    used = {item: rated_neighbors(full_model, 3, item)
+            for item in full_model[1].columns
+            if item not in set(own["restaurant_id"])}
+    user3 = {
+        "mean": float(own["rating"].mean()),
+        "rated": list(zip(own["restaurant_id"], own["rating"])),
+        "neighbors": {item: [r for _, r in used[item]] for item, _ in top5[3]},
+        "no_neighbor": sum(not n for n in used.values()), "candidates": len(used),
+        "same_prediction": sum(
+            round(predict_rating(full_model, full_global_mean, 3, item), 6)
+            == round(top5[3][0][1], 6) for item in used),
+    }
+    print(f"User 3: mean {user3['mean']:.4f}, rated {user3['rated']}, neighbors used "
+          f"for the top 5 {user3['neighbors']}, no neighbor for "
+          f"{user3['no_neighbor']} of {user3['candidates']} candidates, "
+          f"{user3['same_prediction']} candidates share the highest prediction")
 
     return {
         "n_ratings": len(interactions), "n_users": n_users,
         "n_items": n_items, "sparsity": float(sparsity),
         "n_train": len(train_r), "n_test": len(test_r),
         "global_mean": global_mean, "global_rmse": global_rmse,
-        "item_rmse": item_rmse, "top5": top5,
+        "item_rmse": item_rmse, "top5": top5, "user3": user3,
     }
 
 
@@ -421,10 +446,9 @@ def write_report(seg, ano, rec):
         "them (masking). Both conditions exist here. Order "
         "value has a skewness of 10.58, and the injected baskets inflate its "
         "standard deviation to INR 2,721. The rule succeeds only because those "
-        "baskets are far above the limit of about INR 9,184. A fraudulent "
-        "basket of INR 6,000 would not be detected. Also run the isolation "
-        "forest to produce a weekly review list, and adopt it if smaller "
-        "abnormal baskets appear."
+        "baskets are far above the limit of about INR 9,184. An abnormal "
+        "basket of INR 6,000 would not be detected. The isolation forest could "
+        "be tested on smaller abnormal baskets before any change."
     )
     assert len(deployment.split()) <= 120
 
@@ -534,9 +558,17 @@ ratings for each user, excluding restaurants that the user has already rated:
 |---|---|
 {top5_rows}
 
-The list for user 3 shows the effect of the fallback rule. Every candidate has the same
-predicted rating, so the order is determined only by restaurant ID. This user has too few
-useful neighbors, and the list is not a personalized ranking.
+The list for user 3 needs an explanation. This user rated only three restaurants:
+{', '.join(f"restaurant {r} with {v}" for r, v in rec['user3']['rated'])}. The mean rating is therefore {rec['user3']['mean']:.3f}, and the centered
+rating of restaurant 28 is 4 - {rec['user3']['mean']:.3f} = +{4 - rec['user3']['mean']:.3f}. For each of the five restaurants in the list,
+restaurant 28 is the only rated neighbor with a positive similarity. With a single neighbor, the
+similarity appears in both the numerator and the denominator and cancels out. The prediction is
+{rec['user3']['mean']:.3f} + {4 - rec['user3']['mean']:.3f} = 4.000. The predictions are therefore not the fallback value. The fallback, which is
+the user's mean of {rec['user3']['mean']:.3f}, applies to the {rec['user3']['no_neighbor']} of {rec['user3']['candidates']} candidates without a positive neighbor. In total,
+{rec['user3']['same_prediction']} candidates share the highest prediction of 4.000, and the tie-break rule selects those with
+the smallest IDs. The five restaurants match the reference list in the assignment. However, the assignment
+describes 4.0 as the user's mean, which does not agree with the ratings in the generated file.
+The list depends on one rating and is not a reliable personalized ranking.
 
 ### Discussion
 
@@ -555,6 +587,12 @@ because its limit is based on the central part of a skewed distribution. The iso
 considers five variables, which is helpful only when the combination of values is unusual.
 The injected baskets do not test this ability, so the result does not show which detector is
 better in general.
+
+The perfect score of the z-score rule must be interpreted with caution. The anomalies are
+synthetic, and there is a wide gap between the two groups. The largest ordinary order value is INR
+{ano['max_normal']:,.0f}, whereas the smallest injected value is INR {ano['min_injected']:,.0f}. Any limit between these
+two values would give the same result. Real abnormal orders would probably overlap with ordinary
+orders, and no detector should be expected to reach a precision and recall of 1.0 in practice.
 
 **Recommender.** The item-based method has the lower prediction error. Although about 92%
 of the matrix is empty, the ratings cover only a small number of restaurants. Each restaurant

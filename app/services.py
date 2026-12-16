@@ -17,8 +17,8 @@ import json
 from pathlib import Path
 
 # This call must precede any import of scikit-learn. `warm=True` initializes the
-# embedding model, the Chroma collection and the cross-encoder at startup, because
-# loading them after scikit-learn can crash the process.
+# embedding model and the Chroma collection at startup, because loading them after
+# scikit-learn can crash the process.
 from src.runtime import preload
 
 preload(with_model=True, warm=True)

@@ -152,14 +152,26 @@ the data is consistent rather than revealing a new relationship.
 
 ### Data-quality table
 
-| Dimension | Defect identified | Rows affected | Corrective step |
-| --- | --- | ---: | --- |
-| Accuracy | Impossible values: `items == 0` (25 rows) and negative `distance_km` (15 rows) | 40 | Step 4 (remove impossible values) |
-| Completeness | Missing values in `distance_km`, `prep_time_min`, `rider_load` (1,245 cells in the raw file, including duplicated rows) plus `weather` encoded as the text `NA` (246 rows) | 1,245 missing cells + 246 text-NA rows | Step 2 converts the text `NA` to missing. The remaining missing cells are retained and imputed from training statistics after the split |
-| Consistency | Two `order_ts` formats (2,484 rows in dd/mm/YYYY), variations in the case, spacing and spelling of city names (1,481 rows), `order_value_inr` stored as text such as "INR 1,240" (1,254 rows) | 5,219 | Step 2 (city standardization) and step 3 (conversion of order values and date parsing for each format) |
-| Timeliness | No timestamp falls outside the stated period of 2026-01-01 to 2026-04-30 | 0 | No correction required |
-| Uniqueness | Exact duplicate rows in the raw file (400 rows) | 400 | Step 1 (remove exact duplicates, keep first) |
-| Validity | Category values outside the documented categories after standardization: `city` not in the five expected cities (0 rows), `weather` not in clear/rain/heavy_rain/NA (0 rows) | 0 | No correction required. `assert_cleaned` raises an error if an invalid value appears |
+All counts refer to the raw file of 12,400 rows, including the 400 duplicates. One row
+can contain several defects. The column "Rows affected" therefore counts each row once within a
+dimension, and the number of individual defects is given separately.
+
+| Dimension | Defect identified | Individual defects | Rows affected | Corrective step |
+| --- | --- | ---: | ---: | --- |
+| Accuracy | Impossible values: `items == 0` (25 rows) and negative `distance_km` (15 rows). No row has both | 40 | 40 | Step 4 (remove impossible values) |
+| Completeness | Missing cells in `distance_km` (493), `prep_time_min` (376) and `rider_load` (376), and `weather` stored as the text `NA` (246) | 1,491 cells | 1,432 | Step 2 converts the text `NA` to a missing value. Missing cells are imputed from training statistics after the split (task 4) |
+| Consistency | Day-first dates in `order_ts` (2,484 rows), variations in the case, spacing and spelling of `city` (1,481 rows), and `order_value_inr` stored as text such as "INR 1,240" (1,254 rows) | 5,219 | 4,574 | Step 2 (city names) and step 3 (order values and date formats) |
+| Timeliness | No timestamp falls outside the stated period of 2026-01-01 to 2026-04-30 | 0 | 0 | No correction required |
+| Uniqueness | Exact duplicate rows in the raw file | 400 | 400 | Step 1 (remove exact duplicates, keep first) |
+| Validity | Category values outside the documented categories after standardization: `city` not in the five expected cities (0 rows), `weather` not in clear/rain/heavy_rain/NA (0 rows) | 0 | 0 | No correction required. `assert_cleaned` raises an error if an invalid value appears |
+
+**Overlapping defects.** In the raw file, 59 rows have at least two missing cells, so 1,491
+missing cells occur in 1,432 rows. Similarly, 619 rows have at least two consistency
+defects, so 5,219 defects occur in 4,574 rows.
+
+**Relation to the cleaning log.** The log in section 1 starts with 1,245 missing cells because
+the 246 text values `NA` are still counted as text at that point. After the duplicates are
+removed, 1,440 missing cells remain in 1,382 rows, which is the total after cleaning step 2.
 
 ## 7. Hypothesis tests (imputed training set, alpha = 0.05)
 
@@ -167,30 +179,31 @@ the data is consistent rather than revealing a new relationship.
 
 - Normality check. H0: delivery_time_min is normally distributed within the
   weather group. H1: it is not.
-- Comparison. H0: delivery time is the same in clear and rain weather.
-  H1: it differs.
+- Comparison. H0: the distribution of delivery time is the same in clear weather and rain.
+  H1: the distributions differ.
 - Shapiro-Wilk on a random sample of 500 rows each (seed 42):
   clear W = 0.9619, p = 4.316e-10;
   rain W = 0.9763, p = 3.072e-07.
   Both p-values are far below 0.05, so normality is rejected. The nonparametric
-  Mann-Whitney U test was therefore used instead of a t-test.
+  Mann-Whitney U test was therefore used instead of a t-test. It compares the same two samples of
+  500 orders.
 - Mann-Whitney U test: statistic = 91352.0000, p-value = 1.73e-13.
 - Decision: Reject H0: delivery time differs between clear and rain weather. In business terms,
-  deliveries take longer in rain, so the estimate shown to customers should account for
-  the weather.
+  deliveries take longer in rain (57.5 minutes on average, compared with 51.5 in clear weather), so
+  the estimate shown to customers should account for the weather.
 
 In this test, a Type I error would mean concluding that rain affects delivery time when it
 does not. A Type II error would mean failing to detect a real difference, so customers
 would receive the same estimate on rainy and clear days.
 
-### Test 2: Mean delivery time across the five cities
+### Test 2: Delivery time across the five cities
 
-- H0: mean delivery time is the same in all five cities.
-- H1: at least one city's mean delivery time differs.
+- H0: the distribution of delivery time is the same in all five cities.
+- H1: the distribution differs in at least one city.
 - Test 1 showed that delivery time is not normally distributed, so the
   Kruskal-Wallis test was used instead of ANOVA.
 - Kruskal-Wallis test: statistic = 2.9936, p-value = 0.5589.
-- Decision: Fail to reject H0: no evidence that mean delivery time differs across cities. In business terms, one delivery time model can serve all five cities without a separate correction for each city.
+- Decision: Fail to reject H0: there is no evidence that delivery time differs between the cities. In business terms, the data gives no reason to correct the estimate separately for each city. This result does not prove that the cities are identical.
 
 ### Test 3: Independence of payment_mode and cancelled
 

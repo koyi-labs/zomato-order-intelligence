@@ -38,17 +38,26 @@ The virtual environment of the project is `.venv/` in the repository root, which
 
 ## Version conflict between SHAP and NumPy
 
-The original `requirements.txt` stated that a new installation "prints a dependency conflict warning for
-shap but installs the pinned versions as listed". With pip 26.3.1, the installation stops with the error
-`ResolutionImpossible`. The reason is that `shap 0.54.1` requires `numpy>=2`, whereas `pandas 2.1.4`,
+The original `requirements.txt` required `shap==0.54.1`. With pip 26.3.1, the installation stops with the
+error `ResolutionImpossible`, because `shap 0.54.1` requires `numpy>=2`, whereas `pandas 2.1.4`,
 `scipy 1.11.4` and `scikit-learn 1.3.2` require `numpy<2`.
 
-**Solution.** This solution replaces an earlier installation with `--no-deps`. Tests showed that no `shap`
-release supports both numpy 1.26.4 and XGBoost 3.4.1. Every release from 0.50 onward requires `numpy>=2`,
-and version 0.49.1 cannot read XGBoost 3.x models. XGBoost can calculate the same exact TreeSHAP values
-with `pred_contribs=True`, and the results of both methods were identical (maximum difference 0.0).
-`shap` is therefore no longer listed in `requirements.txt`. The module `src/explain.py` uses the library
-if it is installed and the XGBoost implementation otherwise.
+**Solution.** The project uses `shap==0.49.1`, the newest release that supports `numpy<2`. Without a
+correction, this release cannot read XGBoost 3.x models:
+
+```
+ValueError: could not convert string to float: '[4.9992394E-1]'
+```
+
+The two packages store one number differently. XGBoost 3.x writes the parameter `base_score` as a list in
+text form, and `shap` 0.49.1 expects a plain number. The module `src/explain.py` removes the brackets while
+`shap.TreeExplainer` reads the model. It does not change the trees or the value of the parameter, and no
+installed package is modified. The combination was first tested in a separate environment with the required
+versions of numpy, pandas, scikit-learn and XGBoost.
+
+An earlier version of the project did not use `shap` and calculated the values with the TreeSHAP method of
+XGBoost (`pred_contribs=True`). For XGBoost models, `shap` calls the same method internally, so equal results
+do not provide an independent verification. The additivity check described below is the relevant test.
 
 All packages can now be installed with one command and without conflicts:
 
@@ -70,8 +79,7 @@ worst 2.79e-07  vs tolerance 1e-4  ->  PASS
 
 ## Installed versions
 
-The following versions were recorded with `pip freeze` on 13 December, before `shap` was removed from the
-requirements. All nine libraries have the required versions, and torch is the CPU version.
+The following versions were recorded with `pip freeze`. All nine libraries have the required versions, and torch is the CPU version.
 
 | Library | Installed |
 | --- | --- |
@@ -82,7 +90,7 @@ requirements. All nine libraries have the required versions, and torch is the CP
 | xgboost | 3.4.1 |
 | joblib | 1.6.0 |
 | imbalanced-learn | 0.13.0 |
-| shap | 0.54.1 |
+| shap | 0.49.1 |
 | torch | 2.15.0+cpu (CUDA: None, 8 CPU threads) |
 
 The libraries for Parts D and E were installed later and are listed with their versions in

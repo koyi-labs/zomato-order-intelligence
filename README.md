@@ -20,7 +20,7 @@ All results were measured on held-out data unless stated otherwise.
 | B. Neural network | 9% higher cost than logistic regression, so it is not deployed | `reports/partB_neural_challenger.md` |
 | C. Customer intelligence | 3 customer segments. Abnormal baskets detected with an F1 of 1.000 (z-score) and 0.975 (isolation forest). Recommender RMSE of 1.0055, compared with 1.1751 for the global mean | `reports/partC_customer_intelligence.md` |
 | D. Support assistant | Expected policy cited for 13 of 16 golden questions. Ticket triage accuracy of 0.74 | `reports/partD_support_assistant.md` |
-| E. Serving | API predictions identical to offline predictions. All release gates pass. The fairness guideline is not met | `reports/partE_serving_and_responsible_ai.md` |
+| E. Serving | API predictions equal to offline predictions within 1e-9. All release gates pass. The fairness guideline is not met | `reports/partE_serving_and_responsible_ai.md` |
 
 In addition to the assignment, `docs/scientific_model_improvements.md` describes eight further
 experiments. The document `docs/real_world_operational_scenarios.md` tests twelve simulated
@@ -36,6 +36,8 @@ situations, such as heavy rain, invalid requests and a failed release check.
   risk, although its actual risk is higher.
 - For three of the 16 golden questions, the assistant quotes an existing policy that is not the
   expected one.
+- The input guard detected only 4 of 12 new attack prompts that were written after its rules had been fixed.
+  The perfect result on the 20 evaluation prompts is therefore not a reliable estimate.
 - The assistant refuses only one of four test questions that are related to food delivery but are not
   covered by any policy.
 - Delivery time predictions are unreliable for orders without a recorded distance (RMSE 13.8
@@ -56,7 +58,7 @@ situations, such as heavy rain, invalid requests and a failed release check.
 | `models/` | Saved models, threshold and confidence bands for delivery time |
 | `prompts/` | Prompts for triage, answers, the judge and security |
 | `experiments/` | Experiment logs |
-| `tests/` | API tests |
+| `tests/` | API checks and component tests |
 | `reports/` | One report for each Part or stage |
 | `reports/metrics/` | Saved output of each evaluation script |
 | `docs/` | Origin of each reported number (`metric_traceability.md`), verification log, model cards, decision records, rubric compliance, additional experiments and scenarios |
@@ -105,8 +107,7 @@ refusal, and the prediction endpoints are not affected.
 ## Reproduce the results
 
 The trained models are committed, so Parts C, D and E can be run without retraining. The Part B
-scripts overwrite files in `models/`, and `partB_eta.py` also appends rows to the experiment log.
-These scripts should therefore be run in a separate copy of the repository.
+scripts overwrite files in `models/`, and `partB_eta.py` also replaces the experiment log. These scripts should therefore be run in a separate copy of the repository.
 
 | Command, prefixed with `PYTHONPATH=. python` | Expected output |
 | --- | --- |
@@ -119,15 +120,17 @@ These scripts should therefore be run in a separate copy of the repository.
 | `scripts/partC_customer_intelligence.py` | `item-based RMSE 1.0055` |
 | `scripts/partD_build_index.py` | `collection 'help_center' count 18` |
 | `scripts/partD_triage.py` | `accuracy 0.7300` then `accuracy 0.7400` (30 to 50 minutes on CPU) |
-| `scripts/partD_retrieval_eval.py` | `hybrid`, 0.9375, 0.8411 |
+| `scripts/partD_triage.py --stub` | `accuracy 0.8900` twice |
+| `scripts/partD_retrieval_eval.py` | `dense`, 0.8125, 0.8104 |
 | `scripts/partD_tune_relevance.py` | `Selected answerability threshold: -6` |
 | `scripts/partD_oos.py` | `Selected threshold: 0.30` |
-| `scripts/partD_rag_eval.py` | `hybrid 16 0 13` |
-| `scripts/partD_guardrails.py --model` | `correct action: 8 of 8` |
+| `scripts/partD_rag_eval.py` | `dense 16 0 13` |
+| `scripts/partD_guardrails.py --model` | `correct action: 9 of 9` |
 | `scripts/partD_judge.py` | `accuracy`, 4.3750 |
-| `scripts/partD_human_agreement.py` | `original ratings: mean absolute difference 1.8750` |
+| `scripts/partD_human_agreement.py` | `All eight rated answers: mean absolute difference 1.8750` |
 | `scripts/partE_eta_confidence.py` | `wrote models/eta_confidence.json` |
-| `tests/api_checks.py` | `All 29 checks passed.` |
+| `tests/api_checks.py` | `All 38 checks passed.` |
+| `-m pytest tests` | `62 passed` |
 | `mlops/pipeline_gates.py` | `ALL GATES PASSED` |
 | `scripts/partE_monitoring_sim.py` | `total errors : 0` |
 | `mlops/drift.py` | `distance_km PSI: normal 0.0031 (no drift) -> shifted 4.8945` |
@@ -153,9 +156,10 @@ the selected models.
 - **Assistant answers and judge scores:** deterministic stubs. Each answer is the exact text of a
   policy.
 - **Embeddings:** all-MiniLM-L6-v2, stored in ChromaDB.
-- **Reranking:** the local cross-encoder ms-marco-MiniLM-L-6-v2.
-- **SHAP values:** the TreeSHAP implementation included in XGBoost. No release of the `shap` package
-  supports both the NumPy and XGBoost versions used in this project (`docs/environment.md`).
+- **Reranking:** the local cross-encoder ms-marco-MiniLM-L-6-v2, used in the retrieval comparison and by the
+  judge.
+- **SHAP values:** `shap.TreeExplainer` from version 0.49.1 of the `shap` package. The version and a small
+  adapter for XGBoost are explained in `docs/environment.md`.
 - **Docker:** the image has not been built. Docker is not installed on the Windows system used for this
   project, and the only Docker Engine on the computer is reserved for other work. The API was tested with
   Uvicorn instead.
@@ -193,11 +197,6 @@ the selected models.
 - `anomaly_truth.csv`: order_id of the 120 orders that contain an injected abnormal basket (25-39 items, INR 14,000-40,000). It is used only to evaluate the anomaly detectors in Part C.
 - `train.csv` and `test.csv`: the 80/20 split from Part A (seed 42, stratified on cancelled), including the `is_value_outlier` flag. Missing values are retained.
 - `train_imputed.csv` and `test_imputed.csv`: the same split after imputation with the training median or mode. They contain no missing values.
-
-## AI Assistance
-
-AI tools were used to assist with coding, debugging, and testing. They were also used to support the
-analysis of experimental results and to draft documentation.
 
 ## Author
 

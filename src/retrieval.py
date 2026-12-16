@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 STORE_PATH = ROOT / "chroma_store"
 COLLECTION = "help_center"
 EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+METHODS = ("dense", "bm25", "hybrid", "reranked")
 RRF_K = 60
 FUSION_TOP = 10      # number of documents from each ranking used for fusion
 RERANK_POOL = 10     # number of hybrid results that the cross-encoder reorders
@@ -81,8 +82,9 @@ def index_available():
 def dense_ranking(question, doc_ids, category=None):
     """Rank all documents by the similarity of their embeddings.
 
-    Returns indices into `doc_ids`, best first. `category` limits the
-    search to one policy area with the metadata filter of Chroma.
+    Returns indices into `doc_ids`, best first. `category` limits the search to
+    one policy area with the metadata filter of Chroma. The result then contains
+    only the documents in that category.
     """
     collection = get_collection()
     vector = get_model().encode(
@@ -92,10 +94,8 @@ def dense_ranking(question, doc_ids, category=None):
     if category is not None:
         kwargs["where"] = {"category": category}
     res = collection.query(**kwargs)
-    position = {m["doc_id"]: i for i, m in enumerate(res["metadatas"][0])}
-    # Documents excluded by the filter are placed after the results.
-    return sorted(range(len(doc_ids)),
-                  key=lambda i: position.get(doc_ids[i], len(doc_ids) + i))
+    index_of = {doc_id: i for i, doc_id in enumerate(doc_ids)}
+    return [index_of[m["doc_id"]] for m in res["metadatas"][0]]
 
 
 def bm25_ranking(question, docs_tokens):
@@ -103,9 +103,8 @@ def bm25_ranking(question, docs_tokens):
 
     The assignment requires this limit. A score of zero means that the document
     contains none of the words in the question, so any rank would be arbitrary.
-    For 14 of the 16 golden questions, fewer than 10 documents have a positive
-    score, and for 3 questions no document does. The returned list can therefore
-    be short or empty, and a document that is not included counts as a miss.
+    The returned list can therefore be short or empty, and a document that is not
+    included counts as a miss.
     """
     scores = bm25_scores(docs_tokens, tokens(question))
     ordered = list(rank_from_scores(scores))
@@ -121,8 +120,7 @@ def hybrid_ranking(dense_rank, bm25_rank):
 
 
 def reranked_ranking(question, hybrid_rank, docs):
-    """Reorder the hybrid top 10 with a cross-encoder.
-    """
+    """Reorder the hybrid top 10 with a cross-encoder."""
     from src.relevance import rerank as cross_rerank
 
     pool = hybrid_rank[:RERANK_POOL]
@@ -136,24 +134,28 @@ def reranked_ranking(question, hybrid_rank, docs):
 def all_rankings(question, docs=None):
     """Return {method: ranking} for the four methods, as corpus indices."""
     docs = docs or load_corpus()
-    doc_ids = [d["doc_id"] for d in docs]
-    docs_tokens = [tokens(indexed_text(d)) for d in docs]
-    dense_rank = dense_ranking(question, doc_ids)
-    bm25_rank = bm25_ranking(question, docs_tokens)
-    hybrid_rank = hybrid_ranking(dense_rank, bm25_rank)
-    return {
-        "dense": dense_rank,
-        "bm25": bm25_rank,
-        "hybrid": hybrid_rank,
-        "reranked": reranked_ranking(question, hybrid_rank, docs),
-    }
+    return {m: ranking_for(question, m, docs) for m in METHODS}
 
 
-def retrieve(question, k=3, method="hybrid", docs=None):
+def ranking_for(question, method, docs):
+    """Return the ranking of one method and calculate only what that method needs."""
+    if method not in METHODS:
+        raise ValueError(f"unknown retrieval method: {method!r}")
+    if method == "bm25":
+        return bm25_ranking(question, [tokens(indexed_text(d)) for d in docs])
+    dense_rank = dense_ranking(question, [d["doc_id"] for d in docs])
+    if method == "dense":
+        return dense_rank
+    hybrid_rank = hybrid_ranking(dense_rank, ranking_for(question, "bm25", docs))
+    if method == "hybrid":
+        return hybrid_rank
+    return reranked_ranking(question, hybrid_rank, docs)
+
+
+def retrieve(question, k=3, method="dense", docs=None):
     """Return the top-k documents as a list of dictionaries."""
     docs = docs or load_corpus()
-    ranking = all_rankings(question, docs)[method]
-    return [docs[i] for i in ranking[:k]]
+    return [docs[i] for i in ranking_for(question, method, docs)[:k]]
 
 
 def top_score(question, docs=None):
