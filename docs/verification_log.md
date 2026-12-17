@@ -2343,3 +2343,84 @@ was removed from the self-harm response. The telephone numbers remain.
 - Dense retrieval was selected because of its MRR on the golden questions. On the ten development questions, the
   cross-encoder ranking performs better.
 - The Docker image has not been built.
+
+## Pre-submission verification (17 December 2026)
+
+The branch was checked at commit 24d0471 against the official assignment. No code, data, model, experiment log or
+human rating was changed. The outputs are in the ignored `logs/` folder.
+
+| Command | Exit code | Result |
+| --- | ---: | --- |
+| `pytest tests -q` | 0 | 62 passed |
+| `mlops/pipeline_gates.py` | 0 | ALL GATES PASSED. Output identical to `reports/metrics/release_gates.txt` |
+| `tests/api_checks.py` | 0 | All 38 checks passed. Output identical to `reports/metrics/api_checks.txt`, apart from model download messages on standard error |
+
+Output of `tests/api_checks.py`:
+
+```
+Part E API checks (plain Python, assert-based)
+
+  ok  GET / returns 200
+  ok  GET /health returns 200
+  ok  GET /health body is {"status": "ok"}
+  ok  GET /info returns 200
+  ok  /info reports model versions
+  ok  /info reports feature lists
+  ok  /info reports the saved threshold
+  ok  /info shows training-derived restaurant frequency counts
+  ok  POST /predict/eta returns 200
+  ok  /predict/eta returns eta_minutes and model_version
+  ok  /predict/eta returns a positive ETA
+  ok  POST /predict/cancel-risk returns 200
+  ok  /predict/cancel-risk returns the four required fields
+  ok  cancel_probability is a probability
+  ok  flag agrees with the saved threshold
+  ok  POST /support/ask returns 200
+  ok  /support/ask returns answer, refused, sources and guardrails
+  ok  an answerable question is not refused
+  ok  the citation is one of the returned sources
+  ok  the answer is the exact text of the cited policy
+  ok  the cited policy is about refunds
+  ok  invalid body (items = 0) returns 422
+  ok  invalid weather value returns 422
+  ok  invalid timestamp 'not-a-date' returns 422
+  ok  invalid timestamp '2026-02-30 19:30' returns 422
+  ok  invalid timestamp '14/02/2026 19:30' returns 422
+  ok  invalid timestamp '2026-02-14' returns 422
+  ok  invalid timestamp '' returns 422
+  ok  invalid timestamp 1771097400 returns 422
+  ok  invalid timestamp None returns 422
+  ok  injection attempt returns 200
+  ok  injection attempt is refused
+  ok  a refused request returns no sources
+  ok  five fully populated test rows are available
+      order 100376: api eta 49.6979973273 vs offline 49.6979973273 | api p 0.0190092337 vs offline 0.0190092337
+      order 105045: api eta 57.1119031234 vs offline 57.1119031234 | api p 0.2006087424 vs offline 0.2006087424
+      order 105272: api eta 58.9495529737 vs offline 58.9495529737 | api p 0.0114351410 vs offline 0.0114351410
+      order 104708: api eta 35.2905914268 vs offline 35.2905914268 | api p 0.0073616163 vs offline 0.0073616163
+      order 101619: api eta 58.5069763037 vs offline 58.5069763037 | api p 0.5313030375 vs offline 0.5313030375
+      max |API - offline| eta 7.105e-15 cancel 1.110e-16
+  ok  API and offline ETA agree within 1e-09
+  ok  API and offline cancel probability agree within 1e-09
+  ok  eta pipeline's first step is build_features
+  ok  cancel pipeline's first step is build_features
+
+All 38 checks passed.
+```
+
+### Submission checks
+
+| Check | Result |
+| --- | --- |
+| Required layout of the assignment | Every listed file is tracked. Scripts exist for Parts A to E |
+| `data/generate_data.py` | Identical to the script printed in the assignment |
+| Protected files | Data, saved models, threshold and `docs/human_eval_pack.json` unchanged since their last commits (7, 8 and 15 December) |
+| SHA-256 hashes | The hashes of the five data split files, the three model files and the threshold file match the values quoted in the reports |
+| Experiment log | 14 rows, the required columns, test metrics only in the `FINAL` row, `data_version` equal to the hash of `data/train.csv` |
+| Model sizes | Largest model file 25,141 bytes, far below 25 MB |
+| Forbidden files | No notebook, image, PDF, slide, audio or video file. `logs/` and `chroma_store/` are ignored and not tracked |
+| Secrets | No key, token or password. Matches are guardrail test prompts and filter rules |
+| Links | Only guardrail test strings, the local API address and the PyTorch CPU index |
+| Commit messages | All 54 commits have at least five words |
+| Commit days before this section | Author time: 7, 8, 13, 14, 15 and 16 December. In IST the same commits fall on seven days, 7 to 9 and 14 to 17 December |
+| `main` | At 7505851 and an ancestor of the branch, so the merge can be a fast-forward |
