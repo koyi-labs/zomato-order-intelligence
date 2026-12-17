@@ -2424,3 +2424,17 @@ All 38 checks passed.
 | Commit messages | All 54 commits have at least five words |
 | Commit days before this section | Author time: 7, 8, 13, 14, 15 and 16 December. In IST the same commits fall on seven days, 7 to 9 and 14 to 17 December |
 | `main` | At 7505851 and an ancestor of the branch, so the merge can be a fast-forward |
+
+## Ratings of the three changed answers (17 December 2026)
+
+The rater rated the three changed answers in `docs/human_eval_pack_changed.json` with the scale of the original
+pack: answer 1, 4; answer 2, 5; answer 3, 5. The eight original ratings in `docs/human_eval_pack.json` were not
+changed. `scripts/partD_human_agreement.py` was run again (exit code 0).
+
+| Comparison | Mean absolute difference | Within one point |
+| --- | ---: | ---: |
+| Eight stored answers, original ratings | 1.8750 | 3 of 8 |
+| Eight current answers, before the new ratings | 1.2000 (5 rated) | 3 of 5 |
+| Eight current answers, with the new ratings | 1.3750 | 5 of 8 |
+
+The only differences from the saved output are the three ratings and the last summary line.

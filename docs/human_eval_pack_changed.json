@@ -8,7 +8,7 @@
    "cited_doc_id": "ZPOL-RP-09",
    "expected_doc_id": "ZPOL-RF-01",
    "expected_policy_text": "Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app.",
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 4
   },
   {
    "n": 2,
@@ -17,7 +17,7 @@
    "cited_doc_id": "ZPOL-RF-03",
    "expected_doc_id": "ZPOL-RF-03",
    "expected_policy_text": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.",
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   },
   {
    "n": 3,
@@ -26,7 +26,7 @@
    "cited_doc_id": "ZPOL-SF-01",
    "expected_doc_id": "ZPOL-DL-02",
    "expected_policy_text": "If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer.",
-   "human_accuracy_rating": null
+   "human_accuracy_rating": 5
   }
  ]
 }

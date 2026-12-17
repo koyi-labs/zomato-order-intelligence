@@ -73,6 +73,7 @@ costs.
 | Guard precision and recall | `scripts/partD_guardrails.py --model` | 20 prompts, 36 development prompts, 24 check prompts, 9 messages, 8 answers | Keywords and rules (served), Qwen for comparison | Counts against labels in the script and in `data/guardrail_*_prompts.json` | `partD_guardrails.txt` |
 | Judge means | `scripts/partD_judge.py` | golden | Rule-based judge | Five fixed rules | `partD_judge.txt` |
 | 1.8750, 3 of 8 | `scripts/partD_human_agreement.py` | 8 stored answers | One human rater | Mean absolute difference | `partD_human_agreement.txt` |
+| 1.3750, 5 of 8 | `scripts/partD_human_agreement.py` | 8 current answers, 3 rated again | One human rater | Mean absolute difference | `partD_human_agreement.txt` |
 | Setting -6 | `scripts/partD_tune_relevance.py` | development | Cross-encoder | Sweep | `partD_tune_relevance.txt` |
 
 As the assignment requires, the threshold of 0.30 was selected on the golden and out-of-scope questions.

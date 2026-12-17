@@ -421,9 +421,19 @@ Original ratings:
 the comparison uses exactly the texts that were rated. The result is the same as in the original evaluation.
 
 **Current pipeline.** Five of the eight answers are identical in the current pipeline (4 to 8), so their ratings
-still apply. For these five answers, the mean absolute difference is 1.2000, and 3 of 5 ratings are within one
-point. Answers 1 to 3 have changed and have not been rated again. They are stored without a rating in
-`docs/human_eval_pack_changed.json`. The original ratings were not transferred to them.
+still apply. Answers 1 to 3 have changed. The same rater rated the three new answers on 17 December with the same
+scale, and these ratings are stored separately in `docs/human_eval_pack_changed.json`. The original ratings were
+neither transferred nor changed.
+
+| # | Cited now | Expected | Human rating | Judge accuracy |
+| ---: | --- | --- | ---: | ---: |
+| 1 | ZPOL-RP-09 | ZPOL-RF-01 | 4 | 3 |
+| 2 | ZPOL-RF-03 | ZPOL-RF-03 | 5 | 5 |
+| 3 | ZPOL-SF-01 | ZPOL-DL-02 | 5 | 1 |
+
+For all eight current answers, the mean absolute difference is 1.3750, and 5 of 8 ratings are within one point.
+Answer 2 now cites the expected policy, and both scores are 5. Answers 1 and 3 still cite a policy other than the
+expected one but received high human ratings, as in the original evaluation.
 
 The agreement is weak. In the three cases where the scores match, the answer cites the expected
 policy. The differences occur in both directions:
