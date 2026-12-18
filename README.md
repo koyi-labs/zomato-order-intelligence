@@ -200,4 +200,4 @@ the selected models.
 
 ## Author
 
-Srinath Koyi. This repository is an individual AI/ML capstone project, December 2026.
+Srinath. This repository is an individual AI/ML capstone project, December 2026.
