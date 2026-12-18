@@ -92,14 +92,13 @@ rating and explains the limitations of the comparison.
 | E4 | 2 | JSON logs, three metric types, 200 requests | 0 errors. The percentiles and 20 log lines are in VL | PASS |
 | E5 | 2 | KS and PSI, shifted set, retraining rule | Reference counts reproduced | PASS |
 | E6 | 3 | Fairness, privacy, model cards, decisions, oversight | Part E report section 6 | PASS |
-| E7 | 1.5 | 12 commits on 8 days on `main`, README | Commits on 7 days so far (7, 8 and 13 to 17 December, author time). The branch has not been merged | NOT YET MET |
+| E7 | 1.5 | 12 commits on 8 days on `main`, README | Commits on 8 days (7, 8 and 13 to 18 December, author time). The branch has not been merged | NOT YET MET |
 
 **Note on E2.** The assignment permits a run with Uvicorn when Docker is not available. Docker is not installed on
 the Windows system used for this project, and the Linux environment is reserved for other work. The `Dockerfile` was
 reviewed, but the image was not built.
 
-**Open requirement in E7.** A commit is required on one more day between 18 and 20 December. The branch must then be
-merged into `main`.
+**Open requirement in E7.** The branch must be merged into `main`.
 
 ## Documentation and analysis review
 
@@ -122,4 +121,4 @@ merged into `main`.
 | Text files only, without images, PDFs, slides or notebooks | PASS |
 | No external links submitted as deliverables | PASS |
 | All work on `main` | NOT MET. The merge requires the author's approval |
-| Fresh-clone reproduction | PASS. On 15 December, every script listed in the README completed successfully after two corrections. Docker was not tested. The differences are listed in VL |
+| Fresh-clone reproduction | PASS. On 15 December, every script listed in the README completed successfully after two corrections. Docker was not tested. The differences are listed in VL. On 18 December, the corrected version was run in a clean clone. All commands except the ticket triage with the language model were completed |

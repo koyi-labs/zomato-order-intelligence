@@ -2438,3 +2438,38 @@ changed. `scripts/partD_human_agreement.py` was run again (exit code 0).
 | Eight current answers, with the new ratings | 1.3750 | 5 of 8 |
 
 The only differences from the saved output are the three ratings and the last summary line.
+
+## Final verification (18 December 2026)
+
+Commit `5569654` was cloned from GitHub. A new Python 3.12.16 environment was installed from `requirements.txt`
+(exit code 0), and `pip check` reported no broken requirements. The language models were loaded from the local
+download cache. The Part B scripts were run in a second clone, because they overwrite the models.
+
+| Commands in the clean clones | Exit code | Comparison with `reports/metrics/` |
+| --- | ---: | --- |
+| `data/generate_data.py`, Part A, Part C | 0 | Identical |
+| `partB_eta.py`, `partB_eta_improve.py`, `partB_cancel.py`, `partB_neural.py` | 0 | Identical |
+| `partD_build_index.py`, `partD_triage.py --stub`, `partD_retrieval_eval.py`, `partD_tune_relevance.py`, `partD_oos.py`, `partD_rag_eval.py`, `partD_guardrails.py --model`, `partD_judge.py`, `partD_human_agreement.py` | 0 | Identical, except for the folder name |
+| `partE_eta_confidence.py`, `partE_fairness.py`, `partE_privacy.py`, `partE_oversight.py`, `mlops/drift.py` | 0 | Identical |
+| `partE_monitoring_sim.py` | 0 | 200 requests, no errors. Latency differs: P50 13.7 ms, P95 26.1 ms, P99 29.0 ms |
+| `research_experiments.py`, `operational_scenarios.py` | 0 | Identical |
+| `research_generation.py` | 0 | All 40 answers identical. Only the measured times differ |
+| `tests/api_checks.py`, `pytest tests`, `mlops/pipeline_gates.py` | 0 | 38 checks and 62 tests passed, ALL GATES PASSED |
+
+Each of these 28 commands printed the line stated in the README. The tests, the API checks and the release gates were
+also run in the main working copy at the same commit, with the same results.
+
+- **Data:** The regenerated files have the same content as the committed files. Only the line endings differ.
+- **Models:** The retrained pipelines give the same predictions for all 2,392 test orders, with differences of at most
+  2.8e-14 minutes and 1.9e-12 in probability. All flags are equal. The committed models were not replaced.
+- **Known differences:** The XGBoost values that depend on the number of CPU threads and the fourth decimal place of
+  the neural network results differ from the reports, as documented on 15 December.
+- **API:** Uvicorn was started in the clone. `/health`, `/predict/eta`, `/predict/cancel-risk` and `/support/ask`
+  returned HTTP 200, with the same predictions as on 15 December.
+
+### Not completed on 18 December
+
+- `partD_triage.py` with the language model was started but stopped, because the computer was low on memory. The
+  accuracy values 0.73 and 0.74 were last reproduced in the clean clone of 15 December. The prompts, the model and the
+  decoding settings have not changed since then.
+- The Docker image was not built, for the reason stated above.
