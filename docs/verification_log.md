@@ -2476,7 +2476,7 @@ also run in the main working copy at the same commit, with the same results.
 
 ## 19 December: commit messages
 
-The AI co-author lines were removed from 45 commit messages, and AI assistance is stated in the README instead. The
-files, authors, dates and titles of these commits did not change, but every commit after `7505851` received a
+The AI co-author lines were removed from 45 commit messages, and AI assistance is stated here instead: AI coding
+assistants, including Claude, supported development, debugging, testing, analysis and documentation. The files, authors, dates and titles of these commits did not change, but every commit after `7505851` received a
 new ID. The IDs in this log and in `human_eval_pack.json` were updated. The message of commit `dc40c14` still names
 24d0471, which is now `e43ea78`.
