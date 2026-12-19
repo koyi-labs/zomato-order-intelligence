@@ -200,4 +200,5 @@ the selected models.
 
 ## Author
 
-Srinath Koyi. This repository is an individual AI/ML capstone project, December 2026.
+Srinath Koyi. This repository is an individual AI/ML capstone project, December 2026. AI coding assistants,
+including Claude, supported development, debugging, testing, analysis and documentation.

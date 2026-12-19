@@ -17,7 +17,7 @@
   "answer_backend": "deterministic extractive (top retrieved policy, verbatim)",
   "oos_threshold": 0.3,
   "relevance_gate": "disabled by default",
-  "generated_for_commit": "d9a4c60"
+  "generated_for_commit": "c63c19f"
  },
  "items": [
   {

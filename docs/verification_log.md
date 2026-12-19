@@ -2030,7 +2030,7 @@ experiments 1 to 4. The system handles ten of the 12 scenarios. The two known li
 
 ## Fresh-clone reproduction (15 December 2026)
 
-Commit `81e6d78` was cloned from GitHub with the default Git settings for Windows. A new Python 3.12.16 environment was installed from `requirements.txt`.
+Commit `76703f7` was cloned from GitHub with the default Git settings for Windows. A new Python 3.12.16 environment was installed from `requirements.txt`.
 
 ```
 git clone --branch capstone/claude-implementation <repository>
@@ -2072,7 +2072,7 @@ All commands in the README were then run in order.
 
 The first run of `partD_triage.py` was stopped before it produced a result, because the computer did not have enough free memory. The script was then run separately and completed successfully.
 
-After the corrections described below, the clone was updated to commit `9b76656`. The two corrected scripts, `operational_scenarios.py` (exit 0, 62 s) and `partB_cancel.py` (exit 0, 36 s), were run again. Their output is
+After the corrections described below, the clone was updated to commit `e5b0b6a`. The two corrected scripts, `operational_scenarios.py` (exit 0, 62 s) and `partB_cancel.py` (exit 0, 36 s), were run again. Their output is
 identical to the files in `reports/metrics/`. The two scripts that use the language model and `partD_tune_relevance.py` (exit 0) were also run with this commit.
 
 The script `scripts/partB_eta_improve.py` was run in a second clone that used the existing Python environment of the project. It exited with code 0 and printed the expected line.
@@ -2346,7 +2346,7 @@ was removed from the self-harm response. The telephone numbers remain.
 
 ## Pre-submission verification (17 December 2026)
 
-The branch was checked at commit 24d0471 against the official assignment. No code, data, model, experiment log or
+The branch was checked at commit e43ea78 against the official assignment. No code, data, model, experiment log or
 human rating was changed. The outputs are in the ignored `logs/` folder.
 
 | Command | Exit code | Result |
@@ -2441,7 +2441,7 @@ The only differences from the saved output are the three ratings and the last su
 
 ## Final verification (18 December 2026)
 
-Commit `5569654` was cloned from GitHub. A new Python 3.12.16 environment was installed from `requirements.txt`
+Commit `709874e` was cloned from GitHub. A new Python 3.12.16 environment was installed from `requirements.txt`
 (exit code 0), and `pip check` reported no broken requirements. The language models were loaded from the local
 download cache. The Part B scripts were run in a second clone, because they overwrite the models.
 
@@ -2473,3 +2473,10 @@ also run in the main working copy at the same commit, with the same results.
   accuracy values 0.73 and 0.74 were last reproduced in the clean clone of 15 December. The prompts, the model and the
   decoding settings have not changed since then.
 - The Docker image was not built, for the reason stated above.
+
+## 19 December: commit messages
+
+The AI co-author lines were removed from 45 commit messages, and AI assistance is stated in the README instead. The
+files, authors, dates and titles of these commits did not change, but every commit after `7505851` received a
+new ID. The IDs in this log and in `human_eval_pack.json` were updated. The message of commit `dc40c14` still names
+24d0471, which is now `e43ea78`.

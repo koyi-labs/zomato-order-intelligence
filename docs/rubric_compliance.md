@@ -110,9 +110,9 @@ history.
 | Reports agree with scripts | The reports for Parts A, B and C were generated again in a separate copy. The only differences are file hashes, the fourth decimal place of the neural network results and the XGBoost results | PASS |
 | Callable assistant functions under `app/` | `answer` and `classify_ticket` are imported from `app/assistant.py`. All 38 API checks and 62 tests pass | PASS |
 | No secrets | A pattern search of all tracked files and the complete Git history found no credentials | PASS |
-| Private notes and logs not tracked | The `.gitignore` rules were tested. An early `CLAUDE.md` without credentials remains in the branch history, because the history is not rewritten | PASS with this note |
+| Private notes and logs not tracked | The `.gitignore` rules were tested. An early `CLAUDE.md` without credentials remains in the branch history | PASS with this note |
 | Claims supported by evidence | The statements in all reports were compared with the saved outputs. Causes that were not tested are described as probable explanations (VL, claim review) | PASS |
-| Disclosure of AI assistance | Recorded in the commit messages and in the verification log | PASS |
+| Disclosure of AI assistance | Stated in the README and in the verification log | PASS |
 
 ## Submission rules
 
